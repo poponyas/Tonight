@@ -2,10 +2,13 @@ package com.example.tonight.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-val Purple80 = Color(0xFFD0BCFF)
-val PurpleGrey80 = Color(0xFFCCC2DC)
-val Pink80 = Color(0xFFEFB8C8)
+val BrandOrange = Color(0xFFF36B3E)
+val DarkOrange = Color(0xFF9C4423)
 
-val Purple40 = Color(0xFF6650a4)
-val PurpleGrey40 = Color(0xFF625b71)
-val Pink40 = Color(0xFF7D5260)
+val ScreenBackground = Color(0xFFFFFCF8)
+val CardBackground = Color.White
+val BorderColor = Color(0xFFDDD6CE)
+
+val PrimaryText = Color(0xFF201D1A)
+val SecondaryText = Color(0xFF6D665F)
+val ErrorColor = Color(0xFFAE322C)
