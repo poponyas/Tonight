@@ -1,0 +1,915 @@
+openapi: 3.0.3
+info:
+  title: Tonight — регистрация и вход
+  version: 0.5.0
+  description: |-
+    Контракт для Android-разработчика: регистрация, вход и проверка текущей сессии.
+
+    Реализованы четыре POST-маршрута регистрации (start, verify, resend, complete), POST /auth/login и защищённый GET /auth/session.
+
+    Последовательность регистрации: start → сохранить registration_token → verify → заполнить профиль → complete → сохранить access/refresh-токены.
+    При 204 не пытайтесь разобрать тело как JSON. Подтверждение кода само по себе не создаёт аккаунт и сессию.
+
+    Все запросы передаются как JSON; неизвестные поля запрещены. Текущий лимит тела — 1 048 576 байт.
+    Все даты передаются как RFC 3339 с часовым поясом; ориентируйтесь на значения ответа, а не на фиксированные интервалы в UI.
+    Сервер использует переданный X-Request-ID или создаёт новый, возвращает его в заголовке; сохраняйте его для диагностики ошибок.
+    Для POST-операций регистрации, входа и refresh Authorization не требуется. Регистрационный токен передаётся в JSON.
+    GET /auth/session и POST /auth/logout требуют Authorization: Bearer <access_token>; refresh-токен для них не подходит.
+
+    POST /auth/refresh обновляет пару токенов с однократным использованием refresh-токена. POST /auth/logout отзывает текущую сессию. Endpoints справочников пока не объявлены.
+    Для нового кода вызовите resend с прежним registration_token. Новый вызов start создаёт новую попытку с новым токеном.
+    Для заполнения профиля нужны существующий city_id и доступные interest_ids; API справочников будет описано отдельно.
+
+    Примеры токенов и идентификаторов предназначены только для документации.
+servers:
+- url: http://{host}:{port}/api/v1
+  description: Локальный сервер. Укажите реальный хост и порт из HTTP_ADDR. localhost на Android указывает на само
+    устройство.
+  variables:
+    host:
+      default: localhost
+      description: Адрес машины с Go API, доступный Android-устройству.
+    port:
+      default: '8080'
+      description: Пример порта; замените значением конфигурации сервера.
+tags:
+- name: Регистрация
+  description: Реализованные шаги регистрации.
+- name: Вход
+  description: Вход в действующий аккаунт по email и паролю.
+paths:
+  /auth/registration/start:
+    post:
+      tags:
+      - Регистрация
+      summary: Начать регистрацию и отправить код на email
+      operationId: startRegistration
+      description: |-
+        Реализовано. Принимает email и пароль без подтверждения пароля.
+        Создаёт новую попытку регистрации и отправляет шестизначный код на почту.
+        Код действует 10 минут, попытка регистрации — 24 часа. Действительные сроки находятся в ответе.
+        Ограничение start/resend общее для email: не чаще одного запроса за 60 секунд после создания попытки, резервирования повторной отправки или последней успешной первоначальной отправки.
+        Каждый успешный вызов создаёт новую попытку: Android должен сохранить новый registration_token и использовать его на следующих шагах.
+        Письмо не является подтверждением успешного HTTP-запроса: продолжать сценарий нужно после получения ответа 201.
+      x-implementation-status: implemented
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StartRegistrationRequest'
+            example:
+              email: alex@example.com
+              password: ExamplePassword123
+      responses:
+        '201':
+          description: Попытка создана, код отправлен. Сохраните registration_token до завершения регистрации.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StartRegistrationResponse'
+              example:
+                registration_token: AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8
+                expires_at: '2030-01-02T12:00:00Z'
+                code_expires_at: '2030-01-01T12:10:00Z'
+                resend_after_seconds: 60
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '409':
+          description: Email уже занят действующим аккаунтом.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorMessage'
+              examples:
+                email_exists:
+                  value:
+                    error: email_exists
+                    message: user with this email already exists
+        '413':
+          $ref: '#/components/responses/BodyTooLarge'
+        '422':
+          description: Email или пароль не прошёл проверку.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorMessage'
+              examples:
+                invalid_email:
+                  value:
+                    error: invalid_email
+                    message: invalid email
+                invalid_password:
+                  value:
+                    error: invalid_password
+                    message: password must contain at least 8 characters
+        '429':
+          description: Не выдержан интервал между запросами отправки кода. Заголовок Retry-After пока не возвращается.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorMessage'
+              examples:
+                code_send_too_soon:
+                  value:
+                    error: code_send_too_soon
+                    message: registration code can only be sent once every 60 seconds
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /auth/registration/verify:
+    post:
+      tags:
+      - Регистрация
+      summary: Подтвердить email кодом из письма
+      operationId: verifyRegistrationCode
+      description: |-
+        Реализовано. Android передаёт сохранённый registration_token и код из письма.
+        Успех переводит попытку в verified. В ответе нет тела, новая пара токенов не выдаётся.
+        Для заполнения профиля используется тот же registration_token.
+        Допускается 5 несовпадений корректно оформленного кода: каждое сохраняется в БД и возвращает invalid_code (422).
+        Когда счётчик уже равен 5, следующий запрос возвращает code_attempts_exceeded (429), даже если код правильный.
+        Ошибки формата, просрочка и ошибки БД счётчик не увеличивают.
+        Повторное подтверждение уже подтверждённой попытки возвращает 409.
+      x-implementation-status: implemented
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VerifyCodeRequest'
+            example:
+              registration_token: AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8
+              code: '012345'
+      responses:
+        '204':
+          description: Email подтверждён. Перейдите к заполнению профиля. Тело ответа отсутствует.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/RegistrationNotFound'
+        '409':
+          description: Попытка уже подтверждена или регистрация завершена.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorMessage'
+              examples:
+                registration_already_verified:
+                  value:
+                    error: registration_already_verified
+                    message: registration email is already verified
+                registration_completed:
+                  value:
+                    error: registration_completed
+                    message: registration is already completed
+        '410':
+          description: Истёк срок кода или всей регистрации.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorMessage'
+              examples:
+                code_expired:
+                  value:
+                    error: code_expired
+                    message: verification code has expired
+                registration_expired:
+                  value:
+                    error: registration_expired
+                    message: registration has expired
+        '413':
+          $ref: '#/components/responses/BodyTooLarge'
+        '422':
+          description: Шестизначный код не совпал с сохранённым. Число неверных вводов увеличено.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorMessage'
+              examples:
+                invalid_code:
+                  value:
+                    error: invalid_code
+                    message: invalid verification code
+        '429':
+          description: Лимит неверных вводов этого кода исчерпан.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorMessage'
+              examples:
+                code_attempts_exceeded:
+                  value:
+                    error: code_attempts_exceeded
+                    message: code attempts exceeded
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /auth/registration/complete:
+    post:
+      tags:
+      - Регистрация
+      summary: Завершить регистрацию и сразу войти в аккаунт
+      operationId: completeRegistration
+      description: |-
+        Реализовано. Требует действительную попытку со статусом verified.
+        Email и пароль повторно не передаются: используются данные попытки регистрации.
+        В одной транзакции создаются аккаунт, профиль, выбранные интересы и сессия, а попытка переводится в completed.
+        В ответ возвращаются исходные access/refresh-токены; повторный вход после регистрации не нужен.
+        Успешный статус в текущей реализации — 200, а не 201.
+        Город должен существовать. Каждый выбранный интерес и его категория должны быть активны.
+        Пустой список интересов разрешён. После успеха registration_token больше не используется для регистрации.
+      x-implementation-status: implemented
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CompleteRegistrationRequest'
+            example:
+              registration_token: AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8
+              display_name: Алексей
+              city_id: 1
+              bio: Люблю настольные игры и прогулки.
+              interest_ids:
+              - 1
+              - 2
+      responses:
+        '200':
+          description: Регистрация завершена, сессия создана. Android сохраняет полученные токены.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthTokensResponse'
+              example:
+                user_id: 459a02fa-58b8-4b6a-9830-d141c46a02fc
+                access_token: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiI0NTlhMDJmYS01OGI4LTRiNmEtOTgzMC1kMTQxYzQ2YTAyZmMiLCJzZXNzaW9uX2lkIjoiZTI1ZTZmOTktOWQzNi00NjJkLThmMjAtMmY4NmMzZWU1NjM5IiwiaWF0IjoxODkzNDk5MjAwLCJleHAiOjE4OTM1MDAxMDB9.0t5KmFqsXVgLfdOhlJizf0C3dCsRAxan_ZjRYgQCuYk
+                access_token_expires_at: '2030-01-01T12:15:00Z'
+                refresh_token: ICEiIyQlJicoKSorLC0uLzAxMjM0NTY3ODk6Ozw9Pj8
+                refresh_token_expires_at: '2030-01-04T12:00:00Z'
+        '400':
+          description: Неверный JSON, поля профиля, неподтверждённый email либо недоступные интересы или их категории.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorMessage'
+              examples:
+                invalid_request:
+                  value:
+                    error: invalid_request
+                    message: Invalid request body
+        '404':
+          $ref: '#/components/responses/RegistrationNotFound'
+        '409':
+          description: Email занят другой завершённой регистрацией либо эта попытка уже завершена.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorMessage'
+              examples:
+                email_exists:
+                  value:
+                    error: email_exists
+                    message: user with this email already exists
+                registration_completed:
+                  value:
+                    error: registration_completed
+                    message: registration is already completed
+        '410':
+          description: Истёк срок всей попытки регистрации. Истечение срока кода после подтверждения почты не препятствует
+            завершению.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorMessage'
+              examples:
+                registration_expired:
+                  value:
+                    error: registration_expired
+                    message: registration has expired
+        '413':
+          $ref: '#/components/responses/BodyTooLarge'
+        '422':
+          description: Переданный положительный city_id не найден в БД.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorMessage'
+              examples:
+                invalid_city:
+                  value:
+                    error: invalid_city
+                    message: selected city does not exist
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /auth/login:
+    post:
+      tags:
+      - Вход
+      summary: Войти по email и паролю
+      operationId: login
+      description: |-
+        Реализовано. Вход в действующий аккаунт с проверкой пароля и созданием новой сессии.
+        Ответ при успехе совпадает с ответом завершения регистрации.
+        Refresh-сессия действует 3 дня; в базе хранится только хеш refresh-токена.
+        Неверный пароль и отсутствие действующего аккаунта дают одну ошибку invalid_credentials (401).
+        Пустой пароль возвращает invalid_request (400).
+        Регистрационный токен и код из письма не нужны.
+      x-implementation-status: implemented
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+            example:
+              email: alex@example.com
+              password: ExamplePassword123
+      responses:
+        '200':
+          description: Успешный вход, новая сессия и пара токенов.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthTokensResponse'
+              example:
+                user_id: 459a02fa-58b8-4b6a-9830-d141c46a02fc
+                access_token: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiI0NTlhMDJmYS01OGI4LTRiNmEtOTgzMC1kMTQxYzQ2YTAyZmMiLCJzZXNzaW9uX2lkIjoiZTI1ZTZmOTktOWQzNi00NjJkLThmMjAtMmY4NmMzZWU1NjM5IiwiaWF0IjoxODkzNDk5MjAwLCJleHAiOjE4OTM1MDAxMDB9.0t5KmFqsXVgLfdOhlJizf0C3dCsRAxan_ZjRYgQCuYk
+                access_token_expires_at: '2030-01-01T12:15:00Z'
+                refresh_token: ICEiIyQlJicoKSorLC0uLzAxMjM0NTY3ODk6Ozw9Pj8
+                refresh_token_expires_at: '2030-01-04T12:00:00Z'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          description: Неверные учётные данные либо аккаунт недоступен.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorMessage'
+              examples:
+                invalid_credentials:
+                  value:
+                    error: invalid_credentials
+                    message: Invalid email or password
+        '413':
+          $ref: '#/components/responses/BodyTooLarge'
+        '422':
+          description: Некорректный формат email.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorMessage'
+              examples:
+                invalid_email:
+                  value:
+                    error: invalid_email
+                    message: invalid email
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /auth/session:
+    get:
+      tags:
+      - Вход
+      summary: Получить текущего пользователя и сессию
+      operationId: currentSession
+      x-implementation-status: implemented
+      description: Проверяет access-токен и актуальное состояние сессии в PostgreSQL. Возвращает идентификаторы
+        пользователя и сессии, полученные из контекста после авторизации. Тело запроса не требуется.
+      security:
+      - bearerAuth: []
+      responses:
+        '200':
+          description: Токен и сессия действуют.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CurrentSessionResponse'
+              example:
+                user_id: 459a02fa-58b8-4b6a-9830-d141c46a02fc
+                session_id: e25e6f99-9d36-462d-8f20-2f86c3ee5639
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /auth/registration/resend:
+    post:
+      tags:
+      - Регистрация
+      summary: Повторно отправить код подтверждения
+      operationId: resendRegistrationCode
+      description: |-
+        Повторная отправка разрешена только для pending-попытки, срок которой не истёк.
+        Ограничение 60 секунд общее для всех попыток одного email и операций start/resend.
+        Новый код и cooldown сохраняются в транзакции до SMTP-отправки. При ошибке SMTP возвращается 500, но новый код уже заменил старый, а cooldown остаётся активным.
+        Новый код отличается от прежнего. Его срок — до 10 минут, в пределах общего срока попытки. Счётчик неверных вводов сбрасывается.
+        Регистрационный токен и общий срок попытки не меняются. Подтверждённая или завершённая попытка возвращает 409.
+      x-implementation-status: implemented
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ResendCodeRequest'
+            example:
+              registration_token: AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8
+      responses:
+        '204':
+          description: Новый код отправлен. Тело ответа отсутствует. Используйте прежний registration_token и новый
+            код в verify.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/RegistrationNotFound'
+        '409':
+          description: Попытка уже подтверждена или регистрация завершена.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorMessage'
+              examples:
+                registration_already_verified:
+                  value:
+                    error: registration_already_verified
+                    message: registration email is already verified
+                registration_completed:
+                  value:
+                    error: registration_completed
+                    message: registration is already completed
+        '410':
+          description: Истёк общий срок регистрации. Начните новую регистрацию через start.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorMessage'
+              examples:
+                registration_expired:
+                  value:
+                    error: registration_expired
+                    message: registration has expired
+        '413':
+          $ref: '#/components/responses/BodyTooLarge'
+        '429':
+          description: Не выдержан интервал между запросами отправки кода. Заголовок Retry-After пока не возвращается.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorMessage'
+              examples:
+                code_send_too_soon:
+                  value:
+                    error: code_send_too_soon
+                    message: registration code can only be sent once every 60 seconds
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /auth/refresh:
+    post:
+      tags:
+      - Вход
+      summary: Обновить access- и refresh-токены
+      operationId: refreshToken
+      x-implementation-status: implemented
+      description: |-
+        Исходный refresh-токен передаётся в JSON. Authorization с access-токеном не требуется.
+        Сервер находит сессию по SHA-256-хешу, блокирует её строку и проверяет срок, отзыв сессии и состояние аккаунта.
+        Генерация токенов и замена хеша выполняются в рамках одной транзакции; ответ возвращается после commit. Старый refresh-токен больше не принимается.
+        user_id и session_id сохраняются. Общий срок сессии не продлевается: refresh_token_expires_at остаётся прежним.
+        Из двух одновременных запросов с одним refresh-токеном успешен только один; второй получает 401. Android должен выполнять обновление последовательно и сохранять новую пару перед повтором исходного запроса.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RefreshTokenRequest'
+            example:
+              refresh_token: ICEiIyQlJicoKSorLC0uLzAxMjM0NTY3ODk6Ozw9Pj8
+      responses:
+        '200':
+          description: Токены обновлены атомарно. Сохраните новую пару; прежний refresh-токен больше не действует.
+            Срок сессии не продлён.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthTokensResponse'
+              example:
+                user_id: 459a02fa-58b8-4b6a-9830-d141c46a02fc
+                access_token: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiI0NTlhMDJmYS01OGI4LTRiNmEtOTgzMC1kMTQxYzQ2YTAyZmMiLCJzZXNzaW9uX2lkIjoiZTI1ZTZmOTktOWQzNi00NjJkLThmMjAtMmY4NmMzZWU1NjM5IiwiaWF0IjoxODkzNDk5MjAwLCJleHAiOjE4OTM1MDAxMDB9.0t5KmFqsXVgLfdOhlJizf0C3dCsRAxan_ZjRYgQCuYk
+                access_token_expires_at: '2030-01-01T12:15:00Z'
+                refresh_token: ICEiIyQlJicoKSorLC0uLzAxMjM0NTY3ODk6Ozw9Pj8
+                refresh_token_expires_at: '2030-01-04T12:00:00Z'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          description: Refresh-токен неизвестен, сессия отозвана или истекла либо пользователь удалён.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+            WWW-Authenticate:
+              schema:
+                type: string
+              example: Bearer
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorMessage'
+              example:
+                error: unauthorized
+                message: Authentication required
+        '413':
+          $ref: '#/components/responses/BodyTooLarge'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /auth/logout:
+    post:
+      tags:
+      - Вход
+      summary: Выйти из текущей сессии
+      operationId: logout
+      x-implementation-status: implemented
+      description: |-
+        Требует действующий access-токен. user_id и session_id берутся из проверенного контекста; тело запроса не требуется.
+        Устанавливает revoked_at только для текущей сессии. Другие устройства остаются авторизованными. Последующие запросы с её access-токеном и обновление её refresh-токена возвращают 401.
+        Android удаляет локально сохранённые токены после успешного выхода. Повторный вызов с уже отозванным access-токеном возвращает 401.
+      security:
+      - bearerAuth: []
+      responses:
+        '204':
+          description: Текущая сессия отозвана. Тело ответа отсутствует.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+components:
+  schemas:
+    StartRegistrationRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - email
+      - password
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 254
+          description: Обычный email без имени отправителя. Сервер удаляет крайние пробелы; длина после этого —
+            не более 254 байт.
+          example: alex@example.com
+        password:
+          type: string
+          format: password
+          writeOnly: true
+          minLength: 8
+          description: Минимум 8 Unicode-символов. Пробелы не удаляются. Отдельного поля подтверждения пароля нет.
+          example: ExamplePassword123
+    StartRegistrationResponse:
+      type: object
+      additionalProperties: false
+      required:
+      - registration_token
+      - expires_at
+      - code_expires_at
+      - resend_after_seconds
+      properties:
+        registration_token:
+          type: string
+          minLength: 1
+          description: Случайный токен попытки регистрации. Android сохраняет исходное значение и передаёт его в
+            JSON следующих шагов. Это не access-токен.
+          example: AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8
+        expires_at:
+          type: string
+          format: date-time
+          description: Срок всей регистрации, включая заполнение профиля. Сейчас — 24 часа от начала.
+        code_expires_at:
+          type: string
+          format: date-time
+          description: Срок кода подтверждения. Сейчас — 10 минут от начала.
+        resend_after_seconds:
+          type: integer
+          minimum: 0
+          description: Оставшееся ожидание после успешной отправки письма, обычно 60 секунд. Для нового кода вызовите
+            /auth/registration/resend.
+    VerifyCodeRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - registration_token
+      - code
+      properties:
+        registration_token:
+          type: string
+          minLength: 1
+          description: Значение из ответа start, передаётся в теле JSON.
+        code:
+          type: string
+          minLength: 6
+          maxLength: 6
+          pattern: ^[0-9]{6}$
+          description: Ровно шесть ASCII-цифр. Передавайте строкой, чтобы сохранить ведущие нули.
+          example: '012345'
+    CompleteRegistrationRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - registration_token
+      - display_name
+      - city_id
+      properties:
+        registration_token:
+          type: string
+          minLength: 1
+          description: Тот же токен, которым подтверждён email.
+        display_name:
+          type: string
+          minLength: 1
+          maxLength: 80
+          description: От 1 до 80 Unicode-символов после удаления крайних пробелов.
+          example: Алексей
+        city_id:
+          type: integer
+          format: int64
+          minimum: 1
+          description: Идентификатор одного существующего города. В Kotlin используйте Long, не список.
+          example: 1
+        bio:
+          type: string
+          nullable: true
+          maxLength: 500
+          description: Необязательное описание, до 500 Unicode-символов. Допускается null.
+        interest_ids:
+          type: array
+          nullable: true
+          uniqueItems: true
+          description: Идентификаторы активных интересов с активными категориями. Можно опустить поле, передать
+            null или пустой массив. Повторы запрещены.
+          items:
+            type: integer
+            format: int64
+            minimum: 1
+          example:
+          - 1
+          - 2
+    LoginRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - email
+      - password
+      description: Email и исходный пароль действующего аккаунта.
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 254
+          example: alex@example.com
+        password:
+          type: string
+          format: password
+          writeOnly: true
+          minLength: 1
+          description: Исходный пароль без удаления пробелов. Подтверждение пароля не требуется.
+    AuthTokensResponse:
+      type: object
+      additionalProperties: false
+      required:
+      - user_id
+      - access_token
+      - access_token_expires_at
+      - refresh_token
+      - refresh_token_expires_at
+      properties:
+        user_id:
+          type: string
+          format: uuid
+          description: Идентификатор пользователя; это UUID, а не числовой ID.
+        access_token:
+          type: string
+          minLength: 1
+          description: 'Подписанный JWT HS256. Для будущих защищённых запросов передаётся в Authorization: Bearer
+            <access_token>. В текущей конфигурации действует 15 минут по умолчанию.'
+        access_token_expires_at:
+          type: string
+          format: date-time
+          description: Фактическое время истечения access-токена.
+        refresh_token:
+          type: string
+          minLength: 1
+          description: Исходный случайный refresh-токен. Android сохраняет его; сервер хранит только хеш. Для обновления
+            отправьте его в POST /auth/refresh и замените сохранённую пару токенов значениями нового ответа.
+        refresh_token_expires_at:
+          type: string
+          format: date-time
+          description: 'Исходный срок refresh-сессии: 3 дня с момента входа или завершения регистрации. При обновлении
+            токенов не продлевается.'
+    ErrorMessage:
+      type: object
+      additionalProperties: false
+      required:
+      - error
+      - message
+      properties:
+        error:
+          type: string
+          description: Код для программной обработки на Android. Для отображения пользовательского текста можно
+            сопоставить его с локализованной строкой.
+        message:
+          type: string
+          description: Пояснение ошибки. Текущий сервер возвращает сообщения на английском; текст не является стабильным
+            программным идентификатором.
+    CurrentSessionResponse:
+      type: object
+      additionalProperties: false
+      required:
+      - user_id
+      - session_id
+      properties:
+        user_id:
+          type: string
+          format: uuid
+        session_id:
+          type: string
+          format: uuid
+    ResendCodeRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - registration_token
+      properties:
+        registration_token:
+          type: string
+          minLength: 1
+          description: Прежний токен попытки регистрации из ответа start.
+    RefreshTokenRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - refresh_token
+      properties:
+        refresh_token:
+          type: string
+          minLength: 1
+          writeOnly: true
+          description: Исходный refresh-токен из ответа входа или регистрации. Хеш вычисляет сервер.
+  headers:
+    RequestID:
+      description: Идентификатор запроса, созданный сервером.
+      schema:
+        type: string
+        format: uuid
+  responses:
+    BadRequest:
+      description: Неверный JSON, неизвестные поля, несовместимые типы или недопустимые входные значения.
+      headers:
+        X-Request-ID:
+          $ref: '#/components/headers/RequestID'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorMessage'
+          examples:
+            invalid_request:
+              value:
+                error: invalid_request
+                message: Invalid request body
+    BodyTooLarge:
+      description: 'Превышен текущий лимит тела запроса: 1 048 576 байт.'
+      headers:
+        X-Request-ID:
+          $ref: '#/components/headers/RequestID'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorMessage'
+          examples:
+            body_too_large:
+              value:
+                error: body_too_large
+                message: Request body is too large
+    InternalError:
+      description: Внутренняя ошибка, в том числе ошибка БД или отправки письма. Детали не возвращаются клиенту.
+      headers:
+        X-Request-ID:
+          $ref: '#/components/headers/RequestID'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorMessage'
+          examples:
+            internal_error:
+              value:
+                error: internal_error
+                message: Internal server error
+    RegistrationNotFound:
+      description: Не найдена попытка регистрации для переданного токена.
+      headers:
+        X-Request-ID:
+          $ref: '#/components/headers/RequestID'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorMessage'
+          examples:
+            registration_not_found:
+              value:
+                error: registration_not_found
+                message: registration attempt not found
+    Unauthorized:
+      description: Access-токен отсутствует, некорректен или просрочен; сессия отсутствует, отозвана, просрочена,
+        принадлежит другому пользователю либо аккаунт удалён.
+      headers:
+        X-Request-ID:
+          $ref: '#/components/headers/RequestID'
+        WWW-Authenticate:
+          schema:
+            type: string
+          example: Bearer
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorMessage'
+          example:
+            error: unauthorized
+            message: Authentication required
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Access JWT из ответа входа или завершения регистрации. Сервер проверяет подпись, срок, соответствие
+        пользователя сессии, срок и отзыв сессии, а также отсутствие удаления аккаунта.

@@ -1,0 +1,123 @@
+package core_response
+
+import (
+	"encoding/json/v2"
+	"errors"
+	"net/http"
+
+	core_errors "github.com/poponyas/Tonight/internal/core/errors"
+	core_logger "github.com/poponyas/Tonight/internal/core/logger"
+	"go.uber.org/zap"
+)
+
+type ErrMessage struct {
+	Error   string `json:"error"`
+	Message string `json:"message"`
+}
+
+type ResponseHandler struct {
+	http.ResponseWriter
+
+	log *core_logger.Logger
+}
+
+func NewResponseHandler(
+	rw http.ResponseWriter,
+	log *core_logger.Logger,
+) *ResponseHandler {
+	return &ResponseHandler{
+		ResponseWriter: rw,
+		log:            log,
+	}
+}
+
+func (rw *ResponseHandler) JSONResponse(body any, statusCode int) {
+	data, err := json.Marshal(body)
+	if err != nil {
+		rw.logError("encode JSON response", err)
+		statusCode = http.StatusInternalServerError
+		data = []byte(`{"error":"internal_error","message":"Internal server error"}`)
+	}
+
+	rw.Header().Set("Content-Type", "application/json")
+	rw.WriteHeader(statusCode)
+	if _, err := rw.Write(data); err != nil {
+		rw.logError("write JSON response", err)
+	}
+}
+
+func (rw *ResponseHandler) ErrorResponse(err error) {
+	statusCode := http.StatusInternalServerError
+	body := ErrMessage{Error: "internal_error", Message: "Internal server error"}
+	var maxBytesError *http.MaxBytesError
+
+	switch {
+	case errors.As(err, &maxBytesError):
+		statusCode = http.StatusRequestEntityTooLarge
+		body = ErrMessage{Error: "body_too_large", Message: "Request body is too large"}
+	case errors.Is(err, core_errors.ErrInvalidRequest):
+		statusCode = http.StatusBadRequest
+		body = ErrMessage{Error: "invalid_request", Message: "Invalid request body"}
+	case errors.Is(err, core_errors.ErrInvalidEmail):
+		statusCode = http.StatusUnprocessableEntity
+		body = ErrMessage{Error: "invalid_email", Message: core_errors.ErrInvalidEmail.Error()}
+	case errors.Is(err, core_errors.ErrInvalidCity):
+		statusCode = http.StatusUnprocessableEntity
+		body = ErrMessage{Error: "invalid_city", Message: core_errors.ErrInvalidCity.Error()}
+	case errors.Is(err, core_errors.ErrInvalidPassword):
+		statusCode = http.StatusUnprocessableEntity
+		body = ErrMessage{Error: "invalid_password", Message: core_errors.ErrInvalidPassword.Error()}
+	case errors.Is(err, core_errors.ErrUnauthorized):
+		statusCode = http.StatusUnauthorized
+		rw.Header().Set("WWW-Authenticate", "Bearer")
+		body = ErrMessage{Error: "unauthorized", Message: core_errors.ErrUnauthorized.Error()}
+	case errors.Is(err, core_errors.ErrInvalidCredentials):
+		statusCode = http.StatusUnauthorized
+		body = ErrMessage{Error: "invalid_credentials", Message: core_errors.ErrInvalidCredentials.Error()}
+	case errors.Is(err, core_errors.ErrEmailExists):
+		statusCode = http.StatusConflict
+		body = ErrMessage{Error: "email_exists", Message: core_errors.ErrEmailExists.Error()}
+	case errors.Is(err, core_errors.ErrCodeSendTooSoon):
+		statusCode = http.StatusTooManyRequests
+		body = ErrMessage{Error: "code_send_too_soon", Message: core_errors.ErrCodeSendTooSoon.Error()}
+	case errors.Is(err, core_errors.ErrRegistrationNotFound):
+		statusCode = http.StatusNotFound
+		body = ErrMessage{Error: "registration_not_found", Message: core_errors.ErrRegistrationNotFound.Error()}
+	case errors.Is(err, core_errors.ErrInvalidCode):
+		statusCode = http.StatusUnprocessableEntity
+		body = ErrMessage{Error: "invalid_code", Message: core_errors.ErrInvalidCode.Error()}
+	case errors.Is(err, core_errors.ErrCodeExpired):
+		statusCode = http.StatusGone
+		body = ErrMessage{Error: "code_expired", Message: core_errors.ErrCodeExpired.Error()}
+	case errors.Is(err, core_errors.ErrRegistrationExpired):
+		statusCode = http.StatusGone
+		body = ErrMessage{Error: "registration_expired", Message: core_errors.ErrRegistrationExpired.Error()}
+	case errors.Is(err, core_errors.ErrCodeAttemptsExceeded):
+		statusCode = http.StatusTooManyRequests
+		body = ErrMessage{Error: "code_attempts_exceeded", Message: core_errors.ErrCodeAttemptsExceeded.Error()}
+	case errors.Is(err, core_errors.ErrRegistrationAlreadyVerified):
+		statusCode = http.StatusConflict
+		body = ErrMessage{Error: "registration_already_verified", Message: core_errors.ErrRegistrationAlreadyVerified.Error()}
+	case errors.Is(err, core_errors.ErrRegistrationCompleted):
+		statusCode = http.StatusConflict
+		body = ErrMessage{Error: "registration_completed", Message: core_errors.ErrRegistrationCompleted.Error()}
+	default:
+		rw.logError("handle HTTP request", err)
+	}
+
+	rw.JSONResponse(body, statusCode)
+}
+
+func (rw *ResponseHandler) logError(message string, err error) {
+	if rw.log != nil {
+		rw.log.Error(message, zap.Error(err))
+	}
+}
+
+func (rw *ResponseHandler) DecodeError(err error) {
+	rw.ErrorResponse(errors.Join(core_errors.ErrInvalidRequest, err))
+}
+
+func (rw *ResponseHandler) NoContent() {
+	rw.WriteHeader(http.StatusNoContent)
+}
