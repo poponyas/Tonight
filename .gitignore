@@ -1,1 +1,10 @@
 **/.idea/
+.env
+.env.*
+!.env.example
+!.env.template
+.agents/
+.aws/
+.codex*/
+.cache/
+out/logs/
