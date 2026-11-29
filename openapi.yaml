@@ -1,24 +1,24 @@
 openapi: 3.0.3
 info:
-  title: Tonight — регистрация и вход
-  version: 0.5.0
+  title: Tonight — авторизация и справочники
+  version: 0.6.0
   description: |-
-    Контракт для Android-разработчика: регистрация, вход и проверка текущей сессии.
+    Контракт для Android-разработчика: регистрация, вход, работа с сессией и справочники для заполнения профиля.
 
     Реализованы четыре POST-маршрута регистрации (start, verify, resend, complete), POST /auth/login и защищённый GET /auth/session.
 
     Последовательность регистрации: start → сохранить registration_token → verify → заполнить профиль → complete → сохранить access/refresh-токены.
     При 204 не пытайтесь разобрать тело как JSON. Подтверждение кода само по себе не создаёт аккаунт и сессию.
 
-    Все запросы передаются как JSON; неизвестные поля запрещены. Текущий лимит тела — 1 048 576 байт.
+    В запросах с JSON-телом неизвестные поля запрещены. Текущий лимит тела — 1 048 576 байт. GET-запросы справочников используют query-параметры.
     Все даты передаются как RFC 3339 с часовым поясом; ориентируйтесь на значения ответа, а не на фиксированные интервалы в UI.
     Сервер использует переданный X-Request-ID или создаёт новый, возвращает его в заголовке; сохраняйте его для диагностики ошибок.
     Для POST-операций регистрации, входа и refresh Authorization не требуется. Регистрационный токен передаётся в JSON.
     GET /auth/session и POST /auth/logout требуют Authorization: Bearer <access_token>; refresh-токен для них не подходит.
 
-    POST /auth/refresh обновляет пару токенов с однократным использованием refresh-токена. POST /auth/logout отзывает текущую сессию. Endpoints справочников пока не объявлены.
+    POST /auth/refresh обновляет пару токенов с однократным использованием refresh-токена. POST /auth/logout отзывает текущую сессию. GET /cities, GET /categories и GET /interests доступны без авторизации.
     Для нового кода вызовите resend с прежним registration_token. Новый вызов start создаёт новую попытку с новым токеном.
-    Для заполнения профиля нужны существующий city_id и доступные interest_ids; API справочников будет описано отдельно.
+    Для заполнения профиля выберите city_id из /cities, категорию из /categories, затем interest_ids из /interests?category_id=... и передайте выбранные идентификаторы в complete.
 
     Примеры токенов и идентификаторов предназначены только для документации.
 servers:
@@ -37,6 +37,8 @@ tags:
   description: Реализованные шаги регистрации.
 - name: Вход
   description: Вход в действующий аккаунт по email и паролю.
+- name: Справочники
+  description: Города, категории и интересы для заполнения профиля.
 paths:
   /auth/registration/start:
     post:
@@ -614,6 +616,155 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '500':
           $ref: '#/components/responses/InternalError'
+  /cities:
+    get:
+      tags:
+      - Справочники
+      summary: Получить города
+      operationId: getCities
+      description: 'Доступно без авторизации для заполнения профиля. Поиск без учёта регистра по началу названия;
+        крайние пробелы удаляются. Пустой search разрешён. Символы % и _ имеют значение шаблонов SQL LIKE. Сортировка:
+        name, region_name, id. Отсутствующий limit равен 20, offset — 0; явно переданный limit=0 недопустим.'
+      x-implementation-status: implemented
+      security: []
+      parameters:
+      - name: search
+        in: query
+        required: false
+        schema:
+          type: string
+          default: ''
+        example: Мос
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 100
+          default: 20
+      - name: offset
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+          minimum: 0
+          default: 0
+      responses:
+        '200':
+          description: Список значений. При отсутствии результатов возвращается пустой массив [].
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/CityResponse'
+              example:
+              - id: 1
+                name: Москва
+                region_name: Москва
+                time_zone: Europe/Moscow
+        '400':
+          description: 'Некорректные query-параметры: пустое значение числа, неверный формат или значение вне допустимого
+            диапазона. Для interests также требуется category_id.'
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorMessage'
+              example:
+                error: invalid_request
+                message: Invalid request body
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /categories:
+    get:
+      tags:
+      - Справочники
+      summary: Получить активные категории интересов
+      operationId: getCategories
+      description: Доступно без авторизации. Возвращает только категории с is_active=true, отсортированные по name,
+        id.
+      x-implementation-status: implemented
+      security: []
+      responses:
+        '200':
+          description: Список значений. При отсутствии результатов возвращается пустой массив [].
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/CategoryResponse'
+              example:
+              - id: 1
+                name: Досуг
+                is_active: true
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /interests:
+    get:
+      tags:
+      - Справочники
+      summary: Получить интересы выбранной категории
+      operationId: getInterests
+      description: 'Доступно без авторизации. category_id обязателен и должен быть положительным BIGINT; в Kotlin
+        используйте Long. Возвращаются только активные интересы активной категории. Для неизвестной, неактивной категории
+        или категории без доступных интересов возвращается 200 с []. Сортировка: name, id.'
+      x-implementation-status: implemented
+      security: []
+      parameters:
+      - name: category_id
+        in: query
+        required: true
+        schema:
+          type: integer
+          format: int64
+          minimum: 1
+          maximum: 9223372036854775807
+        example: 1
+      responses:
+        '200':
+          description: Список значений. При отсутствии результатов возвращается пустой массив [].
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/InterestResponse'
+              example:
+              - id: 1
+                category_id: 1
+                name: Настольные игры
+                is_active: true
+        '400':
+          description: 'Некорректные query-параметры: пустое значение числа, неверный формат или значение вне допустимого
+            диапазона. Для interests также требуется category_id.'
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorMessage'
+              example:
+                error: invalid_request
+                message: Invalid request body
+        '500':
+          $ref: '#/components/responses/InternalError'
 components:
   schemas:
     StartRegistrationRequest:
@@ -826,6 +977,77 @@ components:
           minLength: 1
           writeOnly: true
           description: Исходный refresh-токен из ответа входа или регистрации. Хеш вычисляет сервер.
+    CityResponse:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - name
+      - region_name
+      - time_zone
+      properties:
+        id:
+          type: integer
+          format: int64
+          minimum: 1
+          description: Идентификатор города.
+        name:
+          type: string
+          maxLength: 120
+        region_name:
+          type: string
+          maxLength: 120
+        time_zone:
+          type: string
+          description: Имя часового пояса IANA, например Europe/Moscow.
+    CategoryResponse:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - name
+      - is_active
+      properties:
+        id:
+          type: integer
+          format: int64
+          minimum: 1
+          description: Идентификатор категории.
+        name:
+          type: string
+          maxLength: 80
+        is_active:
+          type: boolean
+          enum:
+          - true
+          description: Справочник выдаёт только активные категории.
+    InterestResponse:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - category_id
+      - name
+      - is_active
+      properties:
+        id:
+          type: integer
+          format: int64
+          minimum: 1
+          description: Идентификатор интереса; передаётся в interest_ids при завершении регистрации.
+        category_id:
+          type: integer
+          format: int64
+          minimum: 1
+          description: Идентификатор категории интереса.
+        name:
+          type: string
+          maxLength: 80
+        is_active:
+          type: boolean
+          enum:
+          - true
+          description: Справочник выдаёт только активные интересы активной категории.
   headers:
     RequestID:
       description: Идентификатор запроса, созданный сервером.

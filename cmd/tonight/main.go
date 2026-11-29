@@ -20,6 +20,9 @@ import (
 	auth_repository "github.com/poponyas/Tonight/internal/feature/auth/repository"
 	auth_service "github.com/poponyas/Tonight/internal/feature/auth/service"
 	auth_transport "github.com/poponyas/Tonight/internal/feature/auth/transport"
+	catalog_repository "github.com/poponyas/Tonight/internal/feature/catalog/repository"
+	catalog_service "github.com/poponyas/Tonight/internal/feature/catalog/service"
+	catalog_transport "github.com/poponyas/Tonight/internal/feature/catalog/transport"
 	"go.uber.org/zap"
 )
 
@@ -120,8 +123,18 @@ func run() error {
 	apiRouter.HandleFunc("POST /auth/refresh", authTransport.RefreshToken)
 	apiRouter.Handle("POST /auth/logout", core_middlewares.Auth(authService)(http.HandlerFunc(authTransport.Logout)))
 	apiRouter.Handle("GET /auth/session", core_middlewares.Auth(authService)(http.HandlerFunc(authTransport.CurrentSession)))
-
 	// --------------------------------------------------------------------------------------------
+
+	// ------------------------------------- CATALOGS ---------------------------------------------
+
+	catalogService := catalog_service.NewCatalogService(
+		catalog_repository.NewCatalogRepository(pool),
+	)
+	catalogTransport := catalog_transport.NewHTTPTransportCatalog(catalogService)
+	apiRouter.HandleFunc("GET /cities", catalogTransport.GetCities)
+	apiRouter.HandleFunc("GET /categories", catalogTransport.GetCategories)
+	apiRouter.HandleFunc("GET /interests", catalogTransport.GetInterests)
+
 	handler := core_middlewares.RequestID(
 		core_middlewares.Logger(logger)(
 			core_middlewares.Tracer(
@@ -129,6 +142,8 @@ func run() error {
 			),
 		),
 	)
+
+	// --------------------------------------------------------------------------------------------
 
 	server := &http.Server{
 		Addr:              address,
