@@ -7,8 +7,10 @@ val DarkOrange = Color(0xFF9C4423)
 
 val ScreenBackground = Color(0xFFFFFCF8)
 val CardBackground = Color.White
-val BorderColor = Color(0xFFDDD6CE)
+val FieldBackground = Color(0xFFF5F0EA)
+val BorderColor = Color(0xFFE7DED4)
 
 val PrimaryText = Color(0xFF201D1A)
 val SecondaryText = Color(0xFF6D665F)
 val ErrorColor = Color(0xFFAE322C)
+val ErrorBackground = Color(0xFFFFF0ED)

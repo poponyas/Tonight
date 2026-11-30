@@ -1,3 +1,26 @@
 <resources>
     <string name="app_name">Tonight</string>
+    <string name="auth_brand_tagline">Встречи по интересам</string>
+    <string name="auth_login_title">Вход</string>
+    <string name="auth_email_label">Электронная почта</string>
+    <string name="auth_email_placeholder">Введите почту</string>
+    <string name="auth_password_label">Пароль</string>
+    <string name="auth_password_placeholder">Введите пароль</string>
+    <string name="auth_password_show">Показать пароль</string>
+    <string name="auth_password_hide">Скрыть пароль</string>
+    <string name="auth_forgot_password">Забыли пароль?</string>
+    <string name="auth_login_action">Войти</string>
+    <string name="auth_sign_up_prompt">Нет аккаунта?</string>
+    <string name="auth_sign_up_action">Зарегистрироваться</string>
+    <string name="empty_input">Заполните поле</string>
+    <string name="auth_email_invalid">Неверный формат электронной почты</string>
+    <string name="auth_login_unavailable">Вход пока недоступен</string>
+    <string name="auth_recovery_unavailable">Восстановление пароля пока недоступно</string>
+    <string name="auth_sign_up_unavailable">Регистрация пока недоступна</string>
+    <string name="auth_email_employed">Аккаунт уже зарегистрирован</string>
+    <string name="auth_registration_title">Регистрация</string>
+    <string name="auth_registration_get_code">Получить код</string>
+    <string name="auth_registration_login_prompt">Уже есть аккаунт?</string>
+    <string name="auth_password_confirmation_label">Подтверждение пароля</string>
+    <string name="auth_password_confirmation_placeholder">Повторите пароль</string>
 </resources>

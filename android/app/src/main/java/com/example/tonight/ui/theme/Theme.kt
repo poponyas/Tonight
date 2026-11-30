@@ -12,10 +12,12 @@ private val LightColorScheme = lightColorScheme(
     background = ScreenBackground,
     onBackground = PrimaryText,
     surface = CardBackground,
+    surfaceVariant = FieldBackground,
     onSurface = PrimaryText,
     onSurfaceVariant = SecondaryText,
     outline = BorderColor,
     error = ErrorColor,
+    errorContainer = ErrorBackground,
     onError = CardBackground
 )
 
