@@ -9,6 +9,15 @@
     <string name="auth_password_show">Показать пароль</string>
     <string name="auth_password_hide">Скрыть пароль</string>
     <string name="auth_forgot_password">Забыли пароль?</string>
+    <string name="auth_forgot_password_description">Введите почту, указанную при регистрации.</string>
+    <string name="auth_recovery_get_code">Получить код</string>
+    <string name="auth_new_password_title">Новый пароль</string>
+    <string name="auth_new_password_description">Придумайте новый пароль.</string>
+    <string name="auth_new_password_confirm_label">Подтвердите пароль</string>
+    <string name="auth_new_password_min_length">Минимум %1$d символов</string>
+    <string name="auth_new_password_mismatch">Пароли не совпадают</string>
+    <string name="auth_new_password_save">Сохранить пароль</string>
+    <string name="auth_new_password_unavailable">Смена пароля пока недоступна</string>
     <string name="auth_login_action">Войти</string>
     <string name="auth_sign_up_prompt">Нет аккаунта?</string>
     <string name="auth_sign_up_action">Зарегистрироваться</string>
@@ -23,4 +32,17 @@
     <string name="auth_registration_login_prompt">Уже есть аккаунт?</string>
     <string name="auth_password_confirmation_label">Подтверждение пароля</string>
     <string name="auth_password_confirmation_placeholder">Повторите пароль</string>
+    <string name="auth_verify_email_title">Подтвердите почту</string>
+    <string name="auth_verify_email_description">Отправлен 4-значный код на %1$s.</string>
+    <string name="auth_recovery_code_title">Код для восстановления</string>
+    <string name="auth_recovery_code_description">Мы отправили 4-значный код на %1$s.</string>
+    <string name="auth_code_input_label">Четырёхзначный код из письма</string>
+    <string name="auth_code_invalid">Неверный код. Проверьте цифры.</string>
+    <string name="auth_code_expired">Срок действия кода истёк.</string>
+    <string name="auth_code_resend_countdown">Повторная отправка через %1$02d:%2$02d</string>
+    <string name="auth_code_resend">Отправить код повторно</string>
+    <string name="auth_code_confirm">Подтвердить</string>
+    <string name="auth_code_confirm_unavailable">Подтверждение кода пока недоступно</string>
+    <string name="auth_code_resend_unavailable">Повторная отправка кода пока недоступна</string>
+    <string name="auth_code_back">Назад</string>
 </resources>

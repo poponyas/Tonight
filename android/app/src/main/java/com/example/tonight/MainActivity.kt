@@ -1,6 +1,5 @@
 package com.example.tonight
 
-import android.app.ProgressDialog.show
 import android.graphics.Color.TRANSPARENT
 import android.os.Bundle
 import android.widget.Toast
@@ -8,9 +7,14 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import com.example.tonight.feature.auth.presentation.login.LoginScreen
-import com.example.tonight.feature.auth.presentation.registration.RegistrationScreen
+import com.example.tonight.feature.auth.presentation.recovery.ForgotPasswordScreen
+import com.example.tonight.feature.auth.presentation.recovery.NewPasswordScreen
 import com.example.tonight.ui.theme.TonightTheme
 import dagger.hilt.android.AndroidEntryPoint
 
@@ -25,15 +29,9 @@ class MainActivity : ComponentActivity() {
         )
         setContent {
             TonightTheme {
-                RegistrationScreen(
-                    onRegistrationUnavailable = { showUnavailable(R.string.auth_sign_up_unavailable) },
-                    onLogin = { showUnavailable(R.string.auth_login_unavailable) }
+                NewPasswordScreen(
+                    onBack = {}
                 )
-//                LoginScreen(
-//                    onLoginUnavailable = { showUnavailable(R.string.auth_sign_up_unavailable) },
-//                    onSignUp = { showUnavailable(R.string.auth_login_unavailable) },
-//                    onForgotPassword = { showUnavailable(R.string.auth_forgot_password) }
-//                )
             }
         }
     }

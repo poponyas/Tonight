@@ -1,0 +1,249 @@
+package com.example.tonight.feature.auth.presentation.components
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import com.example.tonight.R
+
+private const val EMAIL_CODE_LENGTH = 4
+
+@Composable
+internal fun AuthCodeContent(
+    title: String,
+    description: String,
+    code: String,
+    resendSeconds: Int,
+    errorMessage: String?,
+    isCodeInvalid: Boolean,
+    canConfirm: Boolean,
+    onCodeChanged: (String) -> Unit,
+    onConfirm: () -> Unit,
+    onResend: () -> Unit,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+    footer: (@Composable () -> Unit)? = null
+) {
+    val focusManager = LocalFocusManager.current
+    val confirm = {
+        if (canConfirm) {
+            focusManager.clearFocus()
+            onConfirm()
+        }
+    }
+
+    Box(modifier) {
+        AuthLayout(
+            modifier = Modifier.pointerInput(focusManager) {
+                detectTapGestures(onTap = { focusManager.clearFocus() })
+            }
+        ) {
+            AuthCard(title = title) {
+                Text(
+                    text = description,
+                    modifier = Modifier.fillMaxWidth(),
+                    style = MaterialTheme.typography.bodyMedium,
+                    textAlign = TextAlign.Center
+                )
+
+                Spacer(modifier = Modifier.height(24.dp))
+
+                EmailCodeField(
+                    code = code,
+                    onCodeChanged = onCodeChanged,
+                    isError = isCodeInvalid,
+                    onConfirm = confirm,
+                    modifier = Modifier.align(Alignment.CenterHorizontally)
+                )
+                if (errorMessage != null) {
+                    Text(
+                        text = errorMessage,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 8.dp),
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodySmall,
+                        textAlign = TextAlign.Center
+                    )
+                }
+
+                if (resendSeconds > 0) {
+                    Text(
+                        text = stringResource(
+                            R.string.auth_code_resend_countdown,
+                            resendSeconds / 60,
+                            resendSeconds % 60
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 24.dp),
+                        style = MaterialTheme.typography.bodySmall,
+                        textAlign = TextAlign.Center
+                    )
+                } else {
+                    AuthTextAction(
+                        text = stringResource(R.string.auth_code_resend),
+                        onClick = onResend,
+                        modifier = Modifier
+                            .align(Alignment.CenterHorizontally)
+                            .padding(vertical = 12.dp)
+                    )
+                }
+
+                AuthPrimaryButton(
+                    text = stringResource(R.string.auth_code_confirm),
+                    onClick = confirm,
+                    enabled = canConfirm
+                )
+
+                if (footer != null) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 4.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        footer()
+                    }
+                }
+            }
+        }
+
+        AuthBackButton(
+            onBack = onBack,
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .statusBarsPadding()
+                .widthIn(max = 440.dp)
+                .fillMaxWidth()
+                .padding(start = 16.dp, top = 16.dp, end = 16.dp)
+        )
+    }
+}
+
+@Composable
+private fun EmailCodeField(
+    code: String,
+    onCodeChanged: (String) -> Unit,
+    isError: Boolean,
+    onConfirm: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val colors = MaterialTheme.colorScheme
+    var focused by remember { mutableStateOf(false) }
+    val focusRequester = remember { FocusRequester() }
+    val focusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
+
+    BasicTextField(
+        value = TextFieldValue(text = code, selection = TextRange(code.length)),
+        onValueChange = { value ->
+            if (value.text != code) {
+                onCodeChanged(value.text)
+                if (code.length < EMAIL_CODE_LENGTH &&
+                    value.text.count { it in '0'..'9' } >= EMAIL_CODE_LENGTH
+                ) {
+                    focusManager.clearFocus()
+                }
+            }
+        },
+        modifier = modifier
+            .widthIn(max = 256.dp)
+            .focusRequester(focusRequester)
+            .onFocusChanged { focused = it.isFocused },
+        singleLine = true,
+        textStyle = MaterialTheme.typography.headlineSmall.copy(color = Color.Transparent),
+        cursorBrush = SolidColor(Color.Transparent),
+        keyboardOptions = KeyboardOptions(
+            keyboardType = KeyboardType.Number,
+            imeAction = ImeAction.Done
+        ),
+        keyboardActions = KeyboardActions(onDone = { onConfirm() }),
+        decorationBox = { innerTextField ->
+            Box {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    repeat(EMAIL_CODE_LENGTH) { index ->
+                        val active = focused && index == code.length
+                        val borderColor = when {
+                            isError -> colors.error
+                            active -> colors.primary
+                            else -> colors.outlineVariant
+                        }
+                        val shape = RoundedCornerShape(12.dp)
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 56.dp)
+                                .background(
+                                    if (isError) colors.errorContainer else colors.surface,
+                                    shape
+                                )
+                                .border(if (active) 2.dp else 1.dp, borderColor, shape),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = code.getOrNull(index)?.toString().orEmpty(),
+                                style = MaterialTheme.typography.headlineSmall
+                            )
+                        }
+                    }
+                }
+                Box(Modifier.matchParentSize(), propagateMinConstraints = true) {
+                    innerTextField()
+                }
+                Box(
+                    Modifier
+                        .matchParentSize()
+                        .pointerInput(Unit) {
+                            detectTapGestures {
+                                focusRequester.requestFocus()
+                                keyboardController?.show()
+                            }
+                        }
+                )
+            }
+        }
+    )
+}
