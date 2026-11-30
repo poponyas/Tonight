@@ -55,6 +55,42 @@ fun AuthEmailField(
 }
 
 @Composable
+internal fun AuthNameField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    keyboardActions: KeyboardActions = KeyboardActions.Default
+) {
+    AuthTextField(
+        value = value,
+        onValueChange = onValueChange,
+        label = stringResource(R.string.auth_registration_profile_name_label),
+        placeholder = stringResource(R.string.auth_registration_profile_name_placeholder),
+        icon = R.drawable.ic_auth_person,
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+        keyboardActions = keyboardActions,
+        modifier = modifier
+    )
+}
+
+@Composable
+internal fun AuthCitySearchField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    keyboardActions: KeyboardActions
+) {
+    AuthTextField(
+        value = value,
+        onValueChange = onValueChange,
+        label = stringResource(R.string.auth_city_selection_search_label),
+        placeholder = stringResource(R.string.auth_city_selection_search_placeholder),
+        icon = R.drawable.ic_auth_search,
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+        keyboardActions = keyboardActions
+    )
+}
+
+@Composable
 fun AuthPasswordField(
     value: String,
     onValueChange: (String) -> Unit,
