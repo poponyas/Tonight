@@ -1,7 +1,6 @@
 package com.example.tonight.feature.auth.presentation.recovery
 
 import android.widget.Toast
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
@@ -16,6 +15,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
@@ -40,28 +40,28 @@ import com.example.tonight.ui.theme.TonightTheme
 fun NewPasswordScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
-    viewModel: NewPasswordViewModel = hiltViewModel()
+    viewModel: NewPasswordViewModel = hiltViewModel(),
+    onSaveUnavailable: (() -> Unit)? = null,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    val back = {
-        viewModel.resetForm()
-        onBack()
-    }
+    val saveUnavailable by rememberUpdatedState(onSaveUnavailable)
 
     LaunchedEffect(viewModel, context) {
         viewModel.effects.collect { effect ->
-            val message = when (effect) {
-                NewPasswordUiEffect.SaveUnavailable -> R.string.auth_new_password_unavailable
+            when (effect) {
+                NewPasswordUiEffect.SaveUnavailable -> {
+                    saveUnavailable?.invoke()
+                        ?: Toast.makeText(context, R.string.auth_new_password_unavailable, Toast.LENGTH_SHORT).show()
+                }
             }
-            Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
         }
     }
 
     NewPasswordContent(
         state = state,
         onCommand = viewModel::processCommand,
-        onBack = back,
+        onBack = onBack,
         modifier = modifier
     )
 }

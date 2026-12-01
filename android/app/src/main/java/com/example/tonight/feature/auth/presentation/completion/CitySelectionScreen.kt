@@ -40,17 +40,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.tonight.R
-import com.example.tonight.feature.auth.domain.entities.CitiesResult
+import com.example.tonight.feature.auth.domain.entities.CatalogResult
 import com.example.tonight.feature.auth.domain.entities.City
 import com.example.tonight.feature.auth.presentation.components.AuthBackButton
 import com.example.tonight.feature.auth.presentation.components.AuthCitySearchField
@@ -327,9 +323,9 @@ private fun CitySearchResultRow(
 }
 
 @StringRes
-private fun CitiesResult.Error.messageRes() = when (this) {
-    CitiesResult.Error.InvalidRequest -> R.string.auth_city_selection_error_request
-    CitiesResult.Error.Connection -> R.string.auth_city_selection_error_connection
-    CitiesResult.Error.Server -> R.string.auth_city_selection_error_server
-    CitiesResult.Error.InvalidResponse -> R.string.auth_city_selection_error_response
+private fun CatalogResult.Error.messageRes() = when (this) {
+    CatalogResult.Error.InvalidRequest -> R.string.auth_city_selection_error_request
+    CatalogResult.Error.Connection -> R.string.auth_city_selection_error_connection
+    CatalogResult.Error.Server -> R.string.auth_city_selection_error_server
+    CatalogResult.Error.InvalidResponse -> R.string.auth_city_selection_error_response
 }

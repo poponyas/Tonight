@@ -60,6 +60,17 @@
     <string name="auth_interest_selection_title">Настройте ленту</string>
     <string name="auth_interest_selection_description">Выберите хотя бы один интерес. Можно выбрать несколько.</string>
     <string name="auth_interest_selection_finish">Завершить регистрацию</string>
+    <string name="auth_interest_selection_loading_categories">Загружаем категории…</string>
+    <string name="auth_interest_selection_loading_interests">Загружаем интересы…</string>
+    <string name="auth_interest_selection_empty_categories">Пока нет доступных категорий.</string>
+    <string name="auth_interest_selection_empty_interests">В этой категории пока нет интересов.</string>
+    <string name="auth_interest_selection_categories_error">Не удалось загрузить категории</string>
+    <string name="auth_interest_selection_interests_error">Не удалось загрузить интересы</string>
+    <string name="auth_interest_selection_error_request">Справочник отклонил запрос.</string>
+    <string name="auth_interest_selection_error_connection">Проверьте подключение к интернету.</string>
+    <string name="auth_interest_selection_error_server">Справочник временно недоступен.</string>
+    <string name="auth_interest_selection_error_response">Справочник вернул неожиданный ответ.</string>
+    <string name="auth_interest_selection_retry">Повторить</string>
     <string name="auth_interest_mock_games">Игры</string>
     <string name="auth_interest_mock_board_games">Настольные игры</string>
     <string name="auth_interest_mock_quizzes">Квизы</string>
@@ -94,4 +105,7 @@
     <string name="auth_city_selection_error_server">Справочник временно недоступен. Попробуйте чуть позже.</string>
     <string name="auth_city_selection_error_response">Справочник вернул неожиданный ответ. Попробуйте снова.</string>
     <string name="auth_city_selection_clear_search">Очистить поиск</string>
+    <string name="auth_demo_enable">Включить демо навигации</string>
+    <string name="auth_demo_disable">Выключить демо навигации</string>
+    <string name="auth_demo_code_description">Демо для %1$s. Введите любые четыре цифры.</string>
 </resources>

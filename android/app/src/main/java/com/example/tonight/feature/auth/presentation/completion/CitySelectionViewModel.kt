@@ -2,7 +2,7 @@ package com.example.tonight.feature.auth.presentation.completion
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.example.tonight.feature.auth.domain.entities.CitiesResult
+import com.example.tonight.feature.auth.domain.entities.CatalogResult
 import com.example.tonight.feature.auth.domain.entities.City
 import com.example.tonight.feature.auth.domain.usecase.GetCitiesUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -70,8 +70,8 @@ class CitySelectionViewModel @Inject constructor(
         loadJob = viewModelScope.launch {
             val page = requestPage(state.query, results.nextOffset)
             val updatedResults = when (page) {
-                is CitiesResult.Success -> results.append(page.cities)
-                is CitiesResult.Error -> results.copy(nextPage = CityNextPage.Failed(page))
+                is CatalogResult.Success -> results.append(page.data)
+                is CatalogResult.Error -> results.copy(nextPage = CityNextPage.Failed(page))
             }
             _uiState.update { it.copy(results = updatedResults) }
         }
@@ -90,8 +90,8 @@ class CitySelectionViewModel @Inject constructor(
             val results = when (
                 val page = requestPage(query, offset = 0)
             ) {
-                is CitiesResult.Success -> CitySearchResults.Loaded().append(page.cities)
-                is CitiesResult.Error -> CitySearchResults.Failed(page)
+                is CatalogResult.Success -> CitySearchResults.Loaded().append(page.data)
+                is CatalogResult.Error -> CitySearchResults.Failed(page)
             }
             _uiState.update {
                 it.copy(results = results)
@@ -99,7 +99,7 @@ class CitySelectionViewModel @Inject constructor(
         }
     }
 
-    private suspend fun requestPage(query: String, offset: Long): CitiesResult {
+    private suspend fun requestPage(query: String, offset: Long): CatalogResult<City> {
         val page = getCities(
             search = query.trim().ifEmpty { null },
             limit = PAGE_SIZE,
@@ -129,7 +129,7 @@ data class CitySelectionUiState(
 
 sealed interface CitySearchResults {
     data object Loading : CitySearchResults
-    data class Failed(val error: CitiesResult.Error) : CitySearchResults
+    data class Failed(val error: CatalogResult.Error) : CitySearchResults
     data class Loaded(
         val cities: List<City> = emptyList(),
         val nextOffset: Long = 0,
@@ -141,5 +141,5 @@ sealed interface CityNextPage {
     data object Available : CityNextPage
     data object Loading : CityNextPage
     data object End : CityNextPage
-    data class Failed(val error: CitiesResult.Error) : CityNextPage
+    data class Failed(val error: CatalogResult.Error) : CityNextPage
 }

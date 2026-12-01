@@ -36,19 +36,19 @@ import com.example.tonight.feature.auth.presentation.login.LoginViewModel
 
 @Composable
 fun RegistrationScreen(
-    onRegistrationUnavailable: () -> Unit,
+    onRegistrationUnavailable: (email: String) -> Unit,
     onLogin: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: RegistrationViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val focusManager = LocalFocusManager.current
-    val showLoginUnavailable by rememberUpdatedState(onRegistrationUnavailable)
+    val registrationUnavailable by rememberUpdatedState(onRegistrationUnavailable)
 
     LaunchedEffect(viewModel) {
         viewModel.effects.collect { effect ->
             when (effect) {
-                RegistrationUiEffect.RegistrationUnavailable -> showLoginUnavailable()
+                is RegistrationUiEffect.RegistrationUnavailable -> registrationUnavailable(effect.email)
             }
         }
     }

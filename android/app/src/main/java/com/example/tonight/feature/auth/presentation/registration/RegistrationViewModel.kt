@@ -58,11 +58,13 @@ class RegistrationViewModel @Inject constructor(
         _uiState.update { it.copy(emailError = emailError, passwordFirstError = passwordFirstError, passwordSecondError = passwordSecondError) }
         if (emailError != null ||  passwordFirstError || passwordSecondError) return
 
-        effectChannel.trySend(RegistrationUiEffect.RegistrationUnavailable)
+        effectChannel.trySend(RegistrationUiEffect.RegistrationUnavailable(email))
     }
 }
 
-enum class RegistrationUiEffect { RegistrationUnavailable }
+sealed interface RegistrationUiEffect {
+    data class RegistrationUnavailable(val email: String) : RegistrationUiEffect
+}
 
 sealed interface RegistrationUiCommand {
     data class InputEmail(val email: String) : RegistrationUiCommand

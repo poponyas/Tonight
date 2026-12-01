@@ -1,9 +1,9 @@
 package com.example.tonight.feature.auth.domain.entities
 
-sealed interface CitiesResult {
-    data class Success(val cities: List<City>) : CitiesResult
+sealed interface CatalogResult<out T> {
+    data class Success<T>(val data: List<T>) : CatalogResult<T>
 
-    enum class Error : CitiesResult {
+    enum class Error : CatalogResult<Nothing> {
         InvalidRequest,
         Connection,
         Server,

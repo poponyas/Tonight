@@ -1,7 +1,6 @@
 package com.example.tonight.feature.auth.presentation.recovery
 
 import android.widget.Toast
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
@@ -16,6 +15,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
@@ -39,29 +39,28 @@ import com.example.tonight.ui.theme.TonightTheme
 fun ForgotPasswordScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
-    viewModel: ForgotPasswordViewModel = hiltViewModel()
+    viewModel: ForgotPasswordViewModel = hiltViewModel(),
+    onSendCodeUnavailable: ((email: String) -> Unit)? = null,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    val backToLogin = {
-        viewModel.resetForm()
-        onBack()
-    }
-    BackHandler(onBack = backToLogin)
+    val sendCodeUnavailable by rememberUpdatedState(onSendCodeUnavailable)
 
     LaunchedEffect(viewModel, context) {
         viewModel.effects.collect { effect ->
-            val message = when (effect) {
-                ForgotPasswordUiEffect.SendCodeUnavailable -> R.string.auth_recovery_unavailable
+            when (effect) {
+                is ForgotPasswordUiEffect.SendCodeUnavailable -> {
+                    sendCodeUnavailable?.invoke(effect.email)
+                        ?: Toast.makeText(context, R.string.auth_recovery_unavailable, Toast.LENGTH_SHORT).show()
+                }
             }
-            Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
         }
     }
 
     ForgotPasswordContent(
         state = state,
         onCommand = viewModel::processCommand,
-        onBack = backToLogin,
+        onBack = onBack,
         modifier = modifier
     )
 }
