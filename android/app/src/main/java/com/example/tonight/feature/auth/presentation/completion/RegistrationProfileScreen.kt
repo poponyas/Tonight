@@ -1,6 +1,7 @@
 package com.example.tonight.feature.auth.presentation.completion
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -32,6 +33,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
@@ -76,7 +78,12 @@ private fun RegistrationProfileContent(
     val isKeyboardVisible = WindowInsets.isImeVisible ||
         WindowInsets.ime.getBottom(LocalDensity.current) > 0
 
-    Surface(modifier = modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+    Surface(
+        modifier = modifier.fillMaxSize().pointerInput(focusManager) {
+            detectTapGestures(onTap = { focusManager.clearFocus() })
+        },
+        color = MaterialTheme.colorScheme.background,
+    ) {
         Box(contentAlignment = Alignment.TopCenter) {
             Column(
                 modifier = Modifier

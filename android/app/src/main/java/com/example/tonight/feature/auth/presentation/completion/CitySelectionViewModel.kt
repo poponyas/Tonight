@@ -1,35 +1,145 @@
 package com.example.tonight.feature.auth.presentation.completion
 
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.example.tonight.feature.auth.domain.entities.CitiesResult
+import com.example.tonight.feature.auth.domain.entities.City
+import com.example.tonight.feature.auth.domain.usecase.GetCitiesUseCase
+import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlin.time.Duration.Companion.milliseconds
 
-class CitySelectionViewModel : ViewModel() {
+@HiltViewModel
+class CitySelectionViewModel @Inject constructor(
+    private val getCities: GetCitiesUseCase,
+) : ViewModel() {
 
-    private val mockCities = listOf(
-        CitySearchResult(id = 1L, name = "Казань", regionName = "Республика Татарстан")
+    private companion object {
+        const val PAGE_SIZE = 20
+        const val SEARCH_DELAY_MS = 300L
+    }
+
+    private val _uiState = MutableStateFlow(CitySelectionUiState())
+    val uiState = _uiState.asStateFlow()
+
+    private var loadJob: Job? = null
+
+    init {
+        loadFirstPage()
+    }
+
+    fun processCommand(command: CitySelectionCommand) {
+        when (command) {
+            is CitySelectionCommand.QueryChanged -> updateQuery(command.query)
+            CitySelectionCommand.RetrySearch -> retrySearch()
+            CitySelectionCommand.LoadNextPage -> loadNextPage()
+        }
+    }
+
+    private fun updateQuery(query: String) {
+        val previousQuery = _uiState.value.query
+        if (previousQuery == query) return
+
+        if (previousQuery.trim() == query.trim()) {
+            _uiState.update { it.copy(query = query) }
+        } else {
+            loadFirstPage(query = query, waitForInput = query.isNotBlank())
+        }
+    }
+
+    private fun retrySearch() {
+        if (_uiState.value.results is CitySearchResults.Failed) {
+            loadFirstPage()
+        }
+    }
+
+    private fun loadNextPage() {
+        val state = _uiState.value
+        val results = state.results as? CitySearchResults.Loaded ?: return
+        if (results.nextPage is CityNextPage.Loading || results.nextPage is CityNextPage.End) return
+
+        _uiState.update { it.copy(results = results.copy(nextPage = CityNextPage.Loading)) }
+        loadJob = viewModelScope.launch {
+            val page = requestPage(state.query, results.nextOffset)
+            val updatedResults = when (page) {
+                is CitiesResult.Success -> results.append(page.cities)
+                is CitiesResult.Error -> results.copy(nextPage = CityNextPage.Failed(page))
+            }
+            _uiState.update { it.copy(results = updatedResults) }
+        }
+    }
+
+    private fun loadFirstPage(
+        query: String = _uiState.value.query,
+        waitForInput: Boolean = false
+    ) {
+        loadJob?.cancel()
+        _uiState.value = CitySelectionUiState(query = query)
+
+        loadJob = viewModelScope.launch {
+            if (waitForInput) delay(SEARCH_DELAY_MS.milliseconds)
+
+            val results = when (
+                val page = requestPage(query, offset = 0)
+            ) {
+                is CitiesResult.Success -> CitySearchResults.Loaded().append(page.cities)
+                is CitiesResult.Error -> CitySearchResults.Failed(page)
+            }
+            _uiState.update {
+                it.copy(results = results)
+            }
+        }
+    }
+
+    private suspend fun requestPage(query: String, offset: Long): CitiesResult {
+        val page = getCities(
+            search = query.trim().ifEmpty { null },
+            limit = PAGE_SIZE,
+            offset = offset,
+        )
+        currentCoroutineContext().ensureActive()
+        return page
+    }
+
+    private fun CitySearchResults.Loaded.append(page: List<City>): CitySearchResults.Loaded = copy(
+        cities = (cities + page).distinctBy(City::id),
+        nextOffset = nextOffset + page.size,
+        nextPage = if (page.size == PAGE_SIZE) CityNextPage.Available else CityNextPage.End,
     )
+}
 
-    private val _uiState = MutableStateFlow(CitySelectionUiState(results = mockCities))
-    val uiState: StateFlow<CitySelectionUiState> = _uiState.asStateFlow()
-
-    fun updateQuery(query: String) {
-        val searchTerm = query.trim()
-        val matches = mockCities.filter { it.name.contains(searchTerm, ignoreCase = true) }
-        _uiState.update { it.copy(query = query, results = matches) }
-    }
-
-    fun selectCity(cityId: Long) {
-        _uiState.update { it.copy(selectedCityId = cityId) }
-    }
+sealed interface CitySelectionCommand {
+    data class QueryChanged(val query: String) : CitySelectionCommand
+    data object RetrySearch : CitySelectionCommand
+    data object LoadNextPage : CitySelectionCommand
 }
 
 data class CitySelectionUiState(
     val query: String = "",
-    val results: List<CitySearchResult> = emptyList(),
-    val selectedCityId: Long? = null
+    val results: CitySearchResults = CitySearchResults.Loading,
 )
 
-data class CitySearchResult(val id: Long, val name: String, val regionName: String)
+sealed interface CitySearchResults {
+    data object Loading : CitySearchResults
+    data class Failed(val error: CitiesResult.Error) : CitySearchResults
+    data class Loaded(
+        val cities: List<City> = emptyList(),
+        val nextOffset: Long = 0,
+        val nextPage: CityNextPage = CityNextPage.End,
+    ) : CitySearchResults
+}
+
+sealed interface CityNextPage {
+    data object Available : CityNextPage
+    data object Loading : CityNextPage
+    data object End : CityNextPage
+    data class Failed(val error: CitiesResult.Error) : CityNextPage
+}

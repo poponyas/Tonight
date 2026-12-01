@@ -84,4 +84,14 @@
     <string name="onboarding_create_title">Организуйте свою встречу</string>
     <string name="onboarding_create_description">Предложите идею и соберите участников на удобное время.</string>
     <string name="feed_title">Лента</string>
+    <string name="auth_city_selection_load_error">Не удалось загрузить города</string>
+    <string name="auth_city_selection_retry">Повторить</string>
+    <string name="auth_city_selection_load_more">Показать ещё</string>
+    <string name="auth_city_selection_loading">Загружаем города…</string>
+    <string name="auth_city_selection_loading_more">Загружаем ещё города…</string>
+    <string name="auth_city_selection_error_request">Справочник отклонил запрос. Попробуйте изменить поиск.</string>
+    <string name="auth_city_selection_error_connection">Проверьте подключение к интернету и попробуйте снова.</string>
+    <string name="auth_city_selection_error_server">Справочник временно недоступен. Попробуйте чуть позже.</string>
+    <string name="auth_city_selection_error_response">Справочник вернул неожиданный ответ. Попробуйте снова.</string>
+    <string name="auth_city_selection_clear_search">Очистить поиск</string>
 </resources>

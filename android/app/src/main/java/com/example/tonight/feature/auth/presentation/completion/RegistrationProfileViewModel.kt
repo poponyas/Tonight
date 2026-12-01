@@ -1,5 +1,7 @@
 package com.example.tonight.feature.auth.presentation.completion
 
+import android.os.Bundle
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -9,22 +11,41 @@ import kotlinx.coroutines.flow.update
 import javax.inject.Inject
 
 @HiltViewModel
-class RegistrationProfileViewModel @Inject constructor() : ViewModel() {
+class RegistrationProfileViewModel @Inject constructor(
+    private val savedStateHandle: SavedStateHandle,
+) : ViewModel() {
 
-    private val _uiState = MutableStateFlow(RegistrationProfileUiState())
+    private companion object {
+        const val NAME_KEY = "profileName"
+        const val CITY_KEY = "profileCity"
+        const val CITY_ID_KEY = "cityId"
+        const val CITY_NAME_KEY = "cityName"
+    }
+
+    private val _uiState = MutableStateFlow(
+        RegistrationProfileUiState(
+            name = savedStateHandle.get<String>(NAME_KEY).orEmpty(),
+            selectedCity = savedStateHandle.get<Bundle>(CITY_KEY)?.let { city ->
+                city.getString(CITY_NAME_KEY)?.let { name ->
+                    RegistrationCity(city.getLong(CITY_ID_KEY), name)
+                }
+            },
+        ),
+    )
     val uiState: StateFlow<RegistrationProfileUiState> = _uiState.asStateFlow()
 
     fun processCommand(command: RegistrationProfileCommand) {
         when (command) {
             is RegistrationProfileCommand.InputName -> {
-                _uiState.update {
-                    it.copy(name = command.name)
-                }
+                savedStateHandle[NAME_KEY] = command.name
+                _uiState.update { it.copy(name = command.name) }
             }
             is RegistrationProfileCommand.SelectCity -> {
-                _uiState.update {
-                    it.copy(selectedCity = command.city)
+                savedStateHandle[CITY_KEY] = Bundle().apply {
+                    putLong(CITY_ID_KEY, command.city.id)
+                    putString(CITY_NAME_KEY, command.city.name)
                 }
+                _uiState.update { it.copy(selectedCity = command.city) }
             }
         }
     }
@@ -32,7 +53,7 @@ class RegistrationProfileViewModel @Inject constructor() : ViewModel() {
 
 data class RegistrationProfileUiState(
     val name: String = "",
-    val selectedCity: RegistrationCity? = null
+    val selectedCity: RegistrationCity? = null,
 ) {
     val canContinue: Boolean
         get() = name.isNotBlank() && selectedCity != null
