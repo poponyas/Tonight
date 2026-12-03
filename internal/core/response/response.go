@@ -52,6 +52,12 @@ func (rw *ResponseHandler) ErrorResponse(err error) {
 	var maxBytesError *http.MaxBytesError
 
 	switch {
+	case errors.Is(err, core_errors.ErrAvatarTooLarge):
+		statusCode = http.StatusRequestEntityTooLarge
+		body = ErrMessage{Error: "avatar_too_large", Message: core_errors.ErrAvatarTooLarge.Error()}
+	case errors.Is(err, core_errors.ErrUnsupportedImageType):
+		statusCode = http.StatusUnsupportedMediaType
+		body = ErrMessage{Error: "unsupported_image_type", Message: core_errors.ErrUnsupportedImageType.Error()}
 	case errors.As(err, &maxBytesError):
 		statusCode = http.StatusRequestEntityTooLarge
 		body = ErrMessage{Error: "body_too_large", Message: "Request body is too large"}
@@ -61,9 +67,18 @@ func (rw *ResponseHandler) ErrorResponse(err error) {
 	case errors.Is(err, core_errors.ErrInvalidEmail):
 		statusCode = http.StatusUnprocessableEntity
 		body = ErrMessage{Error: "invalid_email", Message: core_errors.ErrInvalidEmail.Error()}
+	case errors.Is(err, core_errors.ErrInvalidName):
+		statusCode = http.StatusUnprocessableEntity
+		body = ErrMessage{Error: "invalid_name", Message: core_errors.ErrInvalidName.Error()}
+	case errors.Is(err, core_errors.ErrInvalidBio):
+		statusCode = http.StatusUnprocessableEntity
+		body = ErrMessage{Error: "invalid_bio", Message: core_errors.ErrInvalidBio.Error()}
 	case errors.Is(err, core_errors.ErrInvalidCity):
 		statusCode = http.StatusUnprocessableEntity
 		body = ErrMessage{Error: "invalid_city", Message: core_errors.ErrInvalidCity.Error()}
+	case errors.Is(err, core_errors.ErrInvalidInterests):
+		statusCode = http.StatusUnprocessableEntity
+		body = ErrMessage{Error: "invalid_interests", Message: core_errors.ErrInvalidInterests.Error()}
 	case errors.Is(err, core_errors.ErrInvalidPassword):
 		statusCode = http.StatusUnprocessableEntity
 		body = ErrMessage{Error: "invalid_password", Message: core_errors.ErrInvalidPassword.Error()}
