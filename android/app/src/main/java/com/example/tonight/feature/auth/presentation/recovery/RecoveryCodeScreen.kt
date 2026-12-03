@@ -20,7 +20,7 @@ fun RecoveryCodeScreen(
     email: String,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
-    viewModel: RecoveryCodeViewModel = hiltViewModel()
+    viewModel: RecoveryCodeViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -39,7 +39,7 @@ fun RecoveryCodeScreen(
         state = state,
         onCommand = viewModel::processCommand,
         onBack = onBack,
-        modifier = modifier
+        modifier = modifier,
     )
 }
 
@@ -49,7 +49,7 @@ private fun RecoveryCodeContent(
     state: RecoveryCodeUiState,
     onCommand: (RecoveryCodeUiCommand) -> Unit,
     onBack: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
     val errorMessage = when (state.codeError) {
         RecoveryCodeError.EXPIRED -> stringResource(R.string.auth_code_expired)

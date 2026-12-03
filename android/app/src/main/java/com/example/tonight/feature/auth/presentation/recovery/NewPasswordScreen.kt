@@ -1,7 +1,6 @@
 package com.example.tonight.feature.auth.presentation.recovery
 
 import android.widget.Toast
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
@@ -40,28 +39,25 @@ import com.example.tonight.ui.theme.TonightTheme
 fun NewPasswordScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
-    viewModel: NewPasswordViewModel = hiltViewModel()
+    viewModel: NewPasswordViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    val back = {
-        viewModel.resetForm()
-        onBack()
-    }
 
     LaunchedEffect(viewModel, context) {
         viewModel.effects.collect { effect ->
-            val message = when (effect) {
-                NewPasswordUiEffect.SaveUnavailable -> R.string.auth_new_password_unavailable
+            when (effect) {
+                NewPasswordUiEffect.SaveUnavailable -> {
+                    Toast.makeText(context, R.string.auth_new_password_unavailable, Toast.LENGTH_SHORT).show()
+                }
             }
-            Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
         }
     }
 
     NewPasswordContent(
         state = state,
         onCommand = viewModel::processCommand,
-        onBack = back,
+        onBack = onBack,
         modifier = modifier
     )
 }

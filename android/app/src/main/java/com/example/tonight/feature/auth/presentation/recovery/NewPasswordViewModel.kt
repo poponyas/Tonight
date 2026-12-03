@@ -41,10 +41,6 @@ class NewPasswordViewModel @Inject constructor() : ViewModel() {
         }
     }
 
-    fun resetForm() {
-        _uiState.value = NewPasswordUiState()
-    }
-
     private fun submit() {
         val state = _uiState.value
         val passwordError = when {

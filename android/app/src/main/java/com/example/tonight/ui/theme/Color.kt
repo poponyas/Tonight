@@ -4,6 +4,8 @@ import androidx.compose.ui.graphics.Color
 
 val BrandOrange = Color(0xFFF36B3E)
 val DarkOrange = Color(0xFF9C4423)
+val SoftGreen = Color(0xFFE4F1E8)
+val DarkGreen = Color(0xFF236447)
 
 val ScreenBackground = Color(0xFFFFFCF8)
 val CardBackground = Color.White
