@@ -17,12 +17,16 @@ import (
 	core_postgres_pool "github.com/poponyas/Tonight/internal/core/repository/postgres"
 	core_password "github.com/poponyas/Tonight/internal/core/security/password"
 	core_token "github.com/poponyas/Tonight/internal/core/security/token"
+	core_s3 "github.com/poponyas/Tonight/internal/core/storage/s3"
 	auth_repository "github.com/poponyas/Tonight/internal/feature/auth/repository"
 	auth_service "github.com/poponyas/Tonight/internal/feature/auth/service"
 	auth_transport "github.com/poponyas/Tonight/internal/feature/auth/transport"
 	catalog_repository "github.com/poponyas/Tonight/internal/feature/catalog/repository"
 	catalog_service "github.com/poponyas/Tonight/internal/feature/catalog/service"
 	catalog_transport "github.com/poponyas/Tonight/internal/feature/catalog/transport"
+	profile_repository "github.com/poponyas/Tonight/internal/feature/profile/repository"
+	profile_service "github.com/poponyas/Tonight/internal/feature/profile/service"
+	profile_transport "github.com/poponyas/Tonight/internal/feature/profile/transport"
 	"go.uber.org/zap"
 )
 
@@ -39,7 +43,7 @@ func main() {
 
 func run() error {
 	if err := godotenv.Load(".env"); err != nil {
-		fmt.Println("can't load .env file: %w", err)
+		fmt.Fprintf(os.Stderr, "can't load .env file: %v\n", err)
 	}
 
 	ctx, stop := signal.NotifyContext(
@@ -144,6 +148,28 @@ func run() error {
 	)
 
 	// --------------------------------------------------------------------------------------------
+
+	// ------------------------------------- PROFILES ---------------------------------------------
+	s3Config, err := core_s3.NewConfig()
+	if err != nil {
+		return fmt.Errorf("load S3 config: %w", err)
+	}
+	s3Client, err := core_s3.NewClient(ctx, s3Config)
+	if err != nil {
+		return fmt.Errorf("initialize S3 client: %w", err)
+	}
+	profileTransport := profile_transport.NewHTTPProfileTransport(
+		profile_service.NewProfileService(
+			profile_repository.NewProfileRepository(pool),
+			s3Client,
+		),
+	)
+
+	apiRouter.Handle("GET /profile", core_middlewares.Auth(authService)(http.HandlerFunc(profileTransport.GetProfile)))
+	apiRouter.Handle("PATCH /profile", core_middlewares.Auth(authService)(http.HandlerFunc(profileTransport.PatchProfile)))
+	apiRouter.Handle("PUT /profile/interests", core_middlewares.Auth(authService)(http.HandlerFunc(profileTransport.UpdateInterests)))
+	apiRouter.Handle("PUT /profile/avatar", core_middlewares.Auth(authService)(http.HandlerFunc(profileTransport.UploadAvatar)))
+	apiRouter.Handle("DELETE /profile/avatar", core_middlewares.Auth(authService)(http.HandlerFunc(profileTransport.DeleteAvatar)))
 
 	server := &http.Server{
 		Addr:              address,
