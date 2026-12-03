@@ -61,7 +61,11 @@ internal fun AuthCodeContent(
     onResend: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
-    footer: (@Composable () -> Unit)? = null
+    footer: (@Composable () -> Unit)? = null,
+    codeLength: Int = EMAIL_CODE_LENGTH,
+    showResend: Boolean = true,
+    canResend: Boolean = true,
+    progressMessage: String? = null,
 ) {
     val focusManager = LocalFocusManager.current
     val confirm = {
@@ -89,6 +93,7 @@ internal fun AuthCodeContent(
 
                 EmailCodeField(
                     code = code,
+                    codeLength = codeLength,
                     onCodeChanged = onCodeChanged,
                     isError = isCodeInvalid,
                     onConfirm = confirm,
@@ -119,13 +124,23 @@ internal fun AuthCodeContent(
                         style = MaterialTheme.typography.bodySmall,
                         textAlign = TextAlign.Center
                     )
-                } else {
+                } else if (showResend) {
                     AuthTextAction(
                         text = stringResource(R.string.auth_code_resend),
                         onClick = onResend,
+                        enabled = canResend,
                         modifier = Modifier
                             .align(Alignment.CenterHorizontally)
                             .padding(vertical = 12.dp)
+                    )
+                }
+
+                if (progressMessage != null) {
+                    Text(
+                        text = progressMessage,
+                        modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                        textAlign = TextAlign.Center,
+                        style = MaterialTheme.typography.bodySmall,
                     )
                 }
 
@@ -163,6 +178,7 @@ internal fun AuthCodeContent(
 @Composable
 private fun EmailCodeField(
     code: String,
+    codeLength: Int,
     onCodeChanged: (String) -> Unit,
     isError: Boolean,
     onConfirm: () -> Unit,
@@ -179,8 +195,8 @@ private fun EmailCodeField(
         onValueChange = { value ->
             if (value.text != code) {
                 onCodeChanged(value.text)
-                if (code.length < EMAIL_CODE_LENGTH &&
-                    value.text.count { it in '0'..'9' } >= EMAIL_CODE_LENGTH
+                if (code.length < codeLength &&
+                    value.text.count { it in '0'..'9' } >= codeLength
                 ) {
                     focusManager.clearFocus()
                 }
@@ -204,7 +220,7 @@ private fun EmailCodeField(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    repeat(EMAIL_CODE_LENGTH) { index ->
+                    repeat(codeLength) { index ->
                         val active = focused && index == code.length
                         val borderColor = when {
                             isError -> colors.error

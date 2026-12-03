@@ -37,7 +37,7 @@ class ForgotPasswordViewModel @Inject constructor() : ViewModel() {
         }
         _uiState.update { it.copy(emailError = error) }
         if (error == null) {
-            effectChannel.trySend(ForgotPasswordUiEffect.SendCodeUnavailable(email))
+            effectChannel.trySend(ForgotPasswordUiEffect.SendCodeUnavailable)
         }
     }
 }
@@ -58,5 +58,5 @@ sealed interface ForgotPasswordUiCommand {
 }
 
 sealed interface ForgotPasswordUiEffect {
-    data class SendCodeUnavailable(val email: String) : ForgotPasswordUiEffect
+    data object SendCodeUnavailable : ForgotPasswordUiEffect
 }

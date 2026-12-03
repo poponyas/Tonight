@@ -61,7 +61,8 @@ internal fun AuthNameField(
     value: String,
     onValueChange: (String) -> Unit,
     modifier: Modifier = Modifier,
-    keyboardActions: KeyboardActions = KeyboardActions.Default
+    keyboardActions: KeyboardActions = KeyboardActions.Default,
+    errorMessage: String? = null,
 ) {
     AuthTextField(
         value = value,
@@ -71,7 +72,8 @@ internal fun AuthNameField(
         icon = R.drawable.ic_auth_person,
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
         keyboardActions = keyboardActions,
-        modifier = modifier
+        modifier = modifier,
+        errorMessage = errorMessage,
     )
 }
 

@@ -15,7 +15,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
@@ -41,18 +40,15 @@ fun NewPasswordScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: NewPasswordViewModel = hiltViewModel(),
-    onSaveUnavailable: (() -> Unit)? = null,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    val saveUnavailable by rememberUpdatedState(onSaveUnavailable)
 
     LaunchedEffect(viewModel, context) {
         viewModel.effects.collect { effect ->
             when (effect) {
                 NewPasswordUiEffect.SaveUnavailable -> {
-                    saveUnavailable?.invoke()
-                        ?: Toast.makeText(context, R.string.auth_new_password_unavailable, Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, R.string.auth_new_password_unavailable, Toast.LENGTH_SHORT).show()
                 }
             }
         }

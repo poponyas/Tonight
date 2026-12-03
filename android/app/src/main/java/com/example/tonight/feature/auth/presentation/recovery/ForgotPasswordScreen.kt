@@ -15,7 +15,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
@@ -40,18 +39,15 @@ fun ForgotPasswordScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: ForgotPasswordViewModel = hiltViewModel(),
-    onSendCodeUnavailable: ((email: String) -> Unit)? = null,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    val sendCodeUnavailable by rememberUpdatedState(onSendCodeUnavailable)
 
     LaunchedEffect(viewModel, context) {
         viewModel.effects.collect { effect ->
             when (effect) {
-                is ForgotPasswordUiEffect.SendCodeUnavailable -> {
-                    sendCodeUnavailable?.invoke(effect.email)
-                        ?: Toast.makeText(context, R.string.auth_recovery_unavailable, Toast.LENGTH_SHORT).show()
+                ForgotPasswordUiEffect.SendCodeUnavailable -> {
+                    Toast.makeText(context, R.string.auth_recovery_unavailable, Toast.LENGTH_SHORT).show()
                 }
             }
         }

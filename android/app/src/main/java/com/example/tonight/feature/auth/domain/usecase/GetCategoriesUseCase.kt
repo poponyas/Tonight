@@ -1,7 +1,7 @@
 package com.example.tonight.feature.auth.domain.usecase
 
-import com.example.tonight.feature.auth.domain.entities.CatalogResult
-import com.example.tonight.feature.auth.domain.entities.Category
+import com.example.tonight.feature.auth.domain.result.CatalogResult
+import com.example.tonight.feature.auth.domain.model.Category
 import com.example.tonight.feature.auth.domain.repository.CatalogRepository
 import javax.inject.Inject
 

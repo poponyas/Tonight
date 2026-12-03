@@ -1,9 +1,9 @@
 package com.example.tonight.feature.auth.domain.repository
 
-import com.example.tonight.feature.auth.domain.entities.CatalogResult
-import com.example.tonight.feature.auth.domain.entities.Category
-import com.example.tonight.feature.auth.domain.entities.City
-import com.example.tonight.feature.auth.domain.entities.Interest
+import com.example.tonight.feature.auth.domain.model.Category
+import com.example.tonight.feature.auth.domain.model.City
+import com.example.tonight.feature.auth.domain.model.Interest
+import com.example.tonight.feature.auth.domain.result.CatalogResult
 
 interface CatalogRepository {
 

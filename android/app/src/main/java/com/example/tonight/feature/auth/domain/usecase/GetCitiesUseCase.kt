@@ -1,8 +1,8 @@
 package com.example.tonight.feature.auth.domain.usecase
 
-import com.example.tonight.feature.auth.domain.entities.CatalogResult
-import com.example.tonight.feature.auth.domain.entities.City
+import com.example.tonight.feature.auth.domain.model.City
 import com.example.tonight.feature.auth.domain.repository.CatalogRepository
+import com.example.tonight.feature.auth.domain.result.CatalogResult
 import javax.inject.Inject
 
 class GetCitiesUseCase @Inject constructor(

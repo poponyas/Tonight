@@ -1,40 +1,33 @@
 package com.example.tonight.feature.auth.data.mapper
 
-import com.example.tonight.feature.auth.data.remote.CategoryDto
-import com.example.tonight.feature.auth.data.remote.CityDto
-import com.example.tonight.feature.auth.data.remote.InterestDto
-import com.example.tonight.feature.auth.domain.entities.Category
-import com.example.tonight.feature.auth.domain.entities.City
-import com.example.tonight.feature.auth.domain.entities.Interest
-import kotlin.collections.map
+import com.example.tonight.feature.auth.data.remote.AuthTokensDto
+import com.example.tonight.feature.auth.data.remote.CurrentSessionDto
+import com.example.tonight.feature.auth.data.remote.StartRegistrationResponseDto
+import com.example.tonight.feature.auth.domain.model.AuthSession
+import com.example.tonight.feature.auth.domain.model.CurrentSession
+import com.example.tonight.feature.auth.domain.model.RegistrationAttempt
+import java.time.OffsetDateTime
+import java.util.UUID
 
-fun List<CityDto>.toCities(): List<City> {
-    return this.map { dto ->
-        City(
-            id = dto.id,
-            name = dto.name,
-            regionName = dto.regionName,
-        )
-    }
-}
+internal fun StartRegistrationResponseDto.toRegistrationAttempt(email: String): RegistrationAttempt =
+    RegistrationAttempt(
+        email = email,
+        token = registrationToken,
+        expiresAt = OffsetDateTime.parse(expiresAt).toInstant(),
+        codeExpiresAt = OffsetDateTime.parse(codeExpiresAt).toInstant(),
+        resendAfterSeconds = resendAfterSeconds,
+    )
 
-fun List<CategoryDto>.toCategories(): List<Category> {
-    return this.map { dto ->
-        Category(
-            id = dto.id,
-            name = dto.name,
-            isActive = dto.isActive
-        )
-    }
-}
+internal fun CurrentSessionDto.toCurrentSession(): CurrentSession =
+    CurrentSession(UUID.fromString(userId), UUID.fromString(sessionId))
 
-fun List<InterestDto>.toInterests(): List<Interest> {
-    return this.map { dto ->
-        Interest(
-            id = dto.id,
-            categoryId = dto.categoryId,
-            name = dto.name,
-            isActive = dto.isActive
-        )
-    }
+internal fun AuthTokensDto.toSession(): AuthSession {
+    require(accessToken.isNotBlank() && refreshToken.isNotBlank())
+    return AuthSession(
+        userId = UUID.fromString(userId),
+        accessToken = accessToken,
+        accessTokenExpiresAt = OffsetDateTime.parse(accessTokenExpiresAt).toInstant(),
+        refreshToken = refreshToken,
+        refreshTokenExpiresAt = OffsetDateTime.parse(refreshTokenExpiresAt).toInstant(),
+    )
 }

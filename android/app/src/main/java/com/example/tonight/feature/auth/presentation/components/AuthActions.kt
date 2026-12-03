@@ -64,18 +64,20 @@ internal fun AuthBackButton(
 fun AuthTextAction(
     text: String,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
 ) {
     Text(
         text = text,
         modifier = modifier
             .clip(CircleShape)
             .clickable(
+                enabled = enabled,
                 onClick = onClick
             )
             .padding(vertical = 14.dp, horizontal = 4.dp),
         style = MaterialTheme.typography.labelMedium,
-        color = MaterialTheme.colorScheme.secondary,
+        color = if (enabled) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant,
         textAlign = TextAlign.Center
     )
 }

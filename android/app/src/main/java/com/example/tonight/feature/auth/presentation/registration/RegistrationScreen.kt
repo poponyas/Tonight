@@ -3,6 +3,7 @@ package com.example.tonight.feature.auth.presentation.registration
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.rememberScrollState
@@ -18,37 +19,33 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.tonight.R
+import com.example.tonight.feature.auth.domain.result.StartRegistrationResult.Error
 import com.example.tonight.feature.auth.presentation.components.AuthCard
 import com.example.tonight.feature.auth.presentation.components.AuthEmailField
 import com.example.tonight.feature.auth.presentation.components.AuthLayout
 import com.example.tonight.feature.auth.presentation.components.AuthPasswordField
 import com.example.tonight.feature.auth.presentation.components.AuthPrimaryButton
 import com.example.tonight.feature.auth.presentation.components.AuthTextAction
-import com.example.tonight.feature.auth.presentation.login.LoginEmailError
-import com.example.tonight.feature.auth.presentation.login.LoginUiCommand
-import com.example.tonight.feature.auth.presentation.login.LoginUiEffect
-import com.example.tonight.feature.auth.presentation.login.LoginUiState
-import com.example.tonight.feature.auth.presentation.login.LoginViewModel
 
 @Composable
 fun RegistrationScreen(
-    onRegistrationUnavailable: (email: String) -> Unit,
+    onCodeSent: () -> Unit,
     onLogin: () -> Unit,
+    viewModel: RegistrationViewModel,
     modifier: Modifier = Modifier,
-    viewModel: RegistrationViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val focusManager = LocalFocusManager.current
-    val registrationUnavailable by rememberUpdatedState(onRegistrationUnavailable)
+    val codeSent by rememberUpdatedState(onCodeSent)
 
     LaunchedEffect(viewModel) {
         viewModel.effects.collect { effect ->
             when (effect) {
-                is RegistrationUiEffect.RegistrationUnavailable -> registrationUnavailable(effect.email)
+                RegistrationUiEffect.CodeSent -> codeSent()
             }
         }
     }
@@ -76,11 +73,16 @@ private fun RegistrationContent(
     val emailError = when (state.emailError) {
         RegistrationEmailError.REQUIRED -> stringResource(R.string.empty_input)
         RegistrationEmailError.INVALID_FORMAT -> stringResource(R.string.auth_email_invalid)
-        RegistrationEmailError.EMPLOYED -> stringResource(R.string.auth_email_employed)
-        null -> null
+        RegistrationEmailError.EMPLOYED, null -> null
     }
-    val passwordFirstError = if (state.passwordFirstError) stringResource(R.string.empty_input) else null
-    val passwordSecondError = if (state.passwordSecondError) stringResource(R.string.empty_input) else null
+    val submissionError = when (state.submissionError) {
+        Error.TooSoon -> R.string.auth_registration_send_too_soon
+        Error.Connection -> R.string.auth_registration_connection_error
+        Error.Server -> R.string.auth_registration_send_error
+        Error.InvalidRequest, Error.InvalidResponse -> R.string.auth_registration_request_error
+        Error.InvalidEmail, Error.InvalidPassword, Error.EmailExists, null ->
+            R.string.auth_email_employed.takeIf { state.emailError == RegistrationEmailError.EMPLOYED }
+    }
 
     val focusManager = LocalFocusManager.current
 
@@ -103,7 +105,7 @@ private fun RegistrationContent(
             AuthPasswordField(
                 value = state.passwordFirst,
                 onValueChange = { onCommand(RegistrationUiCommand.InputFirstPassword(it)) },
-                errorMessage = passwordFirstError
+                errorMessage = passwordErrorText(state.passwordFirstError),
             )
 
             Spacer(Modifier.height(14.dp))
@@ -111,14 +113,29 @@ private fun RegistrationContent(
             AuthPasswordField(
                 value = state.passwordSecond,
                 onValueChange = { onCommand(RegistrationUiCommand.InputSecondPassword(it)) },
-                errorMessage = passwordSecondError,
+                errorMessage = passwordErrorText(state.passwordSecondError),
                 label = stringResource(R.string.auth_password_confirmation_label),
                 placeholder = stringResource(R.string.auth_password_confirmation_placeholder)
             )
 
+            if (submissionError != null) {
+                Spacer(Modifier.height(12.dp))
+                Text(
+                    text = stringResource(submissionError),
+                    modifier = Modifier.fillMaxWidth(),
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodySmall,
+                    textAlign = TextAlign.Center,
+                )
+            }
             Spacer(Modifier.height(28.dp))
-
-            AuthPrimaryButton(text = stringResource(R.string.auth_registration_get_code), onClick = onSignUp)
+            AuthPrimaryButton(
+                text = stringResource(
+                    if (state.isSubmitting) R.string.auth_registration_sending else R.string.auth_registration_get_code,
+                ),
+                onClick = onSignUp,
+                enabled = !state.isSubmitting,
+            )
         }
 
         Spacer(Modifier.height(12.dp))
@@ -135,4 +152,12 @@ private fun RegistrationContent(
             )
         }
     }
+}
+
+@Composable
+private fun passwordErrorText(error: RegistrationPasswordError?): String? = when (error) {
+    RegistrationPasswordError.REQUIRED -> stringResource(R.string.empty_input)
+    RegistrationPasswordError.TOO_SHORT -> stringResource(R.string.auth_password_min_length, MIN_PASSWORD_LENGTH)
+    RegistrationPasswordError.MISMATCH -> stringResource(R.string.auth_password_mismatch)
+    null -> null
 }
