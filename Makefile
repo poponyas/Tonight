@@ -1,7 +1,7 @@
 STEPS ?= 1
 NAME ?= init
 
-.PHONY: env-up env-down migrate-create migrate-up migrate-down
+.PHONY: env-up env-down migrate-create migrate-up migrate-down seed
 
 env-up:
 	@docker compose up -d
@@ -18,3 +18,7 @@ migrate-up:
 
 migrate-down:
 	@docker compose run --rm migrate down $(STEPS)
+
+seed:
+	@docker compose exec -T tonight-postgres \
+		sh -c 'psql -U "$$POSTGRES_USER" -d "$$POSTGRES_DB" -v ON_ERROR_STOP=1 -f /seeds/001_auth_reference_data.sql'
