@@ -2,4 +2,13 @@
     <string name="app_name">Tonight</string>
     <string name="empty_input">Заполните поле</string>
     <string name="feed_title">Лента</string>
+    <string name="profile_about_title">О себе:</string>
+    <string name="profile_about_empty">Расскажите о себе...</string>
+    <string name="profile_interests_title">Интересы</string>
+    <string name="profile_interests_edit">Изменить</string>
+    <string name="profile_interests_empty">Интересы пока не добавлены...</string>
+    <string name="profile_edit">Редактировать профиль</string>
+    <string name="profile_load_error">Не удалось загрузить профиль</string>
+    <string name="main_tab_profile">Профиль</string>
+    <string name="main_tab_settings">Настройки</string>
 </resources>

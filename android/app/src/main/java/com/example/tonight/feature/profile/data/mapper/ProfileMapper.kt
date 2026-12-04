@@ -1,0 +1,18 @@
+package com.example.tonight.feature.profile.data.mapper
+
+import com.example.tonight.feature.auth.data.mapper.toInterests
+import com.example.tonight.feature.auth.domain.model.City
+import com.example.tonight.feature.profile.data.remote.ProfileDto
+import com.example.tonight.feature.profile.domain.model.Profile
+import java.util.UUID
+
+fun ProfileDto.toEntity(): Profile {
+    return Profile(
+        userId = UUID.fromString(this.userId),
+        displayName = this.displayName,
+        city = City(id = city.id, name = city.name, regionName = city.regionName),
+        bio = this.bio,
+        interests = this.interests.toInterests(),
+        avatarUrl = this.avatarUrl
+    )
+}
