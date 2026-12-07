@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net/http"
 	"strconv"
+	"time"
 
 	core_errors "github.com/poponyas/Tonight/internal/core/errors"
 )
@@ -51,5 +52,19 @@ func GetQueriesString(r *http.Request, name string) (*string, error) {
 	}
 
 	value := query.Get(name)
+	return &value, nil
+}
+
+func GetQueriesTime(r *http.Request, name string) (*time.Time, error) {
+	query := r.URL.Query()
+	if !query.Has(name) {
+		return nil, nil
+	}
+
+	value, err := time.Parse(time.RFC3339, query.Get(name))
+	if err != nil {
+		return nil, fmt.Errorf("parse query parameter %q: %w", name, err)
+	}
+
 	return &value, nil
 }
