@@ -52,6 +52,24 @@ func (rw *ResponseHandler) ErrorResponse(err error) {
 	var maxBytesError *http.MaxBytesError
 
 	switch {
+	case errors.Is(err, core_errors.ErrInvalidPathValue):
+		statusCode = http.StatusBadRequest
+		body = ErrMessage{Error: "invalid_path_value", Message: core_errors.ErrInvalidPathValue.Error()}
+	case errors.Is(err, core_errors.ErrActivityNotFound):
+		statusCode = http.StatusNotFound
+		body = ErrMessage{Error: "activity_not_found", Message: core_errors.ErrActivityNotFound.Error()}
+	case errors.Is(err, core_errors.ErrActivityCancelled):
+		statusCode = http.StatusConflict
+		body = ErrMessage{Error: "activity_cancelled", Message: core_errors.ErrActivityCancelled.Error()}
+	case errors.Is(err, core_errors.ErrActivityStarted):
+		statusCode = http.StatusConflict
+		body = ErrMessage{Error: "activity_started", Message: core_errors.ErrActivityStarted.Error()}
+	case errors.Is(err, core_errors.ErrAlreadyRegistered):
+		statusCode = http.StatusConflict
+		body = ErrMessage{Error: "already_registered", Message: core_errors.ErrAlreadyRegistered.Error()}
+	case errors.Is(err, core_errors.ErrWaitlistRequired):
+		statusCode = http.StatusConflict
+		body = ErrMessage{Error: "waitlist_required", Message: core_errors.ErrWaitlistRequired.Error()}
 	case errors.Is(err, core_errors.ErrAvatarTooLarge):
 		statusCode = http.StatusRequestEntityTooLarge
 		body = ErrMessage{Error: "avatar_too_large", Message: core_errors.ErrAvatarTooLarge.Error()}
@@ -64,6 +82,30 @@ func (rw *ResponseHandler) ErrorResponse(err error) {
 	case errors.Is(err, core_errors.ErrInvalidRequest):
 		statusCode = http.StatusBadRequest
 		body = ErrMessage{Error: "invalid_request", Message: "Invalid request body"}
+	case errors.Is(err, core_errors.ErrTitleInvalid):
+		statusCode = http.StatusUnprocessableEntity
+		body = ErrMessage{Error: "invalid_title", Message: core_errors.ErrTitleInvalid.Error()}
+	case errors.Is(err, core_errors.ErrDescriptionInvalid):
+		statusCode = http.StatusUnprocessableEntity
+		body = ErrMessage{Error: "invalid_description", Message: core_errors.ErrDescriptionInvalid.Error()}
+	case errors.Is(err, core_errors.ErrLocationTextInvalid):
+		statusCode = http.StatusUnprocessableEntity
+		body = ErrMessage{Error: "invalid_location_text", Message: core_errors.ErrLocationTextInvalid.Error()}
+	case errors.Is(err, core_errors.ErrCapacityInvalid):
+		statusCode = http.StatusUnprocessableEntity
+		body = ErrMessage{Error: "invalid_capacity", Message: core_errors.ErrCapacityInvalid.Error()}
+	case errors.Is(err, core_errors.ErrStartsAtInvalid):
+		statusCode = http.StatusUnprocessableEntity
+		body = ErrMessage{Error: "invalid_starts_at", Message: core_errors.ErrStartsAtInvalid.Error()}
+	case errors.Is(err, core_errors.ErrEndsAtInvalid):
+		statusCode = http.StatusUnprocessableEntity
+		body = ErrMessage{Error: "invalid_ends_at", Message: core_errors.ErrEndsAtInvalid.Error()}
+	case errors.Is(err, core_errors.ErrInvalidCategory):
+		statusCode = http.StatusUnprocessableEntity
+		body = ErrMessage{Error: "invalid_category", Message: core_errors.ErrInvalidCategory.Error()}
+	case errors.Is(err, core_errors.ErrScheduleConflict):
+		statusCode = http.StatusConflict
+		body = ErrMessage{Error: "schedule_conflict", Message: core_errors.ErrScheduleConflict.Error()}
 	case errors.Is(err, core_errors.ErrInvalidEmail):
 		statusCode = http.StatusUnprocessableEntity
 		body = ErrMessage{Error: "invalid_email", Message: core_errors.ErrInvalidEmail.Error()}

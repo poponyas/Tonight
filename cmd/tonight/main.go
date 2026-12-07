@@ -18,6 +18,9 @@ import (
 	core_password "github.com/poponyas/Tonight/internal/core/security/password"
 	core_token "github.com/poponyas/Tonight/internal/core/security/token"
 	core_s3 "github.com/poponyas/Tonight/internal/core/storage/s3"
+	activities_repository "github.com/poponyas/Tonight/internal/feature/activities/repository"
+	activities_service "github.com/poponyas/Tonight/internal/feature/activities/service"
+	activities_transport "github.com/poponyas/Tonight/internal/feature/activities/transport"
 	auth_repository "github.com/poponyas/Tonight/internal/feature/auth/repository"
 	auth_service "github.com/poponyas/Tonight/internal/feature/auth/service"
 	auth_transport "github.com/poponyas/Tonight/internal/feature/auth/transport"
@@ -170,6 +173,23 @@ func run() error {
 	apiRouter.Handle("PUT /profile/interests", core_middlewares.Auth(authService)(http.HandlerFunc(profileTransport.UpdateInterests)))
 	apiRouter.Handle("PUT /profile/avatar", core_middlewares.Auth(authService)(http.HandlerFunc(profileTransport.UploadAvatar)))
 	apiRouter.Handle("DELETE /profile/avatar", core_middlewares.Auth(authService)(http.HandlerFunc(profileTransport.DeleteAvatar)))
+
+	// --------------------------------------------------------------------------------------------
+
+	// ------------------------------------- ACTIVITIES -------------------------------------------
+
+	activitesTransport := activities_transport.NewHTTPActivitiesTransport(
+		activities_service.NewActivitiesService(
+			activities_repository.NewActivitiesRepository(pool),
+		),
+	)
+
+	apiRouter.Handle("POST /activities", core_middlewares.Auth(authService)(http.HandlerFunc(activitesTransport.CreateActivity)))
+	apiRouter.Handle("GET /activities", core_middlewares.Auth(authService)(http.HandlerFunc(activitesTransport.GetActivities)))
+	apiRouter.Handle("GET /activities/{activity_id}", core_middlewares.Auth(authService)(http.HandlerFunc(activitesTransport.GetActivity)))
+	apiRouter.Handle("POST /activities/{activity_id}/registrations", core_middlewares.Auth(authService)(http.HandlerFunc(activitesTransport.JoinActivity)))
+
+	// --------------------------------------------------------------------------------------------
 
 	server := &http.Server{
 		Addr:              address,
