@@ -2,38 +2,42 @@ package com.example.tonight.feature.auth.presentation.login
 
 import android.util.Patterns
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.example.tonight.feature.auth.domain.result.SessionResult
+import com.example.tonight.feature.auth.domain.result.SessionResult.Error
+import com.example.tonight.feature.auth.domain.usecase.LoginUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
-import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 
 @HiltViewModel
 class LoginViewModel @Inject constructor(
-
+    private val login: LoginUseCase,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(LoginUiState())
     val uiState: StateFlow<LoginUiState> = _uiState.asStateFlow()
-    private val effectChannel = Channel<LoginUiEffect>(Channel.CONFLATED)
-    val effects = effectChannel.receiveAsFlow()
 
     fun processCommand(command: LoginUiCommand) {
+        if (_uiState.value.isSubmitting) return
+
         when (command) {
             is LoginUiCommand.InputEmail -> {
                 _uiState.update {
-                    it.copy(email = command.email, emailError = null)
+                    it.copy(email = command.email, emailError = null, submissionError = null)
                 }
             }
             is LoginUiCommand.InputPassword -> {
                 _uiState.update {
-                    it.copy(password = command.password, passwordError = false)
+                    it.copy(password = command.password, passwordError = false, submissionError = null)
                 }
             }
             LoginUiCommand.Submit -> submit()
+            LoginUiCommand.ResetForm -> _uiState.value = LoginUiState()
         }
     }
 
@@ -46,11 +50,28 @@ class LoginViewModel @Inject constructor(
             else -> null
         }
         val passwordError = current.password.isEmpty()
-        _uiState.update { it.copy(emailError = emailError, passwordError = passwordError) }
+        _uiState.update {
+            it.copy(
+                emailError = emailError,
+                passwordError = passwordError,
+                submissionError = null,
+                isSubmitting = emailError == null && !passwordError,
+            )
+        }
 
         if (emailError != null || passwordError) return
 
-        effectChannel.trySend(LoginUiEffect.LoginUnavailable)
+        viewModelScope.launch {
+            when (val result = login(email, current.password)) {
+                is SessionResult.Success -> {
+                    _uiState.value = LoginUiState(email = email)
+                }
+                Error.InvalidEmail -> _uiState.update {
+                    it.copy(isSubmitting = false, emailError = LoginEmailError.INVALID_FORMAT)
+                }
+                is Error -> _uiState.update { it.copy(isSubmitting = false, submissionError = result) }
+            }
+        }
     }
 }
 
@@ -58,7 +79,9 @@ data class LoginUiState(
     val email: String = "",
     val password: String = "",
     val emailError: LoginEmailError? = null,
-    val passwordError: Boolean = false
+    val passwordError: Boolean = false,
+    val isSubmitting: Boolean = false,
+    val submissionError: Error? = null,
 )
 
 enum class LoginEmailError {
@@ -66,10 +89,9 @@ enum class LoginEmailError {
     INVALID_FORMAT
 }
 
-enum class LoginUiEffect { LoginUnavailable }
-
 sealed interface LoginUiCommand {
     data class InputEmail(val email: String) : LoginUiCommand
     data class InputPassword(val password: String) : LoginUiCommand
     data object Submit : LoginUiCommand
+    data object ResetForm : LoginUiCommand
 }

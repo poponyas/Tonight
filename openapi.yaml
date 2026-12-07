@@ -1,16 +1,17 @@
 openapi: 3.0.3
 info:
-  title: Tonight — авторизация и справочники
-  version: 0.6.0
+  title: Tonight — авторизация, справочники и профиль
+  version: 0.10.0
   description: |-
-    Контракт для Android-разработчика: регистрация, вход, работа с сессией и справочники для заполнения профиля.
+    Контракт для Android-разработчика: регистрация, вход, сессии, справочники и собственный профиль.
+    GET/PATCH /profile, PUT /profile/interests и PUT/DELETE /profile/avatar требуют Authorization: Bearer <access_token>.
 
     Реализованы четыре POST-маршрута регистрации (start, verify, resend, complete), POST /auth/login и защищённый GET /auth/session.
 
     Последовательность регистрации: start → сохранить registration_token → verify → заполнить профиль → complete → сохранить access/refresh-токены.
     При 204 не пытайтесь разобрать тело как JSON. Подтверждение кода само по себе не создаёт аккаунт и сессию.
 
-    В запросах с JSON-телом неизвестные поля запрещены. Текущий лимит тела — 1 048 576 байт. GET-запросы справочников используют query-параметры.
+    В запросах с JSON-телом неизвестные поля запрещены. Лимит JSON-тела — 1 048 576 байт; для загрузки аватарки используется отдельный multipart-лимит. GET-запросы справочников используют query-параметры.
     Все даты передаются как RFC 3339 с часовым поясом; ориентируйтесь на значения ответа, а не на фиксированные интервалы в UI.
     Сервер использует переданный X-Request-ID или создаёт новый, возвращает его в заголовке; сохраняйте его для диагностики ошибок.
     Для POST-операций регистрации, входа и refresh Authorization не требуется. Регистрационный токен передаётся в JSON.
@@ -19,6 +20,8 @@ info:
     POST /auth/refresh обновляет пару токенов с однократным использованием refresh-токена. POST /auth/logout отзывает текущую сессию. GET /cities, GET /categories и GET /interests доступны без авторизации.
     Для нового кода вызовите resend с прежним registration_token. Новый вызов start создаёт новую попытку с новым токеном.
     Для заполнения профиля выберите city_id из /cities, категорию из /categories, затем interest_ids из /interests?category_id=... и передайте выбранные идентификаторы в complete.
+
+    GET/PATCH /profile возвращают avatar_url и avatar_url_expires_at. Без аватарки оба поля равны null. Ключ объекта S3 в ответ не включается.
 
     Примеры токенов и идентификаторов предназначены только для документации.
 servers:
@@ -39,6 +42,8 @@ tags:
   description: Вход в действующий аккаунт по email и паролю.
 - name: Справочники
   description: Города, категории и интересы для заполнения профиля.
+- name: Профиль
+  description: Просмотр и изменение собственного профиля и выбранных интересов.
 paths:
   /auth/registration/start:
     post:
@@ -765,6 +770,201 @@ paths:
                 message: Invalid request body
         '500':
           $ref: '#/components/responses/InternalError'
+  /profile:
+    get:
+      tags:
+      - Профиль
+      summary: Получить собственный профиль
+      operationId: getProfile
+      security:
+      - bearerAuth: []
+      responses:
+        '200':
+          description: Текущее состояние после выполнения операции.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProfileResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    patch:
+      tags:
+      - Профиль
+      summary: Частично изменить собственный профиль
+      operationId: patchProfile
+      security:
+      - bearerAuth: []
+      responses:
+        '200':
+          description: Текущее состояние после выполнения операции.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProfileResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '413':
+          $ref: '#/components/responses/BodyTooLarge'
+        '422':
+          description: Недопустимые значения полей или недоступные интересы.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorMessage'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchProfileRequest'
+      description: 'Передайте хотя бы одно поле. display_name и city_id не допускают
+        null. bio: null очищает описание; отсутствие поля сохраняет прежнее значение.
+        Имя обрезается по краям. Интересы изменяются отдельным PUT-запросом.'
+  /profile/interests:
+    put:
+      tags:
+      - Профиль
+      summary: Полностью заменить интересы своего профиля
+      operationId: updateProfileInterests
+      security:
+      - bearerAuth: []
+      responses:
+        '200':
+          description: Текущее состояние после выполнения операции.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProfileInterestsResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '413':
+          $ref: '#/components/responses/BodyTooLarge'
+        '422':
+          description: Недопустимые значения полей или недоступные интересы.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorMessage'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateProfileInterestsRequest'
+      description: 'interest_ids обязателен: [] очищает выбор, null и отсутствие поля
+        запрещены. ID должны быть положительными и уникальными. Новые интересы и их
+        категории должны быть активны. Ранее выбранные неактивные интересы можно сохранить
+        или удалить. При ошибке весь прежний набор сохраняется. Параллельные замены
+        одного пользователя выполняются последовательно. Ответ упорядочен по id. is_active
+        отражает состояние самого интереса.'
+
+  /profile/avatar:
+    put:
+      tags:
+      - Профиль
+      summary: Загрузить или заменить аватарку
+      operationId: uploadProfileAvatar
+      security:
+      - bearerAuth: []
+      description: Ровно один файл в поле file; дополнительные поля запрещены. Файл
+        непустой, до 5 МиБ включительно; размер всего запроса до 6 МиБ. Формат определяется
+        по содержимому, а не имени файла или Content-Type части. Новый файл сохраняется
+        под уникальным ключом. После сохранения ключа ошибка очистки прежней аватарки
+        не отменяет успех операции.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+              - file
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: JPEG или PNG, до 5 МиБ.
+      responses:
+        '204':
+          description: Аватарка загружена; тело ответа отсутствует.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '413':
+          description: Файл больше 5 МиБ либо всё multipart-тело больше 6 МиБ.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorMessage'
+              examples:
+                avatar:
+                  value:
+                    error: avatar_too_large
+                    message: avatar must not exceed 5 MiB
+                body:
+                  value:
+                    error: body_too_large
+                    message: Request body is too large
+        '415':
+          description: По содержимому определён формат, отличный от JPEG и PNG.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorMessage'
+              example:
+                error: unsupported_image_type
+                message: only JPEG and PNG avatars are supported
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+    delete:
+      tags:
+      - Профиль
+      summary: Удалить собственную аватарку
+      operationId: deleteProfileAvatar
+      security:
+      - bearerAuth: []
+      description: Тело запроса не требуется. Пользователь определяется по access-токену.
+        Сначала ключ аватарки очищается в PostgreSQL, затем прежний файл удаляется из
+        S3. Если аватарки уже нет, операция также возвращает 204. Ошибка очистки файла
+        после успешного изменения БД логируется и не отменяет успех операции. При ошибке
+        изменения БД удаление объекта S3 не выполняется.
+      responses:
+        '204':
+          description: Аватарка удалена из профиля либо уже отсутствовала; тело ответа
+            отсутствует.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
 components:
   schemas:
     StartRegistrationRequest:
@@ -1048,6 +1248,136 @@ components:
           enum:
           - true
           description: Справочник выдаёт только активные интересы активной категории.
+    ProfileCity:
+      type: object
+      required:
+      - id
+      - name
+      - region_name
+      properties:
+        id:
+          type: integer
+          format: int64
+          minimum: 1
+        name:
+          type: string
+        region_name:
+          type: string
+    ProfileInterest:
+      type: object
+      required:
+      - id
+      - name
+      - category_id
+      - is_active
+      properties:
+        id:
+          type: integer
+          format: int64
+          minimum: 1
+        name:
+          type: string
+          maxLength: 80
+        category_id:
+          type: integer
+          format: int64
+          minimum: 1
+        is_active:
+          type: boolean
+          description: Состояние самого интереса. Ранее выбранный интерес может быть неактивен.
+    ProfileResponse:
+      type: object
+      required:
+      - user_id
+      - display_name
+      - city
+      - bio
+      - updated_at
+      - interests
+      - avatar_url
+      - avatar_url_expires_at
+      properties:
+        user_id:
+          type: string
+          format: uuid
+        display_name:
+          type: string
+          minLength: 1
+          maxLength: 80
+        city:
+          $ref: '#/components/schemas/ProfileCity'
+        bio:
+          type: string
+          nullable: true
+          maxLength: 500
+        updated_at:
+          type: string
+          format: date-time
+        interests:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProfileInterest'
+          description: Все выбранные интересы, включая неактивные, в порядке id; при отсутствии
+            — [].
+        avatar_url:
+          type: string
+          format: uri
+          nullable: true
+          readOnly: true
+          description: Временная подписанная ссылка для просмотра аватарки. null, если аватарки нет. При истечении ссылки повторно получите профиль.
+        avatar_url_expires_at:
+          type: string
+          format: date-time
+          nullable: true
+          readOnly: true
+          description: Момент истечения avatar_url; null, если аватарки нет. Используйте время из ответа.
+    PatchProfileRequest:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        display_name:
+          type: string
+          minLength: 1
+          maxLength: 80
+        city_id:
+          type: integer
+          format: int64
+          minimum: 1
+        bio:
+          type: string
+          nullable: true
+          maxLength: 500
+      example:
+        display_name: Алексей
+        bio: null
+    UpdateProfileInterestsRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - interest_ids
+      properties:
+        interest_ids:
+          type: array
+          uniqueItems: true
+          items:
+            type: integer
+            format: int64
+            minimum: 1
+      example:
+        interest_ids:
+        - 1
+        - 2
+    ProfileInterestsResponse:
+      type: object
+      required:
+      - interests
+      properties:
+        interests:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProfileInterest'
+
   headers:
     RequestID:
       description: Идентификатор запроса, созданный сервером.

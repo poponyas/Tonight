@@ -28,10 +28,6 @@ class ForgotPasswordViewModel @Inject constructor() : ViewModel() {
         }
     }
 
-    fun resetForm() {
-        _uiState.value = ForgotPasswordUiState()
-    }
-
     private fun submit() {
         val email = _uiState.value.email.trim()
         val error = when {
@@ -61,4 +57,6 @@ sealed interface ForgotPasswordUiCommand {
     data object Submit : ForgotPasswordUiCommand
 }
 
-enum class ForgotPasswordUiEffect { SendCodeUnavailable }
+sealed interface ForgotPasswordUiEffect {
+    data object SendCodeUnavailable : ForgotPasswordUiEffect
+}
