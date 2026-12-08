@@ -8,3 +8,5 @@
 .codex*/
 .cache/
 out/logs/
+/services/chat/build/
+/services/chat/generated/
