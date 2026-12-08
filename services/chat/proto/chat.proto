@@ -3,12 +3,36 @@ syntax = "proto3";
 package chat;
 
 service ChatService {
-    rpc Connect(stream ChatMessage)
-        returns (stream ChatMessage);
+    rpc Connect(stream ClientEvent)
+        returns (stream ServerEvent);
+}
+
+message JoinRoom {
+    string user_id = 1;
+    int64 room_id = 2;
+}
+
+message SendMessage {
+    string text = 1;
 }
 
 message ChatMessage {
     string user_id = 1;
     int64 room_id = 2;
     string text = 3;
+}
+
+message ClientEvent {
+    oneof event {
+        JoinRoom join = 1;
+        SendMessage send = 2;
+    }
+}
+
+message ServerEvent {
+    oneof event {
+        ChatMessage message = 1;
+        string error = 2;
+        bool joined = 3;
+    }
 }
