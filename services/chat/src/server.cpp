@@ -6,16 +6,23 @@
 #include <thread>
 #include <utility>
 #include "ChatManager.h"
+#include "ChatRepository.h"
 
-
+#include <cstdlib>
+#include <exception>
 #include <grpcpp/grpcpp.h>
 #include "chat.grpc.pb.h"
 
 class ChatServiceImpl final : public chat::ChatService::Service {
 private:
     ChatManager manager;
+    ChatRepository repository;
 
 public:
+
+    explicit ChatServiceImpl(const std::string& databaseUrl)
+        : repository(databaseUrl) {
+    }
     grpc::Status Connect(
         grpc::ServerContext* context,
         grpc::ServerReaderWriter<
@@ -140,6 +147,22 @@ public:
                     continue;
                 }
 
+                try {
+                    repository.saveMessage(
+                    room_id,
+                    user_id,
+                    event.send().text()
+                    );
+                } catch (const std::exception& e) {
+                    std::cerr << "Database error: "
+                            << e.what() << std::endl;
+
+                    response.set_error("Failed to save message");
+                    enqueue(response);
+
+                    continue;
+                }
+
                 auto* message = response.mutable_message();
 
                 message->set_user_id(user_id);
@@ -178,7 +201,14 @@ public:
 int main() {
     const std::string address = "127.0.0.1:50051";
 
-    ChatServiceImpl service;
+    const char* databaseUrl = std::getenv("DATABASE_URL");
+
+    if (databaseUrl == nullptr || *databaseUrl == '\0') {
+    std::cerr << "DATABASE_URL is not set" << std::endl;
+    return 1;
+    }
+
+    ChatServiceImpl service(databaseUrl);
     grpc::ServerBuilder builder;
 
     builder.AddListeningPort(
