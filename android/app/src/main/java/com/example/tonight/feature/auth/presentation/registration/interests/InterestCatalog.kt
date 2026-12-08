@@ -181,7 +181,7 @@ private fun InterestLoadError(title: String, error: CatalogResult.Error, onRetry
 }
 
 @Composable
-private fun InterestChip(name: String, selected: Boolean, onClick: () -> Unit) {
+internal fun InterestChip(name: String, selected: Boolean, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     FilterChip(
         selected = selected,

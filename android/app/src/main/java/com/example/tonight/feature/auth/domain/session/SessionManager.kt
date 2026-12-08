@@ -28,6 +28,10 @@ class SessionManager(
     private val activeAccount = MutableStateFlow<ActiveAccount?>(null)
     val account = activeAccount.asStateFlow()
 
+    suspend fun currentAccessToken(): String? = mutex.withLock {
+        credentials?.accessToken
+    }
+
     suspend fun establish(session: AuthSession): SessionResult<Unit> = serialized {
         val completed = onboarding.isComplete(session.userId)
         withContext(NonCancellable) {

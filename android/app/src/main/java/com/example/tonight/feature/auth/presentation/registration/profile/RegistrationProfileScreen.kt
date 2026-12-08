@@ -1,8 +1,6 @@
 package com.example.tonight.feature.auth.presentation.registration.profile
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -12,23 +10,15 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowForward
-import androidx.compose.material.icons.outlined.LocationOn
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -45,6 +35,7 @@ import com.example.tonight.feature.auth.presentation.components.AuthBackButton
 import com.example.tonight.feature.auth.presentation.components.AuthNameField
 import com.example.tonight.feature.auth.presentation.components.AuthPrimaryButton
 import com.example.tonight.feature.auth.presentation.registration.RegistrationStepHeader
+import com.example.tonight.ui.components.CitySelectionRow
 
 @Composable
 fun RegistrationProfileScreen(
@@ -143,49 +134,6 @@ private fun RegistrationProfileContent(
                     }
                 }
             }
-        }
-    }
-}
-
-@Composable
-private fun CitySelectionRow(cityName: String?, onClick: () -> Unit) {
-    val colors = MaterialTheme.colorScheme
-    val label = stringResource(R.string.auth_registration_profile_city_label)
-    Text(text = label, style = MaterialTheme.typography.labelMedium)
-    Spacer(Modifier.height(6.dp))
-    Surface(
-        onClick = onClick,
-        modifier = Modifier
-            .fillMaxWidth(),
-        shape = RoundedCornerShape(12.dp),
-        color = colors.surfaceVariant,
-        border = BorderStroke(1.dp, colors.outline)
-    ) {
-        Row(
-            modifier = Modifier
-                .heightIn(min = 52.dp)
-                .padding(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(
-                imageVector = Icons.Outlined.LocationOn,
-                contentDescription = null,
-                tint = colors.onSurfaceVariant,
-                modifier = Modifier.size(18.dp)
-            )
-            Text(
-                text = cityName ?: stringResource(R.string.auth_registration_profile_city_placeholder),
-                style = MaterialTheme.typography.bodyMedium,
-                color = if (cityName == null) colors.onSurfaceVariant else colors.onSurface,
-                modifier = Modifier.weight(1f)
-            )
-            Icon(
-                imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-                contentDescription = null,
-                tint = colors.onSurfaceVariant,
-                modifier = Modifier.size(18.dp)
-            )
         }
     }
 }

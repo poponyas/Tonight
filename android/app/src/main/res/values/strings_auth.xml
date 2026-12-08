@@ -76,7 +76,7 @@
     <string name="auth_registration_profile_title">Заполните профиль</string>
     <string name="auth_registration_profile_description">Укажите имя и город, чтобы найти встречи рядом.</string>
     <string name="auth_registration_profile_name_label">Имя</string>
-    <string name="auth_registration_profile_name_placeholder">Введите имя</string>
+    <string name="auth_registration_profile_name_placeholder">Введите имя...</string>
     <string name="auth_registration_profile_city_label">Город</string>
     <string name="auth_registration_profile_city_placeholder">Выберите город</string>
     <string name="auth_registration_profile_continue">Продолжить</string>

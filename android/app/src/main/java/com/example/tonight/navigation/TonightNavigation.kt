@@ -1,10 +1,18 @@
 package com.example.tonight.navigation
 
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -21,21 +29,49 @@ import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.navigation
 import androidx.navigation.compose.rememberNavController
+import com.example.tonight.R
 import com.example.tonight.feature.auth.presentation.navigation.AuthGraph
 import com.example.tonight.feature.auth.presentation.navigation.authGraph
 import com.example.tonight.feature.auth.presentation.onboarding.OnboardingScreen
+import com.example.tonight.feature.auth.presentation.registration.profile.CitySelectionScreen
 import com.example.tonight.feature.auth.presentation.session.AuthSessionViewModel
 import com.example.tonight.feature.auth.presentation.session.RestoreSessionScreen
 import com.example.tonight.feature.auth.presentation.session.messageRes
 import com.example.tonight.feature.feed.presentation.FeedScreen
+import com.example.tonight.feature.profile.presentation.edit_interests.EditProfileInterestsScreen
+import com.example.tonight.feature.profile.presentation.edit_interests.EditProfileInterestsViewModel
+import com.example.tonight.feature.profile.presentation.edit_profile.EditProfileCommand
+import com.example.tonight.feature.profile.presentation.edit_profile.EditProfileRoute
+import com.example.tonight.feature.profile.presentation.edit_profile.EditProfileScreen
+import com.example.tonight.feature.profile.presentation.edit_profile.EditProfileViewModel
+import com.example.tonight.feature.profile.presentation.profile.ProfileScreen
+import com.example.tonight.feature.profile.presentation.profile.ProfileUiState
+import com.example.tonight.feature.profile.presentation.profile.ProfileViewModel
 import kotlinx.serialization.Serializable
 
 @Serializable
 private data object Onboarding
 
 @Serializable
+private data object MainGraph
+
+@Serializable
 private data object Feed
+
+@Serializable
+private data object ProfileRoute
+
+@Serializable
+private data object EditProfileInterestsRoute
+
+@Serializable
+private data object EditProfileCityRoute
+
+@Serializable
+private data object SettingsRoute
 
 @Composable
 fun TonightNavigation(authSessionViewModel: AuthSessionViewModel = hiltViewModel()) {
@@ -51,37 +87,252 @@ fun TonightNavigation(authSessionViewModel: AuthSessionViewModel = hiltViewModel
     val target = when {
         account == null -> AuthGraph
         !account.onboardingComplete -> Onboarding
-        else -> Feed
+        else -> MainGraph
     }
     // Back stacks saved before the split contain routes from a different graph.
-    val navController = key("tonight-root-graph") { rememberNavController() }
+    val navController = key("tonight-root-main-graph") { rememberNavController() }
     val startDestination = remember { target }
 
-    NavHost(navController = navController, startDestination = startDestination) {
-        authGraph(navController)
-        composable<Onboarding> {
-            if (accountState.value?.onboardingComplete == false) {
-                Box(Modifier.fillMaxSize()) {
-                    OnboardingScreen(onFinish = authSessionViewModel::finishOnboarding)
-                    sessionState.value.actionError?.let { error ->
-                        Surface(modifier = Modifier.align(Alignment.TopCenter).safeDrawingPadding()) {
-                            Text(
-                                text = stringResource(error.messageRes()),
-                                modifier = Modifier.padding(12.dp),
-                                color = MaterialTheme.colorScheme.error,
-                            )
+    val currentDestination = navController.currentBackStackEntryAsState().value?.destination
+    val currentTab = when {
+        currentDestination?.hasRoute<Feed>() == true -> MainTab.Feed
+        currentDestination?.hasRoute<ProfileRoute>() == true -> MainTab.Profile
+        currentDestination?.hasRoute<SettingsRoute>() == true -> MainTab.Settings
+        else -> null
+    }
+
+    Scaffold(
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
+        bottomBar = {
+            if (account?.onboardingComplete == true && currentTab != null) {
+                TonightBottomBar(
+                    selectedTab = currentTab,
+                    onTabSelected = { tab ->
+                        if (tab != currentTab) {
+                            when (tab) {
+                                MainTab.Feed -> navController.popBackStack<Feed>(inclusive = false)
+                                MainTab.Profile -> navController.navigate(ProfileRoute) {
+                                    popUpTo<Feed>()
+                                    launchSingleTop = true
+                                }
+                                MainTab.Settings -> navController.navigate(SettingsRoute) {
+                                    popUpTo<Feed>()
+                                    launchSingleTop = true
+                                }
+                            }
+                        }
+                    },
+                )
+            }
+        },
+    ) { innerPadding ->
+        NavHost(
+            navController = navController,
+            startDestination = startDestination,
+            modifier = Modifier.padding(innerPadding).consumeWindowInsets(innerPadding),
+        ) {
+            authGraph(navController)
+            composable<Onboarding> {
+                if (accountState.value?.onboardingComplete == false) {
+                    Box(Modifier.fillMaxSize()) {
+                        OnboardingScreen(onFinish = authSessionViewModel::finishOnboarding)
+                        sessionState.value.actionError?.let { error ->
+                            Surface(modifier = Modifier.align(Alignment.TopCenter).safeDrawingPadding()) {
+                                Text(
+                                    text = stringResource(error.messageRes()),
+                                    modifier = Modifier.padding(12.dp),
+                                    color = MaterialTheme.colorScheme.error,
+                                )
+                            }
                         }
                     }
                 }
             }
-        }
-        composable<Feed> {
-            if (accountState.value?.onboardingComplete == true) {
-                FeedScreen(
-                    isLoggingOut = sessionState.value.isWorking,
-                    errorMessage = sessionState.value.actionError?.let { stringResource(it.messageRes()) },
-                    onLogout = authSessionViewModel::logout,
-                )
+            navigation<MainGraph>(startDestination = Feed) {
+                composable<Feed> {
+                    if (accountState.value?.onboardingComplete == true) {
+                        FeedScreen(
+                            isLoggingOut = sessionState.value.isWorking,
+                            errorMessage = sessionState.value.actionError?.let { stringResource(it.messageRes()) },
+                            onLogout = authSessionViewModel::logout,
+                        )
+                    }
+                }
+                composable<ProfileRoute> {
+                    if (accountState.value?.onboardingComplete == true) {
+                        ProfileScreen(
+                            onEditProfile = { profile ->
+                                navController.navigate(
+                                    EditProfileRoute(
+                                        name = profile.displayName,
+                                        cityId = profile.city.id,
+                                        cityName = profile.city.name,
+                                        regionName = profile.city.regionName,
+                                        bio = profile.bio.orEmpty(),
+                                    ),
+                                ) {
+                                    launchSingleTop = true
+                                }
+                            },
+                            onEditInterests = {
+                                navController.navigate(EditProfileInterestsRoute) { launchSingleTop = true }
+                            },
+                            modifier = Modifier.safeDrawingPadding(),
+                        )
+                    }
+                }
+                composable<EditProfileRoute> { entry ->
+                    if (accountState.value?.onboardingComplete == true) {
+                        val viewModel: EditProfileViewModel = hiltViewModel(entry)
+                        val state = viewModel.uiState.collectAsStateWithLifecycle().value
+                        val profileEntry = remember(entry) {
+                            navController.getBackStackEntry<ProfileRoute>()
+                        }
+                        val profileViewModel: ProfileViewModel = hiltViewModel(profileEntry)
+
+                        val onBack: () -> Unit = {
+                            if (navController.currentBackStackEntry == entry && !viewModel.uiState.value.isSaving) {
+                                if (viewModel.uiState.value.avatarNeedsRefresh) profileViewModel.loadProfile()
+                                navController.popBackStack()
+                            }
+                        }
+                        BackHandler(enabled = state.isSaving || state.avatarNeedsRefresh, onBack = onBack)
+                        LaunchedEffect(state.persistedProfile, state.savedProfile) {
+                            val savedProfile = state.savedProfile
+                            if (savedProfile == null) {
+                                state.persistedProfile?.let(profileViewModel::applySavedProfile)
+                            } else if (navController.currentBackStackEntry == entry) {
+                                profileViewModel.applySavedProfile(savedProfile)
+                                navController.popBackStack()
+                            }
+                        }
+                        val photoPicker = rememberLauncherForActivityResult(
+                            ActivityResultContracts.PickVisualMedia(),
+                        ) { uri ->
+                            if (uri != null) {
+                                viewModel.processCommand(EditProfileCommand.SelectPhoto(uri))
+                            }
+                        }
+                        val profileState = profileViewModel.uiState.collectAsStateWithLifecycle().value
+                        val currentProfile = (profileState as? ProfileUiState.Success)?.profile
+                        EditProfileScreen(
+                            name = state.name,
+                            cityName = state.city.name,
+                            bio = state.bio,
+                            onNameChange = { viewModel.processCommand(EditProfileCommand.InputName(it)) },
+                            onBioChange = { viewModel.processCommand(EditProfileCommand.InputBio(it)) },
+                            onBackClick = onBack,
+                            onEditAvatar = {
+                                if (!viewModel.uiState.value.isSaving) {
+                                    photoPicker.launch(
+                                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
+                                    )
+                                }
+                            },
+                            onSelectCity = {
+                                if (!viewModel.uiState.value.isSaving) {
+                                    navController.navigate(EditProfileCityRoute) { launchSingleTop = true }
+                                }
+                            },
+                            onSave = { viewModel.processCommand(EditProfileCommand.Save(currentProfile)) },
+                            isSaveEnabled = state.isSaveEnabled,
+                            isSaving = state.isSaving,
+                            saveError = state.saveError,
+                            photoUri = state.selectedPhotoUri,
+                            avatarUrl = currentProfile?.avatarUrl,
+                            onToggleAvatarRemoval = if (currentProfile?.avatarUrl != null || state.avatarNeedsRefresh) {
+                                { viewModel.processCommand(EditProfileCommand.ToggleAvatarRemoval) }
+                            } else null,
+                            removeAvatarOnSave = state.removeAvatarOnSave,
+                            avatarDeleteError = state.avatarDeleteError,
+                            avatarError = state.avatarError,
+                            avatarRefreshFailed = state.avatarRefreshFailed,
+                        )
+                    }
+                }
+                composable<EditProfileCityRoute> { entry ->
+                    if (accountState.value?.onboardingComplete == true) {
+                        val editEntry = remember(entry) {
+                            navController.getBackStackEntry<EditProfileRoute>()
+                        }
+                        val viewModel: EditProfileViewModel = hiltViewModel(editEntry)
+                        val state = viewModel.uiState.collectAsStateWithLifecycle().value
+                        CitySelectionScreen(
+                            selectedCityId = state.city.id,
+                            onBack = {
+                                if (navController.currentBackStackEntry == entry) {
+                                    navController.popBackStack()
+                                }
+                            },
+                            onCitySelected = { city ->
+                                if (navController.currentBackStackEntry == entry) {
+                                    viewModel.processCommand(EditProfileCommand.UpdateCity(city))
+                                    navController.popBackStack()
+                                }
+                            },
+                        )
+                    }
+                }
+                composable<EditProfileInterestsRoute> { entry ->
+                    if (accountState.value?.onboardingComplete == true) {
+                        val profileEntry = remember(entry) {
+                            navController.getBackStackEntry<ProfileRoute>()
+                        }
+                        val profileViewModel: ProfileViewModel = hiltViewModel(profileEntry)
+                        val profileState = profileViewModel.uiState.collectAsStateWithLifecycle().value
+                        val viewModel: EditProfileInterestsViewModel = hiltViewModel(entry)
+                        val state = viewModel.uiState.collectAsStateWithLifecycle().value
+
+                        LaunchedEffect(profileState) {
+                            when (profileState) {
+                                is ProfileUiState.Success -> viewModel.initialize(profileState.profile.interests)
+                                ProfileUiState.Error -> if (navController.currentBackStackEntry == entry) {
+                                    navController.popBackStack()
+                                }
+                                ProfileUiState.Loading -> Unit
+                            }
+                        }
+                        LaunchedEffect(state?.savedInterests) {
+                            val interests = state?.savedInterests ?: return@LaunchedEffect
+                            if (navController.currentBackStackEntry == entry) {
+                                profileViewModel.applySavedInterests(interests)
+                                navController.popBackStack()
+                            }
+                        }
+
+                        if (state == null) {
+                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                CircularProgressIndicator()
+                            }
+                        } else {
+                            EditProfileInterestsScreen(
+                                state = state,
+                                onToggle = viewModel::toggle,
+                                onSave = viewModel::save,
+                                onBack = {
+                                    if (navController.currentBackStackEntry == entry &&
+                                        viewModel.uiState.value?.isSaving != true
+                                    ) {
+                                        navController.popBackStack()
+                                    }
+                                },
+                            )
+                        }
+                    }
+                }
+                composable<SettingsRoute> {
+                    if (accountState.value?.onboardingComplete == true) {
+                        Box(
+                            modifier = Modifier.fillMaxSize().safeDrawingPadding(),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = stringResource(R.string.main_tab_settings),
+                                style = MaterialTheme.typography.titleLarge,
+                            )
+                        }
+                    }
+                }
             }
         }
     }
