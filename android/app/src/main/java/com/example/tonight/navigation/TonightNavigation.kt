@@ -1,11 +1,16 @@
 package com.example.tonight.navigation
 
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -31,11 +36,20 @@ import com.example.tonight.R
 import com.example.tonight.feature.auth.presentation.navigation.AuthGraph
 import com.example.tonight.feature.auth.presentation.navigation.authGraph
 import com.example.tonight.feature.auth.presentation.onboarding.OnboardingScreen
+import com.example.tonight.feature.auth.presentation.registration.profile.CitySelectionScreen
 import com.example.tonight.feature.auth.presentation.session.AuthSessionViewModel
 import com.example.tonight.feature.auth.presentation.session.RestoreSessionScreen
 import com.example.tonight.feature.auth.presentation.session.messageRes
 import com.example.tonight.feature.feed.presentation.FeedScreen
+import com.example.tonight.feature.profile.presentation.edit_interests.EditProfileInterestsScreen
+import com.example.tonight.feature.profile.presentation.edit_interests.EditProfileInterestsViewModel
+import com.example.tonight.feature.profile.presentation.edit_profile.EditProfileCommand
+import com.example.tonight.feature.profile.presentation.edit_profile.EditProfileRoute
+import com.example.tonight.feature.profile.presentation.edit_profile.EditProfileScreen
+import com.example.tonight.feature.profile.presentation.edit_profile.EditProfileViewModel
 import com.example.tonight.feature.profile.presentation.profile.ProfileScreen
+import com.example.tonight.feature.profile.presentation.profile.ProfileUiState
+import com.example.tonight.feature.profile.presentation.profile.ProfileViewModel
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -49,6 +63,12 @@ private data object Feed
 
 @Serializable
 private data object ProfileRoute
+
+@Serializable
+private data object EditProfileInterestsRoute
+
+@Serializable
+private data object EditProfileCityRoute
 
 @Serializable
 private data object SettingsRoute
@@ -141,10 +161,163 @@ fun TonightNavigation(authSessionViewModel: AuthSessionViewModel = hiltViewModel
                 composable<ProfileRoute> {
                     if (accountState.value?.onboardingComplete == true) {
                         ProfileScreen(
-                            onEditProfile = {},
-                            onEditInterests = {},
+                            onEditProfile = { profile ->
+                                navController.navigate(
+                                    EditProfileRoute(
+                                        name = profile.displayName,
+                                        cityId = profile.city.id,
+                                        cityName = profile.city.name,
+                                        regionName = profile.city.regionName,
+                                        bio = profile.bio.orEmpty(),
+                                    ),
+                                ) {
+                                    launchSingleTop = true
+                                }
+                            },
+                            onEditInterests = {
+                                navController.navigate(EditProfileInterestsRoute) { launchSingleTop = true }
+                            },
                             modifier = Modifier.safeDrawingPadding(),
                         )
+                    }
+                }
+                composable<EditProfileRoute> { entry ->
+                    if (accountState.value?.onboardingComplete == true) {
+                        val viewModel: EditProfileViewModel = hiltViewModel(entry)
+                        val state = viewModel.uiState.collectAsStateWithLifecycle().value
+                        val profileEntry = remember(entry) {
+                            navController.getBackStackEntry<ProfileRoute>()
+                        }
+                        val profileViewModel: ProfileViewModel = hiltViewModel(profileEntry)
+
+                        val onBack: () -> Unit = {
+                            if (navController.currentBackStackEntry == entry && !viewModel.uiState.value.isSaving) {
+                                if (viewModel.uiState.value.avatarNeedsRefresh) profileViewModel.loadProfile()
+                                navController.popBackStack()
+                            }
+                        }
+                        BackHandler(enabled = state.isSaving || state.avatarNeedsRefresh, onBack = onBack)
+                        LaunchedEffect(state.persistedProfile, state.savedProfile) {
+                            val savedProfile = state.savedProfile
+                            if (savedProfile == null) {
+                                state.persistedProfile?.let(profileViewModel::applySavedProfile)
+                            } else if (navController.currentBackStackEntry == entry) {
+                                profileViewModel.applySavedProfile(savedProfile)
+                                navController.popBackStack()
+                            }
+                        }
+                        val photoPicker = rememberLauncherForActivityResult(
+                            ActivityResultContracts.PickVisualMedia(),
+                        ) { uri ->
+                            if (uri != null) {
+                                viewModel.processCommand(EditProfileCommand.SelectPhoto(uri))
+                            }
+                        }
+                        val profileState = profileViewModel.uiState.collectAsStateWithLifecycle().value
+                        val currentProfile = (profileState as? ProfileUiState.Success)?.profile
+                        EditProfileScreen(
+                            name = state.name,
+                            cityName = state.city.name,
+                            bio = state.bio,
+                            onNameChange = { viewModel.processCommand(EditProfileCommand.InputName(it)) },
+                            onBioChange = { viewModel.processCommand(EditProfileCommand.InputBio(it)) },
+                            onBackClick = onBack,
+                            onEditAvatar = {
+                                if (!viewModel.uiState.value.isSaving) {
+                                    photoPicker.launch(
+                                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
+                                    )
+                                }
+                            },
+                            onSelectCity = {
+                                if (!viewModel.uiState.value.isSaving) {
+                                    navController.navigate(EditProfileCityRoute) { launchSingleTop = true }
+                                }
+                            },
+                            onSave = { viewModel.processCommand(EditProfileCommand.Save(currentProfile)) },
+                            isSaveEnabled = state.isSaveEnabled,
+                            isSaving = state.isSaving,
+                            saveError = state.saveError,
+                            photoUri = state.selectedPhotoUri,
+                            avatarUrl = currentProfile?.avatarUrl,
+                            onToggleAvatarRemoval = if (currentProfile?.avatarUrl != null || state.avatarNeedsRefresh) {
+                                { viewModel.processCommand(EditProfileCommand.ToggleAvatarRemoval) }
+                            } else null,
+                            removeAvatarOnSave = state.removeAvatarOnSave,
+                            avatarDeleteError = state.avatarDeleteError,
+                            avatarError = state.avatarError,
+                            avatarRefreshFailed = state.avatarRefreshFailed,
+                        )
+                    }
+                }
+                composable<EditProfileCityRoute> { entry ->
+                    if (accountState.value?.onboardingComplete == true) {
+                        val editEntry = remember(entry) {
+                            navController.getBackStackEntry<EditProfileRoute>()
+                        }
+                        val viewModel: EditProfileViewModel = hiltViewModel(editEntry)
+                        val state = viewModel.uiState.collectAsStateWithLifecycle().value
+                        CitySelectionScreen(
+                            selectedCityId = state.city.id,
+                            onBack = {
+                                if (navController.currentBackStackEntry == entry) {
+                                    navController.popBackStack()
+                                }
+                            },
+                            onCitySelected = { city ->
+                                if (navController.currentBackStackEntry == entry) {
+                                    viewModel.processCommand(EditProfileCommand.UpdateCity(city))
+                                    navController.popBackStack()
+                                }
+                            },
+                        )
+                    }
+                }
+                composable<EditProfileInterestsRoute> { entry ->
+                    if (accountState.value?.onboardingComplete == true) {
+                        val profileEntry = remember(entry) {
+                            navController.getBackStackEntry<ProfileRoute>()
+                        }
+                        val profileViewModel: ProfileViewModel = hiltViewModel(profileEntry)
+                        val profileState = profileViewModel.uiState.collectAsStateWithLifecycle().value
+                        val viewModel: EditProfileInterestsViewModel = hiltViewModel(entry)
+                        val state = viewModel.uiState.collectAsStateWithLifecycle().value
+
+                        LaunchedEffect(profileState) {
+                            when (profileState) {
+                                is ProfileUiState.Success -> viewModel.initialize(profileState.profile.interests)
+                                ProfileUiState.Error -> if (navController.currentBackStackEntry == entry) {
+                                    navController.popBackStack()
+                                }
+                                ProfileUiState.Loading -> Unit
+                            }
+                        }
+                        LaunchedEffect(state?.savedInterests) {
+                            val interests = state?.savedInterests ?: return@LaunchedEffect
+                            if (navController.currentBackStackEntry == entry) {
+                                profileViewModel.applySavedInterests(interests)
+                                navController.popBackStack()
+                            }
+                        }
+
+                        if (state == null) {
+                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                CircularProgressIndicator()
+                            }
+                        } else {
+                            EditProfileInterestsScreen(
+                                state = state,
+                                onToggle = viewModel::toggle,
+                                onSave = viewModel::save,
+                                onBack = {
+                                    if (navController.currentBackStackEntry == entry &&
+                                        viewModel.uiState.value?.isSaving != true
+                                    ) {
+                                        navController.popBackStack()
+                                    }
+                                },
+                            )
+                        }
                     }
                 }
                 composable<SettingsRoute> {

@@ -44,6 +44,7 @@ import com.example.tonight.R
 import com.example.tonight.feature.auth.domain.model.City
 import com.example.tonight.feature.auth.domain.model.Interest
 import com.example.tonight.feature.profile.domain.model.Profile
+import com.example.tonight.feature.profile.presentation.components.ProfileAvatar
 import com.example.tonight.navigation.MainTab
 import com.example.tonight.navigation.TonightBottomBar
 import com.example.tonight.ui.theme.TonightTheme
@@ -51,7 +52,7 @@ import java.util.UUID
 
 @Composable
 fun ProfileScreen(
-    onEditProfile: () -> Unit,
+    onEditProfile: (Profile) -> Unit,
     onEditInterests: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: ProfileViewModel = hiltViewModel(),
@@ -68,7 +69,7 @@ fun ProfileScreen(
 @Composable
 private fun ProfileContent(
     state: ProfileUiState,
-    onEditProfile: () -> Unit,
+    onEditProfile: (Profile) -> Unit,
     onEditInterests: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -92,9 +93,10 @@ private fun ProfileContent(
                     displayName = profile.displayName,
                     cityName = profile.city.name,
                     bio = profile.bio,
+                    avatarUrl = profile.avatarUrl,
                 )
                 IconButton(
-                    onClick = onEditProfile,
+                    onClick = { onEditProfile(profile) },
                     modifier = Modifier.align(Alignment.TopEnd).size(48.dp),
                 ) {
                     Icon(
@@ -118,6 +120,7 @@ fun ProfileInfo(
     cityName: String,
     bio: String?,
     modifier: Modifier = Modifier,
+    avatarUrl: String? = null,
 ) {
     val colors = MaterialTheme.colorScheme
     val typography = MaterialTheme.typography
@@ -130,22 +133,12 @@ fun ProfileInfo(
             modifier = Modifier.fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Surface(
+            ProfileAvatar(
+                displayName = displayName,
+                imageSource = avatarUrl,
+                initialStyle = typography.headlineSmall.copy(fontSize = 60.sp, lineHeight = 68.sp),
                 modifier = Modifier.size(160.dp),
-                shape = CircleShape,
-                color = colors.primaryContainer,
-                contentColor = colors.onPrimaryContainer,
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Text(
-                        text = displayName.trim().take(1).uppercase(),
-                        style = typography.headlineSmall.copy(
-                            fontSize = 60.sp,
-                            lineHeight = 68.sp,
-                        ),
-                    )
-                }
-            }
+            )
             Spacer(modifier = Modifier.height(12.dp))
             Text(
                 text = displayName,

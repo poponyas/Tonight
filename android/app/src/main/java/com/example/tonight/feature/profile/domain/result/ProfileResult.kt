@@ -12,5 +12,6 @@ sealed interface ProfileResult {
         Connection,
         Server,
         InvalidResponse,
+        InvalidInput,
     }
 }

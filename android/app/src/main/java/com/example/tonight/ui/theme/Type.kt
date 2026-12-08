@@ -44,9 +44,22 @@ val Typography = Typography(
         fontSize = 28.sp,
         lineHeight = 34.sp
     ),
-    bodyLarge = TextStyle(fontFamily = Manrope, fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium),
-    bodyMedium = TextStyle(fontFamily = Manrope, fontSize = 13.sp, lineHeight = 20.sp),
-    bodySmall = TextStyle(fontFamily = Manrope, fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.Medium),
+    bodyLarge = TextStyle(
+        fontFamily = Manrope,
+        fontSize = 15.sp, lineHeight = 20.sp,
+        fontWeight = FontWeight.Medium
+    ),
+    bodyMedium = TextStyle(
+        fontFamily = Manrope,
+        fontSize = 13.sp,
+        lineHeight = 20.sp
+    ),
+    bodySmall = TextStyle(
+        fontFamily = Manrope,
+        fontSize = 12.sp,
+        lineHeight = 16.sp,
+        fontWeight = FontWeight.Medium
+    ),
     labelLarge = TextStyle(
         fontFamily = Manrope,
         fontWeight = FontWeight.Bold,

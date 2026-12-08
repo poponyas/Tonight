@@ -2,6 +2,7 @@ package com.example.tonight.feature.profile.presentation.profile
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.tonight.feature.auth.domain.model.Interest
 import com.example.tonight.feature.profile.domain.model.Profile
 import com.example.tonight.feature.profile.domain.result.ProfileResult
 import com.example.tonight.feature.profile.domain.usecase.GetProfileUseCase
@@ -9,6 +10,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -22,6 +24,20 @@ class ProfileViewModel @Inject constructor(
 
     init {
         loadProfile()
+    }
+
+    fun applySavedProfile(profile: Profile) {
+        _uiState.value = ProfileUiState.Success(profile)
+    }
+
+    fun applySavedInterests(interests: List<Interest>) {
+        _uiState.update { state ->
+            if (state is ProfileUiState.Success) {
+                state.copy(profile = state.profile.copy(interests = interests))
+            } else {
+                state
+            }
+        }
     }
 
     fun loadProfile() {
