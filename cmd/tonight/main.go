@@ -181,13 +181,19 @@ func run() error {
 	activitesTransport := activities_transport.NewHTTPActivitiesTransport(
 		activities_service.NewActivitiesService(
 			activities_repository.NewActivitiesRepository(pool),
+			s3Client,
 		),
 	)
 
 	apiRouter.Handle("POST /activities", core_middlewares.Auth(authService)(http.HandlerFunc(activitesTransport.CreateActivity)))
 	apiRouter.Handle("GET /activities", core_middlewares.Auth(authService)(http.HandlerFunc(activitesTransport.GetActivities)))
+	apiRouter.Handle("GET /activities/me", core_middlewares.Auth(authService)(http.HandlerFunc(activitesTransport.GetMyActivities)))
 	apiRouter.Handle("GET /activities/{activity_id}", core_middlewares.Auth(authService)(http.HandlerFunc(activitesTransport.GetActivity)))
+	apiRouter.Handle("GET /activities/{activity_id}/participants", core_middlewares.Auth(authService)(http.HandlerFunc(activitesTransport.GetParticipants)))
+	apiRouter.Handle("PATCH /activities/{activity_id}", core_middlewares.Auth(authService)(http.HandlerFunc(activitesTransport.PatchActivity)))
+	apiRouter.Handle("DELETE /activities/{activity_id}", core_middlewares.Auth(authService)(http.HandlerFunc(activitesTransport.DeleteActivity)))
 	apiRouter.Handle("POST /activities/{activity_id}/registrations", core_middlewares.Auth(authService)(http.HandlerFunc(activitesTransport.JoinActivity)))
+	apiRouter.Handle("DELETE /activities/{activity_id}/registrations/me", core_middlewares.Auth(authService)(http.HandlerFunc(activitesTransport.LeaveActivity)))
 
 	// --------------------------------------------------------------------------------------------
 
