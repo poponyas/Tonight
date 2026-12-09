@@ -7,15 +7,16 @@ import com.example.tonight.feature.auth.domain.result.CompleteRegistrationResult
 import com.example.tonight.feature.auth.domain.usecase.CompleteRegistrationUseCase
 import com.example.tonight.feature.auth.presentation.registration.profile.RegistrationProfileUiState
 import dagger.hilt.android.lifecycle.HiltViewModel
-import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import javax.inject.Inject
 
 @HiltViewModel
 class RegistrationCompletionViewModel @Inject constructor(
     private val completeRegistration: CompleteRegistrationUseCase,
 ) : ViewModel() {
+
     private val _uiState = MutableStateFlow(RegistrationCompletionUiState())
     val uiState = _uiState.asStateFlow()
 
@@ -29,7 +30,8 @@ class RegistrationCompletionViewModel @Inject constructor(
 
         _uiState.value = RegistrationCompletionUiState(isSubmitting = true)
         viewModelScope.launch {
-            _uiState.value = when (val result = completeRegistration(token, profile.name, city.id, interestIds)) {
+            _uiState.value = when (val result =
+                completeRegistration(token, profile.name, city.id, interestIds)) {
                 is CompleteRegistrationResult.Success -> RegistrationCompletionUiState(isCompleted = true)
                 is Error -> RegistrationCompletionUiState(error = result)
             }
@@ -46,6 +48,7 @@ data class RegistrationCompletionUiState(
         get() = !isSubmitting && !isCompleted && when (error) {
             Error.InvalidCity, Error.AttemptNotFound, Error.AttemptExpired,
             Error.AlreadyCompleted, Error.EmailExists, Error.Storage -> false
+
             else -> true
         }
 }

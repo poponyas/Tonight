@@ -3,16 +3,15 @@ package com.example.tonight.feature.auth.presentation.registration.verification
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.tonight.R
+import com.example.tonight.feature.auth.domain.model.RegistrationAttempt
 import com.example.tonight.feature.auth.domain.result.RegistrationCodeResult.Error
 import com.example.tonight.feature.auth.presentation.components.AuthCodeContent
 import com.example.tonight.feature.auth.presentation.components.AuthTextAction
-import com.example.tonight.feature.auth.domain.model.RegistrationAttempt
 
 @Composable
 fun EmailVerificationScreen(
@@ -23,26 +22,15 @@ fun EmailVerificationScreen(
     viewModel: EmailVerificationViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val verified by rememberUpdatedState(onVerified)
-    LaunchedEffect(viewModel, attempt) { viewModel.initialize(attempt) }
-    LaunchedEffect(viewModel) { viewModel.verified.collect { verified() } }
 
-    val errorMessage = when (state.attemptError ?: state.requestError ?: state.codeError) {
-        Error.InvalidCode -> R.string.auth_code_invalid
-        Error.CodeExpired -> R.string.auth_code_expired
-        Error.AttemptsExceeded -> R.string.auth_code_attempts_exceeded
-        Error.AttemptExpired -> R.string.auth_code_attempt_expired
-        Error.AttemptNotFound -> R.string.auth_code_attempt_not_found
-        Error.AlreadyCompleted -> R.string.auth_code_attempt_completed
-        Error.TooSoon -> R.string.auth_registration_send_too_soon
-        Error.Connection -> R.string.auth_registration_connection_error
-        Error.InvalidRequest, Error.InvalidResponse, Error.Server, Error.AlreadyVerified -> R.string.auth_code_request_error
-        null -> null
+    LaunchedEffect(viewModel, attempt) {
+        viewModel.initialize(attempt)
     }
-    val progressMessage = when (state.request) {
-        EmailVerificationRequest.Confirm -> stringResource(R.string.auth_code_checking)
-        EmailVerificationRequest.Resend -> stringResource(R.string.auth_registration_sending)
-        null -> null
+
+    LaunchedEffect(viewModel) {
+        viewModel.verified.collect {
+            onVerified()
+        }
     }
 
     AuthCodeContent(
@@ -51,7 +39,7 @@ fun EmailVerificationScreen(
         code = state.code,
         codeLength = REGISTRATION_CODE_LENGTH,
         resendSeconds = if (state.restartRequired) 0 else state.resendSeconds,
-        errorMessage = errorMessage?.let { stringResource(it) },
+        errorMessage = errorText(state),
         isCodeInvalid = state.codeError == Error.InvalidCode,
         canConfirm = state.canConfirm,
         onCodeChanged = { viewModel.processCommand(EmailVerificationUiCommand.InputCode(it)) },
@@ -64,6 +52,39 @@ fun EmailVerificationScreen(
         } else null,
         showResend = !state.restartRequired,
         canResend = state.canResend,
-        progressMessage = progressMessage,
+        progressMessage = progressText(state.request),
     )
+}
+
+@Composable
+private fun errorText(state: EmailVerificationUiState): String? {
+    return when (state.attemptError ?: state.requestError ?: state.codeError) {
+        Error.InvalidCode -> stringResource(R.string.auth_code_invalid)
+        Error.CodeExpired -> stringResource(R.string.auth_code_expired)
+        Error.AttemptsExceeded -> stringResource(R.string.auth_code_attempts_exceeded)
+        Error.AttemptExpired -> stringResource(R.string.auth_code_attempt_expired)
+        Error.AttemptNotFound -> stringResource(R.string.auth_code_attempt_not_found)
+        Error.AlreadyCompleted -> stringResource(R.string.auth_code_attempt_completed)
+        Error.TooSoon -> stringResource(R.string.auth_registration_send_too_soon)
+        Error.Connection -> stringResource(R.string.auth_registration_connection_error)
+        Error.InvalidRequest,
+        Error.InvalidResponse,
+        Error.Server,
+        Error.AlreadyVerified -> stringResource(R.string.auth_code_request_error)
+
+        null -> null
+    }
+}
+
+@Composable
+private fun progressText(request: EmailVerificationRequest?): String? {
+    return when (request) {
+        EmailVerificationRequest.Confirm ->
+            stringResource(R.string.auth_code_checking)
+
+        EmailVerificationRequest.Resend ->
+            stringResource(R.string.auth_registration_sending)
+
+        null -> null
+    }
 }

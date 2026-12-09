@@ -1,7 +1,7 @@
 package com.example.tonight.feature.auth.domain.usecase
 
-import com.example.tonight.feature.auth.domain.result.SessionResult
 import com.example.tonight.feature.auth.domain.repository.SessionRepository
+import com.example.tonight.feature.auth.domain.result.SessionResult
 import com.example.tonight.feature.auth.domain.session.SessionManager
 import javax.inject.Inject
 

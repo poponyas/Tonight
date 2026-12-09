@@ -1,7 +1,6 @@
 package com.example.tonight.feature.auth.data.local
 
 import android.content.Context
-import androidx.datastore.preferences.SharedPreferencesMigration
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.preferencesDataStore
@@ -14,10 +13,7 @@ import javax.inject.Inject
 private const val ONBOARDING_STORE_NAME = "onboarding"
 
 private val Context.onboardingDataStore by preferencesDataStore(
-    name = ONBOARDING_STORE_NAME,
-    produceMigrations = { context ->
-        listOf(SharedPreferencesMigration(context, ONBOARDING_STORE_NAME))
-    },
+    name = ONBOARDING_STORE_NAME
 )
 
 class LocalOnboardingProgressStore @Inject constructor(

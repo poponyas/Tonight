@@ -69,6 +69,7 @@ private fun RecoveryCodeContent(
         onConfirm = { onCommand(RecoveryCodeUiCommand.Confirm) },
         onResend = { onCommand(RecoveryCodeUiCommand.Resend) },
         onBack = onBack,
-        modifier = modifier
+        modifier = modifier,
+        codeLength = 6
     )
 }

@@ -89,7 +89,6 @@ fun TonightNavigation(authSessionViewModel: AuthSessionViewModel = hiltViewModel
         !account.onboardingComplete -> Onboarding
         else -> MainGraph
     }
-    // Back stacks saved before the split contain routes from a different graph.
     val navController = key("tonight-root-main-graph") { rememberNavController() }
     val startDestination = remember { target }
 

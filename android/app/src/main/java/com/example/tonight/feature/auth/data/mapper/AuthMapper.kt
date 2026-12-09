@@ -1,6 +1,6 @@
 package com.example.tonight.feature.auth.data.mapper
 
-import com.example.tonight.feature.auth.data.remote.AuthTokensDto
+import com.example.tonight.feature.auth.data.remote.AuthTokensResponseDto
 import com.example.tonight.feature.auth.data.remote.CurrentSessionDto
 import com.example.tonight.feature.auth.data.remote.StartRegistrationResponseDto
 import com.example.tonight.feature.auth.domain.model.AuthSession
@@ -9,7 +9,7 @@ import com.example.tonight.feature.auth.domain.model.RegistrationAttempt
 import java.time.OffsetDateTime
 import java.util.UUID
 
-internal fun StartRegistrationResponseDto.toRegistrationAttempt(email: String): RegistrationAttempt =
+fun StartRegistrationResponseDto.toRegistrationAttempt(email: String): RegistrationAttempt =
     RegistrationAttempt(
         email = email,
         token = registrationToken,
@@ -18,10 +18,10 @@ internal fun StartRegistrationResponseDto.toRegistrationAttempt(email: String): 
         resendAfterSeconds = resendAfterSeconds,
     )
 
-internal fun CurrentSessionDto.toCurrentSession(): CurrentSession =
+fun CurrentSessionDto.toCurrentSession(): CurrentSession =
     CurrentSession(UUID.fromString(userId), UUID.fromString(sessionId))
 
-internal fun AuthTokensDto.toSession(): AuthSession {
+fun AuthTokensResponseDto.toSession(): AuthSession {
     require(accessToken.isNotBlank() && refreshToken.isNotBlank())
     return AuthSession(
         userId = UUID.fromString(userId),

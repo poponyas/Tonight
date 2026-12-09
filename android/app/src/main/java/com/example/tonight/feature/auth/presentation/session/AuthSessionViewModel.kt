@@ -15,7 +15,9 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 @HiltViewModel
-class AuthSessionViewModel @Inject constructor(private val manageSession: SessionManager) : ViewModel() {
+class AuthSessionViewModel @Inject constructor(
+    private val manageSession: SessionManager
+) : ViewModel() {
     val account = manageSession.account
 
     private val _uiState = MutableStateFlow(AuthSessionUiState())
@@ -30,20 +32,39 @@ class AuthSessionViewModel @Inject constructor(private val manageSession: Sessio
         if (operation?.isActive == true) return
         _uiState.value = AuthSessionUiState()
         operation = viewModelScope.launch {
-            _uiState.value = AuthSessionUiState(isRestoring = false, restoreError = manageSession.restore() as? Error)
+            val result = manageSession.restore()
+            val error = result as? Error
+
+            _uiState.value = AuthSessionUiState(
+                isRestoring = false,
+                restoreError = error
+            )
         }
     }
 
-    fun logout() = runSessionAction { manageSession.logout() }
+    fun logout() = runSessionAction {
+        manageSession.logout()
+    }
 
-    fun finishOnboarding() = runSessionAction { manageSession.finishOnboarding() }
+    fun finishOnboarding() = runSessionAction {
+        manageSession.finishOnboarding()
+    }
 
-    private fun runSessionAction(action: suspend () -> SessionResult<Unit>) {
+    private fun runSessionAction(
+        action: suspend () -> SessionResult<Unit>
+    ) {
         if (operation?.isActive == true) return
-        _uiState.update { it.copy(isWorking = true, actionError = null) }
+
+        _uiState.update {
+            it.copy(isWorking = true, actionError = null)
+        }
+
         operation = viewModelScope.launch {
             val error = action() as? Error
-            _uiState.update { it.copy(isWorking = false, actionError = error) }
+
+            _uiState.update {
+                it.copy(isWorking = false, actionError = error)
+            }
         }
     }
 }

@@ -19,13 +19,13 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.tonight.R
-import com.example.tonight.feature.auth.presentation.session.messageRes
 import com.example.tonight.feature.auth.presentation.components.AuthCard
 import com.example.tonight.feature.auth.presentation.components.AuthEmailField
 import com.example.tonight.feature.auth.presentation.components.AuthLayout
 import com.example.tonight.feature.auth.presentation.components.AuthPasswordField
 import com.example.tonight.feature.auth.presentation.components.AuthPrimaryButton
 import com.example.tonight.feature.auth.presentation.components.AuthTextAction
+import com.example.tonight.feature.auth.presentation.session.messageRes
 
 @Composable
 fun LoginScreen(

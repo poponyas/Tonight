@@ -22,7 +22,10 @@ import com.example.tonight.R
 internal fun RestoreSessionScreen(state: AuthSessionUiState, onRetry: () -> Unit) {
     Surface(color = MaterialTheme.colorScheme.background) {
         Column(
-            modifier = Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp),
+            modifier = Modifier
+                .fillMaxSize()
+                .safeDrawingPadding()
+                .padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
@@ -31,7 +34,10 @@ internal fun RestoreSessionScreen(state: AuthSessionUiState, onRetry: () -> Unit
                 CircularProgressIndicator()
                 Text(stringResource(R.string.auth_session_checking))
             } else {
-                Text(stringResource(R.string.auth_session_check_failed), style = MaterialTheme.typography.titleMedium)
+                Text(
+                    stringResource(R.string.auth_session_check_failed),
+                    style = MaterialTheme.typography.titleMedium
+                )
                 Text(stringResource(error.messageRes()), textAlign = TextAlign.Center)
                 TextButton(onClick = onRetry) { Text(stringResource(R.string.auth_session_retry)) }
             }

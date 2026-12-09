@@ -35,8 +35,6 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -44,8 +42,6 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.tonight.R
-
-private const val EMAIL_CODE_LENGTH = 4
 
 @Composable
 internal fun AuthCodeContent(
@@ -62,7 +58,7 @@ internal fun AuthCodeContent(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     footer: (@Composable () -> Unit)? = null,
-    codeLength: Int = EMAIL_CODE_LENGTH,
+    codeLength: Int,
     showResend: Boolean = true,
     canResend: Boolean = true,
     progressMessage: String? = null,
@@ -138,7 +134,9 @@ internal fun AuthCodeContent(
                 if (progressMessage != null) {
                     Text(
                         text = progressMessage,
-                        modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 8.dp),
                         textAlign = TextAlign.Center,
                         style = MaterialTheme.typography.bodySmall,
                     )

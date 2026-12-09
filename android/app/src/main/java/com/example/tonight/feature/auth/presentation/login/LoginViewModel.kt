@@ -7,16 +7,16 @@ import com.example.tonight.feature.auth.domain.result.SessionResult
 import com.example.tonight.feature.auth.domain.result.SessionResult.Error
 import com.example.tonight.feature.auth.domain.usecase.LoginUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
-import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import javax.inject.Inject
 
 @HiltViewModel
 class LoginViewModel @Inject constructor(
-    private val login: LoginUseCase,
+    private val loginUseCase: LoginUseCase,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(LoginUiState())
@@ -28,15 +28,26 @@ class LoginViewModel @Inject constructor(
         when (command) {
             is LoginUiCommand.InputEmail -> {
                 _uiState.update {
-                    it.copy(email = command.email, emailError = null, submissionError = null)
+                    it.copy(
+                        email = command.email,
+                        emailError = null,
+                        submissionError = null
+                    )
                 }
             }
+
             is LoginUiCommand.InputPassword -> {
                 _uiState.update {
-                    it.copy(password = command.password, passwordError = false, submissionError = null)
+                    it.copy(
+                        password = command.password,
+                        passwordError = false,
+                        submissionError = null
+                    )
                 }
             }
+
             LoginUiCommand.Submit -> submit()
+
             LoginUiCommand.ResetForm -> _uiState.value = LoginUiState()
         }
     }
@@ -62,14 +73,21 @@ class LoginViewModel @Inject constructor(
         if (emailError != null || passwordError) return
 
         viewModelScope.launch {
-            when (val result = login(email, current.password)) {
+            when (val result = loginUseCase(email, current.password)) {
                 is SessionResult.Success -> {
-                    _uiState.value = LoginUiState(email = email)
+                    _uiState.value = LoginUiState()
                 }
+
                 Error.InvalidEmail -> _uiState.update {
                     it.copy(isSubmitting = false, emailError = LoginEmailError.INVALID_FORMAT)
                 }
-                is Error -> _uiState.update { it.copy(isSubmitting = false, submissionError = result) }
+
+                is Error -> _uiState.update {
+                    it.copy(
+                        isSubmitting = false,
+                        submissionError = result
+                    )
+                }
             }
         }
     }

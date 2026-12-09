@@ -9,7 +9,6 @@ plugins {
 }
 
 val debugApiBaseUrl = providers.gradleProperty("tonight.debugApiBaseUrl")
-    .orElse("http://10.0.2.2:8080/api/v1/")
 
 android {
     namespace = "com.example.tonight"
@@ -54,6 +53,7 @@ android {
 dependencies {
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.datastore.tink)
     implementation(libs.androidx.navigation.compose)
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.compose.material.icons.extended)
@@ -75,6 +75,7 @@ dependencies {
     implementation(libs.retrofit)
     implementation(libs.retrofit.converter.kotlinx.serialization)
     implementation(libs.kotlinx.serialization.json)
+    implementation(libs.google.tink)
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
     androidTestImplementation(platform(libs.androidx.compose.bom))

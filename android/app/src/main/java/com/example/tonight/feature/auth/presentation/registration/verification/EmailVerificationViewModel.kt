@@ -3,11 +3,11 @@ package com.example.tonight.feature.auth.presentation.registration.verification
 import android.os.SystemClock
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.tonight.feature.auth.domain.model.RegistrationAttempt
 import com.example.tonight.feature.auth.domain.result.RegistrationCodeResult
 import com.example.tonight.feature.auth.domain.result.RegistrationCodeResult.Error
 import com.example.tonight.feature.auth.domain.usecase.ResendRegistrationCodeUseCase
 import com.example.tonight.feature.auth.domain.usecase.VerifyRegistrationCodeUseCase
-import com.example.tonight.feature.auth.domain.model.RegistrationAttempt
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
@@ -27,8 +27,8 @@ private const val CODE_LIFETIME_SECONDS = 600L
 
 @HiltViewModel
 class EmailVerificationViewModel @Inject constructor(
-    private val verifyRegistrationCode: VerifyRegistrationCodeUseCase,
-    private val resendRegistrationCode: ResendRegistrationCodeUseCase,
+    private val verifyRegistrationCodeUseCase: VerifyRegistrationCodeUseCase,
+    private val resendRegistrationCodeUseCase: ResendRegistrationCodeUseCase,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(EmailVerificationUiState())
     val uiState = _uiState.asStateFlow()
@@ -36,7 +36,7 @@ class EmailVerificationViewModel @Inject constructor(
     val verified = verifiedChannel.receiveAsFlow()
 
     private var activeAttempt: RegistrationAttempt? = null
-    private var codeExpiresAt = Instant.EPOCH
+    private var codeExpiresAt: Instant? = null
     private var resendAtMillis = 0L
     private var timer: Job? = null
 
@@ -76,14 +76,16 @@ class EmailVerificationViewModel @Inject constructor(
                     }
                 }
             }
+
             EmailVerificationUiCommand.Confirm -> if (state.canConfirm) {
                 submit(EmailVerificationRequest.Confirm, attempt) {
-                    verifyRegistrationCode(attempt.token, state.code)
+                    verifyRegistrationCodeUseCase(attempt.token, state.code)
                 }
             }
+
             EmailVerificationUiCommand.Resend -> if (state.canResend) {
                 submit(EmailVerificationRequest.Resend, attempt) {
-                    resendRegistrationCode(attempt.token)
+                    resendRegistrationCodeUseCase(attempt.token)
                 }
             }
         }
@@ -100,12 +102,16 @@ class EmailVerificationViewModel @Inject constructor(
                 RegistrationCodeResult.Success -> when (request) {
                     EmailVerificationRequest.Confirm -> markVerified()
                     EmailVerificationRequest.Resend -> {
-                        codeExpiresAt = minOf(attempt.expiresAt, Instant.now().plusSeconds(CODE_LIFETIME_SECONDS))
+                        codeExpiresAt = minOf(
+                            attempt.expiresAt,
+                            Instant.now().plusSeconds(CODE_LIFETIME_SECONDS)
+                        )
                         startCooldown()
                         _uiState.update { it.copy(code = "", codeError = null, request = null) }
                         updateTimers(attempt.expiresAt)
                     }
                 }
+
                 Error.AlreadyVerified -> markVerified()
                 is Error -> showError(result)
             }
@@ -125,6 +131,7 @@ class EmailVerificationViewModel @Inject constructor(
                 Error.InvalidCode, Error.CodeExpired, Error.AttemptsExceeded -> state.copy(codeError = error)
                 Error.AttemptExpired, Error.AttemptNotFound, Error.AlreadyCompleted ->
                     state.copy(code = "", attemptError = error)
+
                 else -> state.copy(requestError = error)
             }.copy(request = null)
         }
@@ -141,7 +148,11 @@ class EmailVerificationViewModel @Inject constructor(
         _uiState.update { state ->
             when {
                 state.restartRequired || state.isVerified -> state
-                !now.isBefore(attemptExpiresAt) -> state.copy(code = "", attemptError = Error.AttemptExpired)
+                !now.isBefore(attemptExpiresAt) -> state.copy(
+                    code = "",
+                    attemptError = Error.AttemptExpired
+                )
+
                 else -> state.copy(
                     resendSeconds = ((remaining + 999L) / 1_000L).toInt(),
                     codeError = if (now.isBefore(codeExpiresAt)) state.codeError else Error.CodeExpired,

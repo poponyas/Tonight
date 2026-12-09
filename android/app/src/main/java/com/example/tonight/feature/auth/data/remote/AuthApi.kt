@@ -26,12 +26,12 @@ interface AuthApi {
     @POST("auth/registration/complete")
     suspend fun completeRegistration(
         @Body request: CompleteRegistrationRequestDto
-    ): Response<AuthTokensDto>
+    ): Response<AuthTokensResponseDto>
 
     @POST("auth/login")
     suspend fun login(
         @Body request: LoginRequestDto
-    ): Response<AuthTokensDto>
+    ): Response<AuthTokensResponseDto>
 
     @GET("auth/session")
     suspend fun currentSession(
@@ -41,10 +41,12 @@ interface AuthApi {
     @POST("auth/refresh")
     suspend fun refresh(
         @Body request: RefreshTokenRequestDto
-    ): Response<AuthTokensDto>
+    ): Response<AuthTokensResponseDto>
 
     @POST("auth/logout")
     suspend fun logout(
-        @Header("Authorization"
-        ) authorization: String): Response<Unit>
+        @Header(
+            "Authorization"
+        ) authorization: String
+    ): Response<Unit>
 }

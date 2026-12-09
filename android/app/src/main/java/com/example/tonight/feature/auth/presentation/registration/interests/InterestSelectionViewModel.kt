@@ -2,6 +2,7 @@ package com.example.tonight.feature.auth.presentation.registration.interests
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.tonight.feature.auth.domain.model.Interest
 import com.example.tonight.feature.auth.domain.result.CatalogResult
 import com.example.tonight.feature.auth.domain.usecase.GetCategoriesUseCase
 import com.example.tonight.feature.auth.domain.usecase.GetInterestsUseCase
@@ -89,7 +90,9 @@ class InterestSelectionViewModel @Inject constructor(
                     }
 
                     for (category in categories) {
-                        loadInterests(category.id)
+                        launch {
+                            loadInterests(category.id)
+                        }
                     }
                 }
 
@@ -107,15 +110,7 @@ class InterestSelectionViewModel @Inject constructor(
 
     private suspend fun loadInterests(categoryId: Long) {
         val interestsState = when (val result = getInterestsUseCase(categoryId)) {
-            is CatalogResult.Success -> InterestsState.Loaded(
-                interests = result.data.map { interest ->
-                    InterestOption(
-                        id = interest.id,
-                        name = interest.name,
-                    )
-                },
-            )
-
+            is CatalogResult.Success -> InterestsState.Loaded(interests = result.data)
             is CatalogResult.Error -> InterestsState.Failed(result)
         }
 
@@ -162,16 +157,11 @@ data class InterestCategory(
     val interests: InterestsState = InterestsState.Loading,
 )
 
-data class InterestOption(
-    val id: Long,
-    val name: String,
-)
-
 sealed interface InterestsState {
     data object Loading : InterestsState
 
     data class Loaded(
-        val interests: List<InterestOption>,
+        val interests: List<Interest>,
     ) : InterestsState
 
     data class Failed(

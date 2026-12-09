@@ -30,7 +30,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.tonight.R
 import com.example.tonight.feature.auth.domain.result.CatalogResult
-import com.example.tonight.feature.auth.domain.result.CompleteRegistrationResult.Error
 import com.example.tonight.feature.auth.presentation.components.AuthTextAction
 
 @Composable
@@ -103,7 +102,13 @@ private fun InterestCategoryContent(
                             InterestChip(
                                 name = interest.name,
                                 selected = interest.id in selectedInterestIds,
-                                onClick = { onCommand(InterestSelectionCommand.ToggleInterest(interest.id)) },
+                                onClick = {
+                                    onCommand(
+                                        InterestSelectionCommand.ToggleInterest(
+                                            interest.id
+                                        )
+                                    )
+                                },
                             )
                         }
                     }
@@ -136,7 +141,10 @@ private fun InterestStatus(text: String) {
 @Composable
 internal fun InterestConnectionError(title: String, onRetry: () -> Unit) {
     Column(
-        modifier = Modifier.widthIn(max = 320.dp).fillMaxWidth().padding(horizontal = 12.dp),
+        modifier = Modifier
+            .widthIn(max = 320.dp)
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
