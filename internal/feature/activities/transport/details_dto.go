@@ -64,6 +64,6 @@ func newActivityDetailsOutput(details domain.ActivityDetails) ActivityDetailsOut
 		Interests:          interests,
 		ConfirmedCount:     details.ConfirmedCount,
 		AvailablePlaces:    details.AvailablePlaces,
-		ParticipationState: details.ParticipationState,
+		ParticipationState: details.ActivityAvailableState,
 	}
 }

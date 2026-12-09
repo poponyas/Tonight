@@ -30,17 +30,12 @@ func (r *ActivitiesRepository) GetActivities(
 	const statement = `
 		SELECT a.id, a.title, c.id, c.name, ca.id, ca.name,
 		       a.starts_at, COALESCE(a.ends_at, a.starts_at + INTERVAL '2 hours'),
-		       a.capacity, COALESCE(participation.confirmed_count, 0),
-		       a.capacity - COALESCE(participation.confirmed_count, 0) AS available_places
+		       a.capacity, COALESCE(av.confirmed_count, 0),
+		       a.capacity - COALESCE(av.confirmed_count, 0) AS available_places
 		FROM activities AS a
 		JOIN cities AS c ON c.id = a.city_id
 		JOIN categories AS ca ON ca.id = a.category_id
-		LEFT JOIN (
-			SELECT r.activity_id, count(*) AS confirmed_count
-			FROM registrations AS r
-			WHERE r.state = 'confirmed'
-			GROUP BY r.activity_id
-		) AS participation ON participation.activity_id = a.id
+		LEFT JOIN activity_availability AS av ON av.activity_id = a.id
 		WHERE a.cancelled_at IS NULL
 		  AND a.starts_at > statement_timestamp()
 		  AND (a.city_id = $1 OR $1 IS NULL)

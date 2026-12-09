@@ -1,9 +1,9 @@
 openapi: 3.0.3
 info:
-  title: Tonight — авторизация, справочники и профиль
-  version: 0.10.0
+  title: Tonight — авторизация, справочники, профиль и встречи
+  version: 0.12.0
   description: |-
-    Контракт для Android-разработчика: регистрация, вход, сессии, справочники и собственный профиль.
+    Контракт для Android-разработчика: регистрация, вход, сессии, справочники, собственный профиль, встречи и участие.
     GET/PATCH /profile, PUT /profile/interests и PUT/DELETE /profile/avatar требуют Authorization: Bearer <access_token>.
 
     Реализованы четыре POST-маршрута регистрации (start, verify, resend, complete), POST /auth/login и защищённый GET /auth/session.
@@ -11,7 +11,7 @@ info:
     Последовательность регистрации: start → сохранить registration_token → verify → заполнить профиль → complete → сохранить access/refresh-токены.
     При 204 не пытайтесь разобрать тело как JSON. Подтверждение кода само по себе не создаёт аккаунт и сессию.
 
-    В запросах с JSON-телом неизвестные поля запрещены. Лимит JSON-тела — 1 048 576 байт; для загрузки аватарки используется отдельный multipart-лимит. GET-запросы справочников используют query-параметры.
+    В запросах с JSON-телом неизвестные поля запрещены. Лимит JSON-тела — 1 048 576 байт, кроме вступления во встречу (1024 байта); для загрузки аватарки используется отдельный multipart-лимит. GET-запросы справочников используют query-параметры.
     Все даты передаются как RFC 3339 с часовым поясом; ориентируйтесь на значения ответа, а не на фиксированные интервалы в UI.
     Сервер использует переданный X-Request-ID или создаёт новый, возвращает его в заголовке; сохраняйте его для диагностики ошибок.
     Для POST-операций регистрации, входа и refresh Authorization не требуется. Регистрационный токен передаётся в JSON.
@@ -22,6 +22,11 @@ info:
     Для заполнения профиля выберите city_id из /cities, категорию из /categories, затем interest_ids из /interests?category_id=... и передайте выбранные идентификаторы в complete.
 
     GET/PATCH /profile возвращают avatar_url и avatar_url_expires_at. Без аватарки оба поля равны null. Ключ объекта S3 в ответ не включается.
+
+    Все маршруты /activities требуют Authorization: Bearer <access_token>. Просмотр встречи не создаёт эпизод участия.
+    Каталог показывает будущие неотменённые встречи; карточка по UUID сохраняется после отмены.
+    Отмена встречи и выход из участия возвращают 204 без JSON-тела.
+    GET /activities/me возвращает личные встречи; GET /activities/{activity_id}/participants — страницу подтверждённых участников с именами и аватарками.
 
     Примеры токенов и идентификаторов предназначены только для документации.
 servers:
@@ -44,6 +49,10 @@ tags:
   description: Города, категории и интересы для заполнения профиля.
 - name: Профиль
   description: Просмотр и изменение собственного профиля и выбранных интересов.
+- name: Встречи
+  description: Создание, поиск, просмотр, редактирование и логическая отмена встреч.
+- name: Участие
+  description: Собственное участие, добровольная очередь ожидания и выход.
 paths:
   /auth/registration/start:
     post:
@@ -965,6 +974,546 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
 
+  /activities:
+    post:
+      tags:
+      - Встречи
+      summary: Создать встречу
+      operationId: createActivity
+      description: 'Организатор определяется по access-токену; organizer_id в теле запрещён. Категория после создания
+        неизменна. Новые интересы должны быть активны и принадлежать выбранной активной категории. Если ends_at отсутствует
+        или равен null, конец устанавливается через 2 часа после начала. Создание встречи, связей интересов и подтверждённого
+        эпизода организатора выполняется атомарно. Вместимость включает организатора. Проверяется его расписание по
+        confirmed и waitlisted: пересечение и точный стык запрещены.'
+      x-implementation-status: implemented
+      security:
+      - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateActivityRequest'
+            examples:
+              without_explicit_end:
+                value:
+                  title: Прогулка и настольные игры
+                  description: Встречаемся у входа в парк.
+                  city_id: 1
+                  category_id: 1
+                  interest_ids:
+                  - 1
+                  - 2
+                  location_text: Парк, главный вход
+                  starts_at: '2030-01-15T18:00:00+03:00'
+                  capacity: 8
+              with_explicit_end:
+                value:
+                  title: Прогулка и настольные игры
+                  description: Встречаемся у входа в парк.
+                  city_id: 1
+                  category_id: 1
+                  interest_ids:
+                  - 1
+                  - 2
+                  location_text: Парк, главный вход
+                  starts_at: '2030-01-15T18:00:00+03:00'
+                  capacity: 8
+                  ends_at: '2030-01-15T20:00:00+03:00'
+      responses:
+        '201':
+          description: Встреча создана, организатор получил подтверждённый эпизод и занимает одно место.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ActivityResponse'
+              example:
+                id: 8f2fdf6e-2c85-4fc6-9aa4-a3ef81b04684
+                organizer_id: 88b98b46-9e83-4d69-b2b9-3c9cebf8355f
+                category_id: 1
+                city_id: 1
+                title: Прогулка и настольные игры
+                description: Встречаемся у входа в парк.
+                location_text: Парк, главный вход
+                starts_at: '2030-01-15T18:00:00+03:00'
+                ends_at: '2030-01-15T20:00:00+03:00'
+                capacity: 8
+                cancelled_at: null
+                cancellation_reason: null
+                created_at: '2030-01-10T09:00:00Z'
+                updated_at: '2030-01-10T09:00:00Z'
+                interest_ids:
+                - 1
+                - 2
+        '400':
+          $ref: '#/components/responses/ActivityBadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '409':
+          $ref: '#/components/responses/ActivityCreateConflict'
+        '413':
+          $ref: '#/components/responses/BodyTooLarge'
+        '422':
+          $ref: '#/components/responses/ActivityValidationError'
+    get:
+      tags:
+      - Встречи
+      summary: Получить каталог встреч
+      operationId: getActivities
+      description: 'Все фильтры необязательны и объединяются через И. Выдаются только встречи, начало которых ещё
+        не наступило, без cancelled_at. Существующие встречи остаются видимыми при деактивации прежней категории или
+        интересов. Параметры времени задают диапазон начала встречи, а не пересечение всего интервала. Даты в query
+        нужно URL-кодировать: например, знак + в смещении часового пояса передаётся как %2B. Свободные места отражают
+        состояние на момент чтения; итоговое решение при вступлении принимает сервер. Это каталог, не список личной
+        истории.'
+      x-implementation-status: implemented
+      security:
+      - bearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/ActivitiesCityId'
+      - $ref: '#/components/parameters/ActivitiesCategoryId'
+      - $ref: '#/components/parameters/ActivitiesInterestId'
+      - $ref: '#/components/parameters/ActivitiesSearch'
+      - $ref: '#/components/parameters/ActivitiesSort'
+      - $ref: '#/components/parameters/ActivitiesStartsFrom'
+      - $ref: '#/components/parameters/ActivitiesStartsTo'
+      - $ref: '#/components/parameters/ActivitiesLimit'
+      - $ref: '#/components/parameters/ActivitiesOffset'
+      responses:
+        '200':
+          description: Страница будущих неотменённых встреч. При отсутствии результатов items = []; total не возвращается.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ActivitiesPageResponse'
+              example:
+                items:
+                - id: 8f2fdf6e-2c85-4fc6-9aa4-a3ef81b04684
+                  title: Прогулка и настольные игры
+                  city_id: 1
+                  category_id: 1
+                  starts_at: '2030-01-15T18:00:00+03:00'
+                  ends_at: '2030-01-15T20:00:00+03:00'
+                  capacity: 8
+                  city_name: Москва
+                  category_name: Досуг
+                  confirmed_count: 3
+                  available_places: 5
+                limit: 20
+                offset: 0
+                has_more: false
+        '400':
+          $ref: '#/components/responses/ActivityBadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /activities/{activity_id}:
+    parameters:
+    - $ref: '#/components/parameters/ActivityID'
+    get:
+      tags:
+      - Встречи
+      summary: Получить карточку встречи
+      operationId: getActivity
+      description: 'Просмотр не создаёт участие. participation_state относится к пользователю из access-токена: confirmed,
+        waitlisted или null. Поле interests содержит id и name, а не interest_ids. Подтверждённое количество включает
+        организатора. Отменённая встреча и её сведения сохраняются; cancelled_at и cancellation_reason показывают
+        отмену. Карточка не содержит список участников или позицию в очереди.'
+      x-implementation-status: implemented
+      security:
+      - bearerAuth: []
+      responses:
+        '200':
+          description: Полная карточка, включая отменённую или уже начавшуюся встречу.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ActivityDetailsResponse'
+              example:
+                id: 8f2fdf6e-2c85-4fc6-9aa4-a3ef81b04684
+                organizer_id: 88b98b46-9e83-4d69-b2b9-3c9cebf8355f
+                category_id: 1
+                city_id: 1
+                title: Прогулка и настольные игры
+                description: Встречаемся у входа в парк.
+                location_text: Парк, главный вход
+                starts_at: '2030-01-15T18:00:00+03:00'
+                ends_at: '2030-01-15T20:00:00+03:00'
+                capacity: 8
+                cancelled_at: null
+                cancellation_reason: null
+                created_at: '2030-01-10T09:00:00Z'
+                updated_at: '2030-01-10T09:00:00Z'
+                city_name: Москва
+                category_name: Досуг
+                interests:
+                - id: 1
+                  name: Прогулки
+                - id: 2
+                  name: Настольные игры
+                confirmed_count: 3
+                available_places: 5
+                participation_state: null
+        '400':
+          $ref: '#/components/responses/ActivityBadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '404':
+          $ref: '#/components/responses/ActivityNotFound'
+    patch:
+      tags:
+      - Встречи
+      summary: Изменить встречу
+      operationId: patchActivity
+      description: 'Только организатор, только до начала и пока нет других действующих confirmed- или waitlisted-эпизодов.
+        Отменённые исторические эпизоды не мешают; после выхода всех остальных редактирование снова разрешено до начала.
+        organizer_id и category_id не принимаются. Отсутствующие поля сохраняются. description: null очищает описание;
+        ends_at: null устанавливает итоговое начало + 2 часа. interest_ids полностью заменяет выбор; [] очищает, null
+        запрещён. null для title, location_text, city_id, starts_at и capacity запрещён. Пустой объект и корневой
+        null запрещены. Если меняется только starts_at, прежний конец сохраняется и должен подходить новому началу.
+        Проверяются итоговые поля, справочники и расписание организатора без текущей встречи, включая запрет точного
+        стыка. Изменения встречи и связей интересов атомарны, проверки согласованы с конкурентным вступлением.'
+      x-implementation-status: implemented
+      security:
+      - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchActivityRequest'
+            examples:
+              title_and_description:
+                value:
+                  title: Настольные игры в парке
+                  description: null
+              move_and_default_duration:
+                value:
+                  starts_at: '2030-01-16T18:00:00+03:00'
+                  ends_at: null
+              replace_interests:
+                value:
+                  interest_ids:
+                  - 1
+              clear_interests:
+                value:
+                  interest_ids: []
+      responses:
+        '200':
+          description: Полная обновлённая встреча с фактическим updated_at. Формат совпадает с ответом создания, а
+            не с расширенной карточкой GET.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ActivityResponse'
+              example:
+                id: 8f2fdf6e-2c85-4fc6-9aa4-a3ef81b04684
+                organizer_id: 88b98b46-9e83-4d69-b2b9-3c9cebf8355f
+                category_id: 1
+                city_id: 1
+                title: Настольные игры в парке
+                description: null
+                location_text: Парк, главный вход
+                starts_at: '2030-01-15T18:00:00+03:00'
+                ends_at: '2030-01-15T20:00:00+03:00'
+                capacity: 8
+                cancelled_at: null
+                cancellation_reason: null
+                created_at: '2030-01-10T09:00:00Z'
+                updated_at: '2030-01-10T11:00:00Z'
+                interest_ids:
+                - 1
+                - 2
+        '400':
+          $ref: '#/components/responses/ActivityBadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '403':
+          $ref: '#/components/responses/ActivityForbidden'
+        '404':
+          $ref: '#/components/responses/ActivityNotFound'
+        '409':
+          $ref: '#/components/responses/ActivityPatchConflict'
+        '413':
+          $ref: '#/components/responses/BodyTooLarge'
+        '422':
+          $ref: '#/components/responses/ActivityValidationError'
+    delete:
+      tags:
+      - Встречи
+      summary: Отменить встречу
+      operationId: cancelActivity
+      description: Логическая отмена; физического удаления нет. Тело запроса не требуется. Только организатор; первая
+        отмена разрешена строго до начала. Встреча получает cancelled_at, cancellation_reason = organizer_cancelled
+        и новый updated_at. Все её действующие confirmed/waitlisted-эпизоды, включая организатора, отменяются с причиной
+        activity_cancelled в одной транзакции. Прежние отменённые эпизоды, confirmed_at и waitlisted_at сохраняются.
+        Очередь не продвигается. Повторный запрос организатора возвращает 204 и не переписывает даты; другой пользователь
+        получает 403 даже для отменённой встречи.
+      x-implementation-status: implemented
+      security:
+      - bearerAuth: []
+      responses:
+        '204':
+          description: Встреча отменена или уже была отменена. Тело ответа отсутствует.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+        '400':
+          $ref: '#/components/responses/ActivityBadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '403':
+          $ref: '#/components/responses/ActivityForbidden'
+        '404':
+          $ref: '#/components/responses/ActivityNotFound'
+        '409':
+          $ref: '#/components/responses/ActivityCancellationConflict'
+  /activities/{activity_id}/registrations:
+    parameters:
+    - $ref: '#/components/parameters/ActivityID'
+    post:
+      tags:
+      - Участие
+      summary: Вступить во встречу или очередь
+      operationId: joinActivity
+      description: 'Пользователь определяется по access-токену; user_id в теле запрещён. Передайте JSON-объект: {}
+        равнозначен allow_waitlist: false. При свободном месте и отсутствии очереди возвращается confirmed, даже если
+        allow_waitlist = true. Если места нет или очередь уже существует, allow_waitlist = false даёт 409 waitlist_required;
+        с true создаётся waitlisted. Уже существующую очередь обходить нельзя. confirmed и waitlisted занимают интервал
+        в расписании пользователя: пересечения и точный стык с другими действующими неотменёнными встречами запрещены.
+        Второй действующий эпизод запрещён; после выхода повторный запрос создаёт новый эпизод. Нельзя вступить после
+        начала или отмены. Лимит тела — 1024 байта.'
+      x-implementation-status: implemented
+      security:
+      - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/JoinActivityRequest'
+            examples:
+              join_without_waiting:
+                value:
+                  allow_waitlist: false
+              allow_queue:
+                value:
+                  allow_waitlist: true
+      responses:
+        '201':
+          description: 'Новый эпизод участия: confirmed или waitlisted. Сохраните id эпизода; при повторном вступлении
+            после выхода создаётся другой id.'
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RegistrationResponse'
+              examples:
+                confirmed:
+                  value:
+                    id: 7e437bf0-57b1-42b4-9b32-88e4fc9ef6a1
+                    activity_id: 8f2fdf6e-2c85-4fc6-9aa4-a3ef81b04684
+                    user_id: 4f8d98a9-d21f-45bf-9b6b-53f43984ab3e
+                    state: confirmed
+                    created_at: '2030-01-10T10:00:00Z'
+                    waitlisted_at: null
+                    confirmed_at: '2030-01-10T10:00:00Z'
+                    cancelled_at: null
+                    cancellation_reason: null
+                waitlisted:
+                  value:
+                    id: 7e437bf0-57b1-42b4-9b32-88e4fc9ef6a1
+                    activity_id: 8f2fdf6e-2c85-4fc6-9aa4-a3ef81b04684
+                    user_id: 4f8d98a9-d21f-45bf-9b6b-53f43984ab3e
+                    state: waitlisted
+                    created_at: '2030-01-10T10:00:00Z'
+                    waitlisted_at: '2030-01-10T10:00:00Z'
+                    confirmed_at: null
+                    cancelled_at: null
+                    cancellation_reason: null
+        '400':
+          $ref: '#/components/responses/ActivityBadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '404':
+          $ref: '#/components/responses/ActivityNotFound'
+        '409':
+          $ref: '#/components/responses/ActivityJoinConflict'
+        '413':
+          $ref: '#/components/responses/ActivityJoinBodyTooLarge'
+  /activities/{activity_id}/registrations/me:
+    parameters:
+    - $ref: '#/components/parameters/ActivityID'
+    delete:
+      tags:
+      - Участие
+      summary: Выйти из встречи или очереди
+      operationId: leaveActivity
+      description: 'Тело запроса не требуется. Отменяется только собственный действующий эпизод: state = cancelled,
+        cancellation_reason = user_left; прежние даты участия и ожидания сохраняются. Если эпизода нет, в том числе
+        после прежнего выхода или отмены встречи, возвращается 204. Организатор получает 409 organizer_cannot_leave
+        и должен отменить встречу. При наличии места после выхода сервер рассматривает первого ожидающего по waitlisted_at,
+        затем id. При активном аккаунте и совместимом расписании его прежний эпизод становится confirmed, confirmed_at
+        заполняется, waitlisted_at сохраняется. Недопустимый первый ожидающий остаётся в очереди, следующий не обходится,
+        а выход всё равно сохраняется. Продвижение возможно только до начала и выполняется атомарно с выходом. Сейчас
+        выход после начала разрешён, но продвижения уже нет. Чтобы узнать новое состояние собственного участия, повторно
+        получите карточку встречи.'
+      x-implementation-status: implemented
+      security:
+      - bearerAuth: []
+      responses:
+        '204':
+          description: Действующий эпизод пользователя отменён или его уже не было. Тело ответа отсутствует; результат
+            продвижения другого участника не возвращается.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+        '400':
+          $ref: '#/components/responses/ActivityBadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '404':
+          $ref: '#/components/responses/ActivityNotFound'
+        '409':
+          $ref: '#/components/responses/ActivityLeaveConflict'
+  /activities/me:
+    get:
+      tags:
+      - Встречи
+      summary: Получить личные встречи
+      operationId: getMyActivities
+      description: Пользователь определяется только по access-токену. Без scope используется confirmed. organized
+        — свои неотменённые встречи, которые ещё не закончились; confirmed и waitlisted — встречи с собственным действующим
+        эпизодом соответствующего состояния, без отмены и до фактического конца. Уже начавшаяся встреча остаётся в
+        личном расписании до конца, при отсутствии ends_at используется начало + 2 часа. confirmed включает организатора,
+        поскольку у него подтверждённый эпизод. history — связанные с пользователем прошедшие или отменённые встречи,
+        а также встречи с хотя бы одним его отменённым эпизодом. История возвращает одну строку на встречу, не журнал
+        эпизодов; после выхода и повторного вступления встреча может одновременно находиться в confirmed/waitlisted
+        и history. organized также может пересекаться с confirmed. Эпизоды в БД сохраняются. Текущие разделы упорядочены
+        по starts_at ASC, история — по starts_at DESC, затем id ASC. Возвращаются только собственные встречи; положительный
+        offset за концом списка даёт items = [] и has_more = false. Сейчас поддерживаются только scope, limit и offset;
+        фильтры каталога search, sort и даты здесь не применяются.
+      x-implementation-status: implemented
+      security:
+      - bearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/MyActivitiesScope'
+      - $ref: '#/components/parameters/ActivitiesLimit'
+      - $ref: '#/components/parameters/ActivitiesOffset'
+      responses:
+        '200':
+          description: Страница личных встреч в формате элементов каталога. Отдельные эпизоды, статус и причина отмены
+            в элемент не включаются; текущее состояние можно получить из карточки встречи.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ActivitiesPageResponse'
+              example:
+                items:
+                - id: 8f2fdf6e-2c85-4fc6-9aa4-a3ef81b04684
+                  title: Прогулка и настольные игры
+                  city_id: 1
+                  category_id: 1
+                  starts_at: '2030-01-15T18:00:00+03:00'
+                  ends_at: '2030-01-15T20:00:00+03:00'
+                  capacity: 8
+                  city_name: Москва
+                  category_name: Досуг
+                  confirmed_count: 3
+                  available_places: 5
+                limit: 20
+                offset: 0
+                has_more: false
+        '400':
+          $ref: '#/components/responses/ActivityBadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /activities/{activity_id}/participants:
+    parameters:
+    - $ref: '#/components/parameters/ActivityID'
+    get:
+      tags:
+      - Участие
+      summary: Посмотреть подтверждённых участников встречи
+      operationId: getActivityParticipants
+      description: 'Доступно любому авторизованному пользователю, в том числе не участвующему во встрече. Выдаются
+        только confirmed-эпизоды, включая организатора, с существующим профилем и неудалённым аккаунтом; ожидающие
+        и отменённые эпизоды исключены. Порядок: confirmed_at ASC, затем id эпизода ASC. Возвращаются user_id, display_name
+        и временная подписанная ссылка на аватарку с её сроком действия. Без аватарки оба поля ссылки равны null.
+        Ключ S3 отдельным полем, email, пароль и сведения сессии не возвращаются. Чтобы определить организатора, сравните
+        user_id с organizer_id из карточки встречи. Для обновления истёкшей ссылки повторите этот запрос. Встреча
+        без участников или страница за концом списка даёт 200 и items = []; неизвестная встреча — 404. Отменённая
+        встреча сохраняется и обычно возвращает пустой список, поскольку её эпизоды уже отменены. У прошедшей неотменённой
+        встречи подтверждённые участники остаются доступны. total не возвращается.'
+      x-implementation-status: implemented
+      security:
+      - bearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/ActivitiesLimit'
+      - $ref: '#/components/parameters/ActivitiesOffset'
+      responses:
+        '200':
+          description: Страница подтверждённых участников без персональных контактных данных.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ActivityParticipantsPageResponse'
+              example:
+                items:
+                - user_id: 88b98b46-9e83-4d69-b2b9-3c9cebf8355f
+                  display_name: Алексей
+                  avatar_url: null
+                  avatar_url_expires_at: null
+                - user_id: 4f8d98a9-d21f-45bf-9b6b-53f43984ab3e
+                  display_name: Мария
+                  avatar_url: https://files.example.test/avatars/example.jpg
+                  avatar_url_expires_at: '2030-01-10T10:15:00Z'
+                limit: 20
+                offset: 0
+                has_more: false
+        '400':
+          $ref: '#/components/responses/ActivityBadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '404':
+          $ref: '#/components/responses/ActivityNotFound'
 components:
   schemas:
     StartRegistrationRequest:
@@ -1378,6 +1927,649 @@ components:
           items:
             $ref: '#/components/schemas/ProfileInterest'
 
+    CreateActivityRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - title
+      - city_id
+      - category_id
+      - location_text
+      - starts_at
+      - capacity
+      properties:
+        title:
+          type: string
+          maxLength: 150
+          minLength: 1
+          description: 'Название после удаления пробелов по краям: от 1 до 150 символов.'
+        description:
+          type: string
+          nullable: true
+          maxLength: 2000
+          description: Необязательное описание; допускается null. Пробелы по краям удаляются.
+        city_id:
+          type: integer
+          format: int64
+          minimum: 1
+          description: Идентификатор существующего города из GET /cities.
+        category_id:
+          type: integer
+          format: int64
+          minimum: 1
+          description: Одна активная категория из GET /categories; после создания не изменяется.
+        interest_ids:
+          type: array
+          uniqueItems: true
+          items:
+            type: integer
+            format: int64
+            minimum: 1
+          description: Идентификаторы интересов одной категории встречи. При создании новые интересы должны быть активны.
+            Можно передать []; отсутствие поля при создании означает отсутствие интересов.
+        location_text:
+          type: string
+          maxLength: 300
+          minLength: 1
+          description: Адрес или место встречи; от 1 до 300 символов после удаления пробелов по краям.
+        starts_at:
+          type: string
+          format: date-time
+          description: Начало в будущем, RFC 3339 с часовым поясом. Точность хранения — микросекунды.
+        ends_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: Конец строго позже начала. При отсутствии поля или null при создании устанавливается starts_at
+            + 2 часа.
+        capacity:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 2147483647
+          description: Общее число мест, включая организатора.
+    PatchActivityRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        title:
+          type: string
+          maxLength: 150
+          minLength: 1
+          description: 'Название после удаления пробелов по краям: от 1 до 150 символов.'
+        description:
+          type: string
+          nullable: true
+          maxLength: 2000
+          description: Отсутствующее поле сохраняет описание; null очищает его.
+        city_id:
+          type: integer
+          format: int64
+          minimum: 1
+          description: Новый существующий город. Отсутствие поля сохраняет текущий город; null запрещён.
+        interest_ids:
+          type: array
+          uniqueItems: true
+          items:
+            type: integer
+            format: int64
+            minimum: 1
+          description: Полная замена выбранных интересов. [] убирает все связи; отсутствие поля сохраняет выбор; null
+            запрещён. Новые интересы должны быть активны, принадлежать неизменной категории встречи, и эта категория
+            должна быть активна. Ранее выбранные неактивные интересы разрешено оставить.
+        location_text:
+          type: string
+          maxLength: 300
+          minLength: 1
+          description: Адрес или место встречи; от 1 до 300 символов после удаления пробелов по краям.
+        starts_at:
+          type: string
+          format: date-time
+          description: Новое начало в будущем. При изменении только starts_at старый ends_at сохраняется; если он
+            больше не подходит, передайте новый ends_at или null.
+        ends_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: Отсутствующее поле сохраняет прежний конец. null пересчитывает конец как итоговое starts_at
+            + 2 часа. Значение должно быть строго позже итогового начала.
+        capacity:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 2147483647
+          description: Общее число мест, включая организатора.
+      minProperties: 1
+    JoinActivityRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        allow_waitlist:
+          type: boolean
+          default: false
+          description: 'Явное согласие на очередь, если сразу получить место нельзя. true не принуждает к очереди:
+            при свободном месте и отсутствии очереди участие подтверждается сразу.'
+    ActivityResponse:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - organizer_id
+      - category_id
+      - city_id
+      - title
+      - description
+      - location_text
+      - starts_at
+      - ends_at
+      - capacity
+      - cancelled_at
+      - cancellation_reason
+      - created_at
+      - updated_at
+      - interest_ids
+      properties:
+        id:
+          type: string
+          format: uuid
+        organizer_id:
+          type: string
+          format: uuid
+        category_id:
+          type: integer
+          format: int64
+          minimum: 1
+        city_id:
+          type: integer
+          format: int64
+          minimum: 1
+        title:
+          type: string
+          maxLength: 150
+          minLength: 1
+        description:
+          type: string
+          nullable: true
+          maxLength: 2000
+        location_text:
+          type: string
+          maxLength: 300
+          minLength: 1
+        starts_at:
+          type: string
+          format: date-time
+        ends_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: Фактический конец встречи; для текущих create/PATCH и чтения возвращается вычисленное время,
+            в том числе начало + 2 часа.
+        capacity:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 2147483647
+          description: Общее число мест, включая организатора.
+        cancelled_at:
+          type: string
+          format: date-time
+          nullable: true
+        cancellation_reason:
+          type: string
+          nullable: true
+          enum:
+          - organizer_cancelled
+          - account_deleted
+          - null
+          description: null без отмены; причина отмены встречи.
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        interest_ids:
+          type: array
+          uniqueItems: true
+          items:
+            type: integer
+            format: int64
+            minimum: 1
+          description: Выбранные идентификаторы в порядке возрастания; при отсутствии интересов — [].
+    ActivityInterestResponse:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - name
+      properties:
+        id:
+          type: integer
+          format: int64
+          minimum: 1
+        name:
+          type: string
+          maxLength: 80
+    ActivityListItemResponse:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - title
+      - city_id
+      - category_id
+      - starts_at
+      - ends_at
+      - capacity
+      - city_name
+      - category_name
+      - confirmed_count
+      - available_places
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+          maxLength: 150
+          minLength: 1
+        city_id:
+          type: integer
+          format: int64
+          minimum: 1
+        category_id:
+          type: integer
+          format: int64
+          minimum: 1
+        starts_at:
+          type: string
+          format: date-time
+        ends_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: Фактический конец встречи; для текущих create/PATCH и чтения возвращается вычисленное время,
+            в том числе начало + 2 часа.
+        capacity:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 2147483647
+          description: Общее число мест, включая организатора.
+        city_name:
+          type: string
+        category_name:
+          type: string
+        confirmed_count:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Число подтверждённых эпизодов, включая организатора. Ожидающие места не занимают.
+        available_places:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Вместимость минус число подтверждённых участников. Наличие свободных мест не разрешает обход
+            существующей очереди.
+    ActivitiesPageResponse:
+      type: object
+      additionalProperties: false
+      required:
+      - items
+      - limit
+      - offset
+      - has_more
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ActivityListItemResponse'
+        limit:
+          type: integer
+          minimum: 1
+          maximum: 100
+        offset:
+          type: integer
+          minimum: 0
+        has_more:
+          type: boolean
+          description: Есть следующая страница. Для её получения используйте offset + limit.
+    ActivityDetailsResponse:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - organizer_id
+      - category_id
+      - city_id
+      - title
+      - description
+      - location_text
+      - starts_at
+      - ends_at
+      - capacity
+      - cancelled_at
+      - cancellation_reason
+      - created_at
+      - updated_at
+      - city_name
+      - category_name
+      - interests
+      - confirmed_count
+      - available_places
+      - participation_state
+      properties:
+        id:
+          type: string
+          format: uuid
+        organizer_id:
+          type: string
+          format: uuid
+        category_id:
+          type: integer
+          format: int64
+          minimum: 1
+        city_id:
+          type: integer
+          format: int64
+          minimum: 1
+        title:
+          type: string
+          maxLength: 150
+          minLength: 1
+        description:
+          type: string
+          nullable: true
+          maxLength: 2000
+        location_text:
+          type: string
+          maxLength: 300
+          minLength: 1
+        starts_at:
+          type: string
+          format: date-time
+        ends_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: Фактический конец встречи; для текущих create/PATCH и чтения возвращается вычисленное время,
+            в том числе начало + 2 часа.
+        capacity:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 2147483647
+          description: Общее число мест, включая организатора.
+        cancelled_at:
+          type: string
+          format: date-time
+          nullable: true
+        cancellation_reason:
+          type: string
+          nullable: true
+          enum:
+          - organizer_cancelled
+          - account_deleted
+          - null
+          description: null без отмены; причина отмены встречи.
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        city_name:
+          type: string
+        category_name:
+          type: string
+        interests:
+          type: array
+          items:
+            $ref: '#/components/schemas/ActivityInterestResponse'
+          description: Выбранные интересы, включая ранее выбранные неактивные, в порядке id; при отсутствии — [].
+        confirmed_count:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Число подтверждённых эпизодов, включая организатора. Ожидающие места не занимают.
+        available_places:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Вместимость минус число подтверждённых участников. Наличие свободных мест не разрешает обход
+            существующей очереди.
+        participation_state:
+          type: string
+          nullable: true
+          enum:
+          - confirmed
+          - waitlisted
+          - null
+          description: Состояние действующего эпизода текущего пользователя. null означает отсутствие действующего
+            участия, включая случай прежнего выхода. Просмотр не создаёт эпизод.
+    RegistrationResponse:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - activity_id
+      - user_id
+      - state
+      - created_at
+      - waitlisted_at
+      - confirmed_at
+      - cancelled_at
+      - cancellation_reason
+      properties:
+        id:
+          type: string
+          format: uuid
+        activity_id:
+          type: string
+          format: uuid
+        user_id:
+          type: string
+          format: uuid
+        state:
+          type: string
+          enum:
+          - confirmed
+          - waitlisted
+          - cancelled
+          description: POST вступления возвращает только confirmed или waitlisted.
+        created_at:
+          type: string
+          format: date-time
+        waitlisted_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: Время вступления в очередь; сохраняется после продвижения.
+        confirmed_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: Время получения места; сохраняется после выхода.
+        cancelled_at:
+          type: string
+          format: date-time
+          nullable: true
+        cancellation_reason:
+          type: string
+          nullable: true
+          enum:
+          - user_left
+          - activity_cancelled
+          - account_deleted
+          - null
+    ActivityParticipantResponse:
+      type: object
+      additionalProperties: false
+      required:
+      - user_id
+      - display_name
+      - avatar_url
+      - avatar_url_expires_at
+      properties:
+        user_id:
+          type: string
+          format: uuid
+        display_name:
+          type: string
+          minLength: 1
+          maxLength: 80
+        avatar_url:
+          type: string
+          format: uri
+          nullable: true
+          readOnly: true
+          description: Временная подписанная ссылка; null без аватарки. Пример иллюстрирует URL, фактический ответ
+            содержит параметры подписи.
+        avatar_url_expires_at:
+          type: string
+          format: date-time
+          nullable: true
+          readOnly: true
+          description: Истечение avatar_url; null без аватарки.
+    ActivityParticipantsPageResponse:
+      type: object
+      additionalProperties: false
+      required:
+      - items
+      - limit
+      - offset
+      - has_more
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ActivityParticipantResponse'
+        limit:
+          type: integer
+          minimum: 1
+          maximum: 100
+        offset:
+          type: integer
+          minimum: 0
+        has_more:
+          type: boolean
+          description: Для следующей страницы передайте offset + limit.
+  parameters:
+    ActivityID:
+      name: activity_id
+      in: path
+      required: true
+      description: UUID встречи, полученный при создании или из каталога.
+      schema:
+        type: string
+        format: uuid
+      example: 8f2fdf6e-2c85-4fc6-9aa4-a3ef81b04684
+    ActivitiesCityId:
+      name: city_id
+      in: query
+      required: false
+      description: Фильтр по городу. Неизвестный положительный ID даёт пустую выдачу.
+      schema:
+        type: integer
+        format: int64
+        minimum: 1
+      example: 1
+    ActivitiesCategoryId:
+      name: category_id
+      in: query
+      required: false
+      description: Фильтр по категории.
+      schema:
+        type: integer
+        format: int64
+        minimum: 1
+      example: 1
+    ActivitiesInterestId:
+      name: interest_id
+      in: query
+      required: false
+      description: Фильтр по одному выбранному интересу встречи.
+      schema:
+        type: integer
+        format: int64
+        minimum: 1
+      example: 1
+    ActivitiesSearch:
+      name: search
+      in: query
+      required: false
+      description: Поиск подстроки в названии без учёта регистра. Пробелы по краям удаляются; %, _ и обратный слеш
+        трактуются как обычные символы. Пустая строка отключает поиск.
+      schema:
+        type: string
+      example: игры
+    ActivitiesSort:
+      name: sort
+      in: query
+      required: false
+      description: starts_at — по началу по возрастанию; created_at — сначала недавно созданные. При равенстве — id
+        по возрастанию.
+      schema:
+        type: string
+        enum:
+        - starts_at
+        - created_at
+        default: starts_at
+      example: starts_at
+    ActivitiesStartsFrom:
+      name: starts_from
+      in: query
+      required: false
+      description: Нижняя включительная граница начала (starts_at >= starts_from). RFC 3339 с часовым поясом.
+      schema:
+        type: string
+        format: date-time
+      example: '2030-01-15T18:00:00+03:00'
+    ActivitiesStartsTo:
+      name: starts_to
+      in: query
+      required: false
+      description: Верхняя исключительная граница начала (starts_at < starts_to). Если заданы обе границы, starts_from
+        должен быть строго раньше starts_to.
+      schema:
+        type: string
+        format: date-time
+      example: '2030-01-16T00:00:00+03:00'
+    ActivitiesLimit:
+      name: limit
+      in: query
+      required: false
+      description: 'Количество элементов на странице: от 1 до 100.'
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
+      example: 20
+    ActivitiesOffset:
+      name: offset
+      in: query
+      required: false
+      description: Смещение от начала упорядоченной выдачи, не меньше нуля.
+      schema:
+        type: integer
+        minimum: 0
+        default: 0
+      example: 0
+    MyActivitiesScope:
+      name: scope
+      in: query
+      required: false
+      description: Раздел личных встреч. Значение обрезается по краям; неизвестная или явно пустая строка даёт 400.
+      schema:
+        type: string
+        enum:
+        - organized
+        - confirmed
+        - waitlisted
+        - history
+        default: confirmed
+      example: confirmed
   headers:
     RequestID:
       description: Идентификатор запроса, созданный сервером.
@@ -1458,6 +2650,223 @@ components:
           example:
             error: unauthorized
             message: Authentication required
+    ActivityBadRequest:
+      description: Некорректный JSON или query-параметры, неизвестные или повторяющиеся JSON-поля, несовместимые типы,
+        корневой null, пустой PATCH, недопустимые или повторяющиеся interest_ids. Некорректный UUID пути возвращает
+        invalid_path_value.
+      headers:
+        X-Request-ID:
+          $ref: '#/components/headers/RequestID'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorMessage'
+          examples:
+            invalid_request:
+              value:
+                error: invalid_request
+                message: Invalid request body
+            invalid_path_value:
+              value:
+                error: invalid_path_value
+                message: invalid path value
+    ActivityNotFound:
+      description: Встреча с таким UUID не существует. Отменённая встреча сохраняется и доступна по UUID.
+      headers:
+        X-Request-ID:
+          $ref: '#/components/headers/RequestID'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorMessage'
+          examples:
+            activity_not_found:
+              value:
+                error: activity_not_found
+                message: activity not found
+    ActivityForbidden:
+      description: Изменять и отменять встречу может только её организатор.
+      headers:
+        X-Request-ID:
+          $ref: '#/components/headers/RequestID'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorMessage'
+          examples:
+            activity_forbidden:
+              value:
+                error: activity_forbidden
+                message: only the organizer can change this activity
+    ActivityValidationError:
+      description: Поля встречи, выбранный город, категория или интересы не прошли проверку. Для PATCH действуют те
+        же ограничения на итоговые значения; null для обязательных полей запрещён.
+      headers:
+        X-Request-ID:
+          $ref: '#/components/headers/RequestID'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorMessage'
+          examples:
+            invalid_title:
+              value:
+                error: invalid_title
+                message: activity title must contain between 1 and 150 characters
+            invalid_description:
+              value:
+                error: invalid_description
+                message: activity description must not exceed 2000 characters
+            invalid_location_text:
+              value:
+                error: invalid_location_text
+                message: activity location must contain between 1 and 300 characters
+            invalid_capacity:
+              value:
+                error: invalid_capacity
+                message: activity capacity must be between 1 and 2147483647
+            invalid_starts_at:
+              value:
+                error: invalid_starts_at
+                message: activity start must be in the future
+            invalid_ends_at:
+              value:
+                error: invalid_ends_at
+                message: activity end must be later than its start
+            invalid_category:
+              value:
+                error: invalid_category
+                message: selected category does not exist or is unavailable
+            invalid_city:
+              value:
+                error: invalid_city
+                message: selected city does not exist
+            invalid_interests:
+              value:
+                error: invalid_interests
+                message: selected interests do not exist or are unavailable
+    ActivityCreateConflict:
+      description: Расписание организатора пересекается с его действующим подтверждённым участием или ожиданием, включая
+        точный стык интервалов.
+      headers:
+        X-Request-ID:
+          $ref: '#/components/headers/RequestID'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorMessage'
+          examples:
+            schedule_conflict:
+              value:
+                error: schedule_conflict
+                message: activity overlaps an existing confirmed or waitlisted participation
+    ActivityPatchConflict:
+      description: Встреча отменена, уже началась, имеет других подтверждённых участников или ожидающих, либо её итоговое
+        время конфликтует с расписанием организатора.
+      headers:
+        X-Request-ID:
+          $ref: '#/components/headers/RequestID'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorMessage'
+          examples:
+            activity_cancelled:
+              value:
+                error: activity_cancelled
+                message: activity is cancelled
+            activity_started:
+              value:
+                error: activity_started
+                message: activity has already started
+            activity_has_participants:
+              value:
+                error: activity_has_participants
+                message: activity cannot be edited while other confirmed or waitlisted registrations exist
+            schedule_conflict:
+              value:
+                error: schedule_conflict
+                message: activity overlaps an existing confirmed or waitlisted participation
+    ActivityCancellationConflict:
+      description: Нельзя впервые отменить встречу, которая уже началась. Повторная отмена ранее отменённой встречи
+        возвращает 204, в том числе после начала.
+      headers:
+        X-Request-ID:
+          $ref: '#/components/headers/RequestID'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorMessage'
+          examples:
+            activity_started:
+              value:
+                error: activity_started
+                message: activity has already started
+    ActivityJoinConflict:
+      description: Нельзя вступить в отменённую или начавшуюся встречу, создать второй действующий эпизод, нарушить
+        расписание или попасть в очередь без согласия.
+      headers:
+        X-Request-ID:
+          $ref: '#/components/headers/RequestID'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorMessage'
+          examples:
+            activity_cancelled:
+              value:
+                error: activity_cancelled
+                message: activity is cancelled
+            activity_started:
+              value:
+                error: activity_started
+                message: activity has already started
+            already_registered:
+              value:
+                error: already_registered
+                message: user already has a confirmed or waitlisted registration for this activity
+            schedule_conflict:
+              value:
+                error: schedule_conflict
+                message: activity overlaps an existing confirmed or waitlisted participation
+            waitlist_required:
+              value:
+                error: waitlist_required
+                message: no immediate place is available; consent is required to join the waitlist
+    ActivityLeaveConflict:
+      description: Организатор должен отменить встречу вместо выхода. activity_cancelled возможен, если у отменённой
+        встречи обнаружен действующий эпизод; при обычной отмене эпизоды уже отменены и повторный выход возвращает
+        204.
+      headers:
+        X-Request-ID:
+          $ref: '#/components/headers/RequestID'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorMessage'
+          examples:
+            organizer_cannot_leave:
+              value:
+                error: organizer_cannot_leave
+                message: organizer cannot leave their own activity; cancel it instead
+            activity_cancelled:
+              value:
+                error: activity_cancelled
+                message: activity is cancelled
+    ActivityJoinBodyTooLarge:
+      description: 'Превышен лимит JSON-тела вступления: 1024 байта.'
+      headers:
+        X-Request-ID:
+          $ref: '#/components/headers/RequestID'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorMessage'
+          examples:
+            body_too_large:
+              value:
+                error: body_too_large
+                message: Request body is too large
   securitySchemes:
     bearerAuth:
       type: http

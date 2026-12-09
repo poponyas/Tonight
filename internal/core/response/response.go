@@ -58,12 +58,21 @@ func (rw *ResponseHandler) ErrorResponse(err error) {
 	case errors.Is(err, core_errors.ErrActivityNotFound):
 		statusCode = http.StatusNotFound
 		body = ErrMessage{Error: "activity_not_found", Message: core_errors.ErrActivityNotFound.Error()}
+	case errors.Is(err, core_errors.ErrActivityForbidden):
+		statusCode = http.StatusForbidden
+		body = ErrMessage{Error: "activity_forbidden", Message: core_errors.ErrActivityForbidden.Error()}
+	case errors.Is(err, core_errors.ErrActivityHasParticipants):
+		statusCode = http.StatusConflict
+		body = ErrMessage{Error: "activity_has_participants", Message: core_errors.ErrActivityHasParticipants.Error()}
 	case errors.Is(err, core_errors.ErrActivityCancelled):
 		statusCode = http.StatusConflict
 		body = ErrMessage{Error: "activity_cancelled", Message: core_errors.ErrActivityCancelled.Error()}
 	case errors.Is(err, core_errors.ErrActivityStarted):
 		statusCode = http.StatusConflict
 		body = ErrMessage{Error: "activity_started", Message: core_errors.ErrActivityStarted.Error()}
+	case errors.Is(err, core_errors.ErrOrganizerCannotLeave):
+		statusCode = http.StatusConflict
+		body = ErrMessage{Error: "organizer_cannot_leave", Message: core_errors.ErrOrganizerCannotLeave.Error()}
 	case errors.Is(err, core_errors.ErrAlreadyRegistered):
 		statusCode = http.StatusConflict
 		body = ErrMessage{Error: "already_registered", Message: core_errors.ErrAlreadyRegistered.Error()}
