@@ -21,7 +21,7 @@ class CurrentSessionDto(
 )
 
 @Serializable
-class AuthTokensDto(
+class AuthTokensResponseDto(
     @SerialName("user_id") val userId: String,
     @SerialName("access_token") val accessToken: String,
     @SerialName("access_token_expires_at") val accessTokenExpiresAt: String,

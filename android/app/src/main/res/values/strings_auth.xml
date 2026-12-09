@@ -49,7 +49,7 @@
     <string name="auth_verify_email_title">Подтвердите почту</string>
     <string name="auth_verify_email_description">Отправлен шестизначный код на %1$s.</string>
     <string name="auth_recovery_code_title">Код для восстановления</string>
-    <string name="auth_recovery_code_description">Мы отправили 4-значный код на %1$s.</string>
+    <string name="auth_recovery_code_description">Мы отправили 6-значный код на %1$s.</string>
     <string name="auth_code_input_label">Код из письма</string>
     <string name="auth_code_invalid">Неверный код. Проверьте цифры.</string>
     <string name="auth_code_expired">Срок действия кода истёк.</string>

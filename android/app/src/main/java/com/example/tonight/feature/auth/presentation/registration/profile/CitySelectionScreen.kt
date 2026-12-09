@@ -46,12 +46,12 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.tonight.R
-import com.example.tonight.feature.auth.presentation.registration.RegistrationStepHeader
-import com.example.tonight.feature.auth.domain.result.CatalogResult
 import com.example.tonight.feature.auth.domain.model.City
+import com.example.tonight.feature.auth.domain.result.CatalogResult
 import com.example.tonight.feature.auth.presentation.components.AuthBackButton
 import com.example.tonight.feature.auth.presentation.components.AuthCitySearchField
 import com.example.tonight.feature.auth.presentation.components.AuthTextAction
+import com.example.tonight.feature.auth.presentation.registration.RegistrationStepHeader
 
 private const val NEXT_PAGE_KEY = "next-page"
 
@@ -87,15 +87,23 @@ private fun CitySelectionContent(
 
     Surface(modifier = modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Box(
-            modifier = Modifier.safeDrawingPadding().imePadding(),
+            modifier = Modifier
+                .safeDrawingPadding()
+                .imePadding(),
             contentAlignment = Alignment.TopCenter,
         ) {
-            Column(modifier = Modifier.widthIn(max = 440.dp).fillMaxSize()) {
+            Column(modifier = Modifier
+                .widthIn(max = 440.dp)
+                .fillMaxSize()) {
                 AuthBackButton(
                     onBack = onBack,
-                    modifier = Modifier.fillMaxWidth().padding(start = 16.dp, top = 16.dp, end = 16.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 16.dp, top = 16.dp, end = 16.dp),
                 )
-                Column(modifier = Modifier.fillMaxSize().padding(horizontal = 24.dp)) {
+                Column(modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 24.dp)) {
                     Spacer(Modifier.height(16.dp))
                     RegistrationStepHeader(
                         title = stringResource(R.string.auth_city_selection_title),
@@ -109,7 +117,9 @@ private fun CitySelectionContent(
                     )
                     Spacer(Modifier.height(16.dp))
 
-                    val resultArea = Modifier.weight(1f).fillMaxWidth()
+                    val resultArea = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
                     when (val results = state.results) {
                         CitySearchResults.Loading -> {
                             Box(resultArea, contentAlignment = Alignment.Center) {
@@ -195,7 +205,12 @@ private fun CityResultsList(
 
         if (results.nextPage != CityNextPage.End) {
             item(key = NEXT_PAGE_KEY) {
-                Box(Modifier.fillMaxWidth().padding(top = 16.dp), contentAlignment = Alignment.Center) {
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(top = 16.dp),
+                    contentAlignment = Alignment.Center
+                ) {
                     when (val nextPage = results.nextPage) {
                         CityNextPage.Available -> OutlinedButton(onClick = onLoadMore) {
                             Text(
@@ -225,7 +240,10 @@ private fun CenteredCityStatus(
 ) {
     Box(modifier = modifier, contentAlignment = Alignment.Center) {
         Column(
-            modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(vertical = 8.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(vertical = 8.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             content()
@@ -240,7 +258,10 @@ private fun CityLoadError(
     onRetry: () -> Unit,
 ) {
     Column(
-        modifier = modifier.widthIn(max = 320.dp).fillMaxWidth().padding(horizontal = 12.dp),
+        modifier = modifier
+            .widthIn(max = 320.dp)
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
@@ -304,7 +325,10 @@ private fun CitySearchResultRow(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
                 Text(text = city.name, style = MaterialTheme.typography.labelLarge)
                 Text(
                     text = city.regionName,

@@ -37,9 +37,14 @@ class RegistrationViewModel @Inject constructor(
         when (command) {
             is RegistrationUiCommand.InputEmail -> {
                 _uiState.update {
-                    it.copy(email = command.email, emailError = null, submissionError = null)
+                    it.copy(
+                        email = command.email,
+                        emailError = null,
+                        submissionError = null
+                    )
                 }
             }
+
             is RegistrationUiCommand.InputFirstPassword -> {
                 _uiState.update {
                     it.copy(
@@ -50,11 +55,17 @@ class RegistrationViewModel @Inject constructor(
                     )
                 }
             }
+
             is RegistrationUiCommand.InputSecondPassword -> {
                 _uiState.update {
-                    it.copy(passwordSecond = command.password, passwordSecondError = null, submissionError = null)
+                    it.copy(
+                        passwordSecond = command.password,
+                        passwordSecondError = null,
+                        submissionError = null
+                    )
                 }
             }
+
             RegistrationUiCommand.Submit -> {
                 submit()
             }
@@ -66,13 +77,19 @@ class RegistrationViewModel @Inject constructor(
         val email = current.email.trim()
         val emailError = when {
             email.isEmpty() -> RegistrationEmailError.REQUIRED
-            !Patterns.EMAIL_ADDRESS.matcher(email).matches() -> RegistrationEmailError.INVALID_FORMAT
+            !Patterns.EMAIL_ADDRESS.matcher(email)
+                .matches() -> RegistrationEmailError.INVALID_FORMAT
+
             else -> null
         }
         val passwordFirstError = when {
             current.passwordFirst.isEmpty() -> RegistrationPasswordError.REQUIRED
-            current.passwordFirst.codePointCount(0, current.passwordFirst.length) < MIN_PASSWORD_LENGTH ->
+            current.passwordFirst.codePointCount(
+                0,
+                current.passwordFirst.length
+            ) < MIN_PASSWORD_LENGTH ->
                 RegistrationPasswordError.TOO_SHORT
+
             else -> null
         }
         val passwordSecondError = when {
@@ -80,7 +97,8 @@ class RegistrationViewModel @Inject constructor(
             current.passwordSecond != current.passwordFirst -> RegistrationPasswordError.MISMATCH
             else -> null
         }
-        val canSubmit = emailError == null && passwordFirstError == null && passwordSecondError == null
+        val canSubmit =
+            emailError == null && passwordFirstError == null && passwordSecondError == null
         _uiState.update {
             it.copy(
                 emailError = emailError,
@@ -99,6 +117,7 @@ class RegistrationViewModel @Inject constructor(
                     _uiState.value = RegistrationUiState(email = email)
                     effectChannel.send(RegistrationUiEffect.CodeSent)
                 }
+
                 is Error -> _uiState.update { state ->
                     when (result) {
                         Error.EmailExists -> state.copy(emailError = RegistrationEmailError.EMPLOYED)

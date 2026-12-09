@@ -41,14 +41,10 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.tonight.R
-import com.example.tonight.ui.theme.TonightTheme
 import kotlinx.coroutines.launch
 
 private data class OnboardingPage(
@@ -90,11 +86,15 @@ fun OnboardingScreen(
         color = MaterialTheme.colorScheme.background
     ) {
         Box(
-            modifier = Modifier.fillMaxSize().safeDrawingPadding(),
+            modifier = Modifier
+                .fillMaxSize()
+                .safeDrawingPadding(),
             contentAlignment = Alignment.TopCenter
         ) {
             Column(
-                modifier = Modifier.widthIn(max = 440.dp).fillMaxSize()
+                modifier = Modifier
+                    .widthIn(max = 440.dp)
+                    .fillMaxSize()
             ) {
                 OnboardingHeader(onSkip = onFinish)
 
@@ -138,7 +138,9 @@ fun OnboardingScreen(
                         Button(
                             onClick = onFinish,
                             enabled = !pagerState.isScrollInProgress,
-                            modifier = Modifier.align(Alignment.CenterEnd).heightIn(min = 48.dp)
+                            modifier = Modifier
+                                .align(Alignment.CenterEnd)
+                                .heightIn(min = 48.dp)
                         ) {
                             Text(stringResource(R.string.onboarding_start))
                         }
@@ -152,7 +154,9 @@ fun OnboardingScreen(
                                 }
                             },
                             enabled = !pagerState.isScrollInProgress,
-                            modifier = Modifier.align(Alignment.CenterEnd).size(54.dp)
+                            modifier = Modifier
+                                .align(Alignment.CenterEnd)
+                                .size(54.dp)
                         ) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.ArrowForward,
@@ -171,7 +175,9 @@ private fun OnboardingHeader(onSkip: () -> Unit) {
     val brandName = stringResource(R.string.app_name)
     val letterSize = with(LocalDensity.current) { 21.sp.toDp() }
     Row(
-        modifier = Modifier.fillMaxWidth().padding(start = 24.dp, end = 12.dp, top = 8.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 24.dp, end = 12.dp, top = 8.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -184,7 +190,9 @@ private fun OnboardingHeader(onSkip: () -> Unit) {
             Icon(
                 painter = painterResource(R.drawable.ic_onboarding_brand_t),
                 contentDescription = null,
-                modifier = Modifier.size(letterSize).alignBy { it.measuredHeight },
+                modifier = Modifier
+                    .size(letterSize)
+                    .alignBy { it.measuredHeight },
                 tint = MaterialTheme.colorScheme.primary
             )
             Text(

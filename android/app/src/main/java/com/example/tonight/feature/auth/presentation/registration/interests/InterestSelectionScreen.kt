@@ -106,11 +106,14 @@ private fun InterestSelectionContent(
                         Spacer(Modifier.height(24.dp))
                         if (showConnectionError) {
                             Box(
-                                modifier = Modifier.weight(1f).fillMaxWidth(),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxWidth(),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Column(
-                                    modifier = Modifier.fillMaxWidth()
+                                    modifier = Modifier
+                                        .fillMaxWidth()
                                         .verticalScroll(rememberScrollState())
                                         .padding(vertical = 8.dp),
                                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -125,7 +128,12 @@ private fun InterestSelectionContent(
                             InterestCatalog(state = state, onCommand = onCommand)
                         }
                     }
-                    RegistrationCompletionError(completion.error, onBack, onRestartRegistration, onLogin)
+                    RegistrationCompletionError(
+                        completion.error,
+                        onBack,
+                        onRestartRegistration,
+                        onLogin
+                    )
                     AuthPrimaryButton(
                         text = stringResource(
                             if (completion.isSubmitting) R.string.auth_registration_finishing
@@ -168,7 +176,9 @@ private fun RegistrationCompletionError(
     Text(
         text = stringResource(message),
         color = MaterialTheme.colorScheme.error,
-        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 8.dp),
         style = MaterialTheme.typography.bodySmall,
         textAlign = TextAlign.Center,
     )

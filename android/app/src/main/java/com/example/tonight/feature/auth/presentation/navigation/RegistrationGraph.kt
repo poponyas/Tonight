@@ -17,7 +17,6 @@ import com.example.tonight.feature.auth.presentation.registration.RegistrationVi
 import com.example.tonight.feature.auth.presentation.registration.interests.InterestSelectionScreen
 import com.example.tonight.feature.auth.presentation.registration.interests.RegistrationCompletionViewModel
 import com.example.tonight.feature.auth.presentation.registration.profile.CitySelectionScreen
-import com.example.tonight.feature.auth.presentation.registration.profile.RegistrationCity
 import com.example.tonight.feature.auth.presentation.registration.profile.RegistrationProfileCommand
 import com.example.tonight.feature.auth.presentation.registration.profile.RegistrationProfileScreen
 import com.example.tonight.feature.auth.presentation.registration.profile.RegistrationProfileViewModel
@@ -25,7 +24,7 @@ import com.example.tonight.feature.auth.presentation.registration.verification.E
 import kotlinx.serialization.Serializable
 
 @Serializable
-internal data object RegistrationGraph
+data object RegistrationGraph
 
 @Serializable
 private data object Registration
@@ -42,10 +41,18 @@ private data object CitySelection
 @Serializable
 private data object Interests
 
-internal fun NavGraphBuilder.registrationGraph(navController: NavHostController) {
-    val onBack: () -> Unit = { navController.popBackStack() }
-    val onLogin: () -> Unit = { navController.popBackStack<Login>(inclusive = false) }
-    val restart: () -> Unit = { navController.popBackStack<Registration>(inclusive = false) }
+fun NavGraphBuilder.registrationGraph(
+    navController: NavHostController
+) {
+    val onBack: () -> Unit = {
+        navController.popBackStack()
+    }
+    val onLogin: () -> Unit = {
+        navController.popBackStack<Login>(inclusive = false)
+    }
+    val restart: () -> Unit = {
+        navController.popBackStack<Registration>(inclusive = false)
+    }
 
     navigation<RegistrationGraph>(startDestination = Registration) {
         composable<Registration> { entry ->
@@ -79,7 +86,11 @@ internal fun NavGraphBuilder.registrationGraph(navController: NavHostController)
             WithRegistrationAttempt(navController, entry, restart) {
                 RegistrationProfileScreen(
                     onBack = onBack,
-                    onSelectCity = { navController.navigate(CitySelection) { launchSingleTop = true } },
+                    onSelectCity = {
+                        navController.navigate(CitySelection) {
+                            launchSingleTop = true
+                        }
+                    },
                     onContinue = { navController.navigate(Interests) { launchSingleTop = true } },
                 )
             }
@@ -88,11 +99,12 @@ internal fun NavGraphBuilder.registrationGraph(navController: NavHostController)
             WithRegistrationAttempt(navController, entry, restart) {
                 val profile = profileViewModel(navController, entry)
                 val state by profile.uiState.collectAsStateWithLifecycle()
+
                 CitySelectionScreen(
                     onBack = onBack,
                     onCitySelected = { city ->
                         profile.processCommand(
-                            RegistrationProfileCommand.SelectCity(RegistrationCity(city.id, city.name)),
+                            RegistrationProfileCommand.SelectCity(city)
                         )
                         onBack()
                     },
@@ -107,7 +119,13 @@ internal fun NavGraphBuilder.registrationGraph(navController: NavHostController)
                 val completion by viewModel.uiState.collectAsStateWithLifecycle()
                 InterestSelectionScreen(
                     onBack = onBack,
-                    onFinish = { ids -> viewModel.submit(attempt.token, profile.uiState.value, ids) },
+                    onFinish = { ids ->
+                        viewModel.submit(
+                            attempt.token,
+                            profile.uiState.value,
+                            ids
+                        )
+                    },
                     completion = completion,
                     onRestartRegistration = restart,
                     onLogin = onLogin,
@@ -122,7 +140,9 @@ private fun registrationViewModel(
     navController: NavHostController,
     entry: NavBackStackEntry,
 ): RegistrationViewModel {
-    val graph = remember(entry) { navController.getBackStackEntry<RegistrationGraph>() }
+    val graph = remember(entry) {
+        navController.getBackStackEntry<RegistrationGraph>()
+    }
     return hiltViewModel(graph)
 }
 
@@ -131,7 +151,9 @@ private fun profileViewModel(
     navController: NavHostController,
     entry: NavBackStackEntry,
 ): RegistrationProfileViewModel {
-    val profile = remember(entry) { navController.getBackStackEntry<Profile>() }
+    val profile = remember(entry) {
+        navController.getBackStackEntry<Profile>()
+    }
     return hiltViewModel(profile)
 }
 
@@ -142,11 +164,11 @@ private fun WithRegistrationAttempt(
     restart: () -> Unit,
     content: @Composable (RegistrationAttempt) -> Unit,
 ) {
-    val current = registrationViewModel(navController, entry).attempt.collectAsStateWithLifecycle().value
+    val current =
+        registrationViewModel(navController, entry).attempt.collectAsStateWithLifecycle().value
     if (current != null) {
         content(current)
     } else {
-        // The attempt is deliberately not restored after process death.
         LaunchedEffect(entry) {
             if (navController.currentBackStackEntry == entry) restart()
         }

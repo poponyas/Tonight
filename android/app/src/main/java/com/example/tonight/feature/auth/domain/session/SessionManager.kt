@@ -1,12 +1,10 @@
 package com.example.tonight.feature.auth.domain.session
 
 import com.example.tonight.feature.auth.domain.model.AuthSession
+import com.example.tonight.feature.auth.domain.repository.SessionRepository
 import com.example.tonight.feature.auth.domain.result.SessionResult
 import com.example.tonight.feature.auth.domain.result.SessionResult.Error
 import com.example.tonight.feature.auth.domain.result.SessionResult.Success
-import com.example.tonight.feature.auth.domain.session.AuthSessionStore
-import com.example.tonight.feature.auth.domain.session.OnboardingProgressStore
-import com.example.tonight.feature.auth.domain.repository.SessionRepository
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -16,7 +14,10 @@ import kotlinx.coroutines.withContext
 import java.io.IOException
 import java.util.UUID
 
-data class ActiveAccount(val userId: UUID, val onboardingComplete: Boolean)
+data class ActiveAccount(
+    val userId: UUID,
+    val onboardingComplete: Boolean
+)
 
 class SessionManager(
     private val repository: SessionRepository,
@@ -32,12 +33,19 @@ class SessionManager(
         credentials?.accessToken
     }
 
-    suspend fun establish(session: AuthSession): SessionResult<Unit> = serialized {
+    suspend fun establish(
+        session: AuthSession
+    ): SessionResult<Unit> = serialized {
+
         val completed = onboarding.isComplete(session.userId)
+
         withContext(NonCancellable) {
             store.write(session)
             credentials = session
-            activeAccount.value = ActiveAccount(session.userId, completed)
+            activeAccount.value = ActiveAccount(
+                session.userId,
+                completed
+            )
         }
         Success(Unit)
     }
@@ -52,6 +60,7 @@ class SessionManager(
                 val checked = validate(renewed.value)
                 if (checked == Error.Unauthorized) discard() else checked
             }
+
             Error.Unauthorized -> discard()
             is Error -> renewed
         }
@@ -67,9 +76,11 @@ class SessionManager(
                     is Success -> discard()
                     is Error -> retry
                 }
+
                 Error.Unauthorized -> discard()
                 is Error -> renewed
             }
+
             is Error -> first
         }
     }
@@ -83,7 +94,9 @@ class SessionManager(
         Success(Unit)
     }
 
-    private suspend fun validate(session: AuthSession): SessionResult<Unit> = when (
+    private suspend fun validate(
+        session: AuthSession
+    ): SessionResult<Unit> = when (
         val result = repository.currentSession(session.accessToken)
     ) {
         is Success -> {
@@ -92,14 +105,20 @@ class SessionManager(
             } else {
                 val completed = onboarding.isComplete(session.userId)
                 credentials = session
-                activeAccount.value = ActiveAccount(session.userId, completed)
+                activeAccount.value = ActiveAccount(
+                    session.userId,
+                    completed
+                )
                 Success(Unit)
             }
         }
+
         is Error -> result
     }
 
-    private suspend fun rotate(session: AuthSession): SessionResult<AuthSession> = when (
+    private suspend fun rotate(
+        session: AuthSession
+    ): SessionResult<AuthSession> = when (
         val refreshed = repository.refresh(session.refreshToken)
     ) {
         is Success -> {
@@ -113,6 +132,7 @@ class SessionManager(
                 refreshed
             }
         }
+
         is Error -> refreshed
     }
 
@@ -123,11 +143,12 @@ class SessionManager(
         Success(Unit)
     }
 
-    private suspend inline fun <T> serialized(operation: () -> SessionResult<T>): SessionResult<T> = mutex.withLock {
-        try {
-            operation()
-        } catch (_: IOException) {
-            Error.Storage
+    private suspend inline fun <T> serialized(operation: () -> SessionResult<T>): SessionResult<T> =
+        mutex.withLock {
+            try {
+                operation()
+            } catch (_: IOException) {
+                Error.Storage
+            }
         }
-    }
 }

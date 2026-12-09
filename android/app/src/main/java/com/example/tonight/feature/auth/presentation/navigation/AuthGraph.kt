@@ -17,10 +17,10 @@ import kotlinx.serialization.Serializable
 private const val PASSWORD_RECOVERY_ENABLED = false
 
 @Serializable
-internal data object AuthGraph
+data object AuthGraph
 
 @Serializable
-internal data object Login
+data object Login
 
 @Serializable
 private data object ForgotPassword
@@ -31,21 +31,29 @@ private data class RecoveryCode(val email: String)
 @Serializable
 private data object NewPassword
 
-internal fun NavGraphBuilder.authGraph(navController: NavHostController) {
+fun NavGraphBuilder.authGraph(
+    navController: NavHostController
+) {
     val onBack: () -> Unit = { navController.popBackStack() }
 
-    navigation<AuthGraph>(startDestination = Login) {
+    navigation<AuthGraph>(
+        startDestination = Login
+    ) {
         composable<Login> {
             val context = LocalContext.current
             LoginScreen(
                 onForgotPassword = {
                     if (PASSWORD_RECOVERY_ENABLED) {
-                        navController.navigate(ForgotPassword) { launchSingleTop = true }
+                        navController.navigate(ForgotPassword) {
+                            launchSingleTop = true
+                        }
                     } else {
                         Toast.makeText(context, R.string.auth_recovery_unavailable, Toast.LENGTH_SHORT).show()
                     }
                 },
-                onSignUp = { navController.navigate(RegistrationGraph) { launchSingleTop = true } },
+                onSignUp = { navController.navigate(RegistrationGraph) {
+                    launchSingleTop = true
+                } },
             )
         }
 

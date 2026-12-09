@@ -5,15 +5,11 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
@@ -40,12 +36,11 @@ fun RegistrationScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val focusManager = LocalFocusManager.current
-    val codeSent by rememberUpdatedState(onCodeSent)
 
     LaunchedEffect(viewModel) {
         viewModel.effects.collect { effect ->
             when (effect) {
-                RegistrationUiEffect.CodeSent -> codeSent()
+                RegistrationUiEffect.CodeSent -> onCodeSent()
             }
         }
     }
@@ -70,19 +65,8 @@ private fun RegistrationContent(
     onLogin: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val emailError = when (state.emailError) {
-        RegistrationEmailError.REQUIRED -> stringResource(R.string.empty_input)
-        RegistrationEmailError.INVALID_FORMAT -> stringResource(R.string.auth_email_invalid)
-        RegistrationEmailError.EMPLOYED, null -> null
-    }
-    val submissionError = when (state.submissionError) {
-        Error.TooSoon -> R.string.auth_registration_send_too_soon
-        Error.Connection -> R.string.auth_registration_connection_error
-        Error.Server -> R.string.auth_registration_send_error
-        Error.InvalidRequest, Error.InvalidResponse -> R.string.auth_registration_request_error
-        Error.InvalidEmail, Error.InvalidPassword, Error.EmailExists, null ->
-            R.string.auth_email_employed.takeIf { state.emailError == RegistrationEmailError.EMPLOYED }
-    }
+    val emailError = emailErrorText(state.emailError)
+    val submissionError = submissionErrorText(state.submissionError)
 
     val focusManager = LocalFocusManager.current
 
@@ -121,7 +105,7 @@ private fun RegistrationContent(
             if (submissionError != null) {
                 Spacer(Modifier.height(12.dp))
                 Text(
-                    text = stringResource(submissionError),
+                    text = submissionError,
                     modifier = Modifier.fillMaxWidth(),
                     color = MaterialTheme.colorScheme.error,
                     style = MaterialTheme.typography.bodySmall,
@@ -155,9 +139,52 @@ private fun RegistrationContent(
 }
 
 @Composable
-private fun passwordErrorText(error: RegistrationPasswordError?): String? = when (error) {
-    RegistrationPasswordError.REQUIRED -> stringResource(R.string.empty_input)
-    RegistrationPasswordError.TOO_SHORT -> stringResource(R.string.auth_password_min_length, MIN_PASSWORD_LENGTH)
-    RegistrationPasswordError.MISMATCH -> stringResource(R.string.auth_password_mismatch)
-    null -> null
-}
+private fun emailErrorText(error: RegistrationEmailError?): String? =
+    when (error) {
+        RegistrationEmailError.REQUIRED ->
+            stringResource(R.string.empty_input)
+
+        RegistrationEmailError.INVALID_FORMAT ->
+            stringResource(R.string.auth_email_invalid)
+
+        RegistrationEmailError.EMPLOYED ->
+            stringResource(R.string.auth_email_employed)
+
+        null -> null
+    }
+
+@Composable
+private fun passwordErrorText(error: RegistrationPasswordError?): String? =
+    when (error) {
+        RegistrationPasswordError.REQUIRED ->
+            stringResource(R.string.empty_input)
+
+        RegistrationPasswordError.TOO_SHORT ->
+            stringResource(R.string.auth_password_min_length, MIN_PASSWORD_LENGTH)
+
+        RegistrationPasswordError.MISMATCH ->
+            stringResource(R.string.auth_password_mismatch)
+
+        null -> null
+    }
+
+@Composable
+private fun submissionErrorText(error: Error?): String? =
+    when (error) {
+        Error.TooSoon ->
+            stringResource(R.string.auth_registration_send_too_soon)
+
+        Error.Connection ->
+            stringResource(R.string.auth_registration_connection_error)
+
+        Error.Server ->
+            stringResource(R.string.auth_registration_send_error)
+
+        Error.InvalidRequest, Error.InvalidResponse ->
+            stringResource(R.string.auth_registration_request_error)
+
+        Error.InvalidEmail,
+        Error.InvalidPassword,
+        Error.EmailExists,
+        null -> null
+    }

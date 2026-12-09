@@ -24,46 +24,26 @@ class CatalogRepositoryImpl @Inject constructor(
         search: String?,
         limit: Int?,
         offset: Long?,
-    ): CatalogResult<City> =
-        try {
-            val cities = catalogApi.getCities(search, limit, offset).toCities()
-            CatalogResult.Success(cities)
-        } catch (exception: HttpException) {
-            when (exception.code()) {
-                400 -> CatalogResult.Error.InvalidRequest
-                in 500..599 -> CatalogResult.Error.Server
-                else -> CatalogResult.Error.InvalidResponse
-            }
-        } catch (_: SerializationException) {
-            CatalogResult.Error.InvalidResponse
-        } catch (_: IOException) {
-            currentCoroutineContext().ensureActive()
-            CatalogResult.Error.Connection
-        }
+    ): CatalogResult<City> = catalogRequest {
+        catalogApi.getCities(search, limit, offset).toCities()
+    }
 
     override suspend fun getCategories(): CatalogResult<Category> =
-        try {
-            val categories = catalogApi.getCategories().toCategories()
-            CatalogResult.Success(categories)
-        } catch (exception: HttpException) {
-            when (exception.code()) {
-                400 -> CatalogResult.Error.InvalidRequest
-                in 500..599 -> CatalogResult.Error.Server
-                else -> CatalogResult.Error.InvalidResponse
-            }
-        } catch (_: SerializationException) {
-            CatalogResult.Error.InvalidResponse
-        } catch (_: IOException) {
-            currentCoroutineContext().ensureActive()
-            CatalogResult.Error.Connection
+        catalogRequest {
+            catalogApi.getCategories().toCategories()
         }
 
     override suspend fun getInterests(
         categoryId: Long
-    ): CatalogResult<Interest> =
+    ): CatalogResult<Interest> = catalogRequest {
+        catalogApi.getInterests(categoryId).toInterests()
+    }
+
+    private suspend fun <T> catalogRequest(
+        call: suspend () -> List<T>
+    ): CatalogResult<T> =
         try {
-            val interests = catalogApi.getInterests(categoryId = categoryId).toInterests()
-            CatalogResult.Success(interests)
+            CatalogResult.Success(call())
         } catch (exception: HttpException) {
             when (exception.code()) {
                 400 -> CatalogResult.Error.InvalidRequest
