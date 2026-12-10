@@ -12,15 +12,15 @@ import (
 
 func (s *ActivitiesService) JoinActivity(
 	ctx context.Context,
-	activityID uuid.UUID,
+	activityID int64,
 	userID uuid.UUID,
 	allowWaitlist bool,
 ) (domain.Registration, error) {
 	if userID == uuid.Nil {
 		return domain.Registration{}, core_errors.ErrUnauthorized
 	}
-	if activityID == uuid.Nil {
-		return domain.Registration{}, fmt.Errorf("activity ID must not be nil: %w", core_errors.ErrInvalidRequest)
+	if activityID <= 0 {
+		return domain.Registration{}, fmt.Errorf("activity ID must be positive: %w", core_errors.ErrInvalidRequest)
 	}
 
 	registration, err := s.activitiesRepository.JoinActivity(

@@ -13,13 +13,13 @@ import (
 func (s *ActivitiesService) DeleteActivity(
 	ctx context.Context,
 	userID uuid.UUID,
-	activityID uuid.UUID,
+	activityID int64,
 ) error {
 	if userID == uuid.Nil {
 		return core_errors.ErrUnauthorized
 	}
-	if activityID == uuid.Nil {
-		return fmt.Errorf("activity ID must not be nil: %w", core_errors.ErrInvalidRequest)
+	if activityID <= 0 {
+		return fmt.Errorf("activity ID must be positive: %w", core_errors.ErrInvalidRequest)
 	}
 
 	if err := s.activitiesRepository.DeleteActivity(ctx, userID, activityID, func(activity domain.Activity) (bool, error) {

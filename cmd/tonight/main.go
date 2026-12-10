@@ -169,7 +169,9 @@ func run() error {
 	)
 
 	apiRouter.Handle("GET /profile", core_middlewares.Auth(authService)(http.HandlerFunc(profileTransport.GetProfile)))
+	apiRouter.Handle("GET /profiles/{user_id}", core_middlewares.Auth(authService)(http.HandlerFunc(profileTransport.GetOtherProfile)))
 	apiRouter.Handle("PATCH /profile", core_middlewares.Auth(authService)(http.HandlerFunc(profileTransport.PatchProfile)))
+	apiRouter.Handle("DELETE /profile/account", core_middlewares.Auth(authService)(http.HandlerFunc(profileTransport.DeleteProfile)))
 	apiRouter.Handle("PUT /profile/interests", core_middlewares.Auth(authService)(http.HandlerFunc(profileTransport.UpdateInterests)))
 	apiRouter.Handle("PUT /profile/avatar", core_middlewares.Auth(authService)(http.HandlerFunc(profileTransport.UploadAvatar)))
 	apiRouter.Handle("DELETE /profile/avatar", core_middlewares.Auth(authService)(http.HandlerFunc(profileTransport.DeleteAvatar)))

@@ -20,20 +20,20 @@ type AvatarURLProvider interface {
 type ActivitiesRepository interface {
 	GetParticipants(
 		ctx context.Context,
-		activityID uuid.UUID,
+		activityID int64,
 		query domain.ActivityParticipantsQuery,
 	) ([]domain.ActivityParticipant, error)
 
 	JoinActivity(
 		ctx context.Context,
-		activityID uuid.UUID,
+		activityID int64,
 		userID uuid.UUID,
 		decide func(domain.JoinActivityData) (domain.Registration, error),
 	) (domain.Registration, error)
 
 	GetActivity(
 		ctx context.Context,
-		activityID uuid.UUID,
+		activityID int64,
 		userID uuid.UUID,
 	) (domain.ActivityDetails, error)
 
@@ -56,12 +56,12 @@ type ActivitiesRepository interface {
 
 	GetOrganizerID(
 		ctx context.Context,
-		activityID uuid.UUID,
+		activityID int64,
 	) (uuid.UUID, error)
 
 	LeaveActivity(
 		ctx context.Context,
-		activityID uuid.UUID,
+		activityID int64,
 		userID uuid.UUID,
 		decide func(domain.LeaveActivityData) (bool, error),
 	) error
@@ -69,7 +69,7 @@ type ActivitiesRepository interface {
 	PatchActivity(
 		ctx context.Context,
 		patch domain.ActivityPatch,
-		activityID uuid.UUID,
+		activityID int64,
 		userID uuid.UUID,
 		decide func(domain.PatchActivityData) (domain.Activity, error),
 	) (domain.Activity, error)
@@ -77,7 +77,7 @@ type ActivitiesRepository interface {
 	DeleteActivity(
 		ctx context.Context,
 		userID uuid.UUID,
-		activityID uuid.UUID,
+		activityID int64,
 		decide func(domain.Activity) (bool, error),
 	) error
 }

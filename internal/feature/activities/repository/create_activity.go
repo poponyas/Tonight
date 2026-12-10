@@ -119,14 +119,13 @@ func (r *ActivitiesRepository) CreateActivity(
 
 	const insertActivityQuery = `
 		INSERT INTO activities (
-			id, organizer_id, category_id, city_id, title, description,
+			organizer_id, category_id, city_id, title, description,
 			location_text, starts_at, ends_at, capacity
 		)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
-		RETURNING starts_at, ends_at, created_at, updated_at, cancelled_at, cancellation_reason
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+		RETURNING id, starts_at, ends_at, created_at, updated_at, cancelled_at, cancellation_reason
 	`
 	if err := tx.QueryRow(ctx, insertActivityQuery,
-		activity.ID,
 		activity.OrganizerID,
 		activity.CategoryID,
 		activity.CityID,
@@ -136,7 +135,7 @@ func (r *ActivitiesRepository) CreateActivity(
 		activity.StartsAt,
 		activity.EndsAt,
 		activity.Capacity,
-	).Scan(&activity.StartsAt, &activity.EndsAt, &activity.CreatedAt, &activity.UpdatedAt,
+	).Scan(&activity.ID, &activity.StartsAt, &activity.EndsAt, &activity.CreatedAt, &activity.UpdatedAt,
 		&activity.CancelledAt, &activity.CancellationReason); err != nil {
 		return domain.Activity{}, fmt.Errorf("insert activity: %w", err)
 	}
@@ -152,10 +151,10 @@ func (r *ActivitiesRepository) CreateActivity(
 	}
 
 	const insertOrganizerQuery = `
-		INSERT INTO registrations (id, activity_id, user_id, state, confirmed_at)
-		VALUES ($1, $2, $3, 'confirmed', now())
+		INSERT INTO registrations (activity_id, user_id, state, confirmed_at)
+		VALUES ($1, $2, 'confirmed', now())
 	`
-	if _, err := tx.Exec(ctx, insertOrganizerQuery, uuid.New(), activity.ID, activity.OrganizerID); err != nil {
+	if _, err := tx.Exec(ctx, insertOrganizerQuery, activity.ID, activity.OrganizerID); err != nil {
 		return domain.Activity{}, fmt.Errorf("confirm organizer participation: %w", err)
 	}
 	if err := tx.Commit(ctx); err != nil {

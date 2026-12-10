@@ -4,6 +4,7 @@ import "errors"
 
 var (
 	ErrInvalidRequest              = errors.New("invalid request")
+	ErrProfileNotFound             = errors.New("profile not found")
 	ErrActivityNotFound            = errors.New("activity not found")
 	ErrActivityCancelled           = errors.New("activity is cancelled")
 	ErrActivityStarted             = errors.New("activity has already started")

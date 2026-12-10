@@ -15,7 +15,7 @@ import (
 func (r *ActivitiesRepository) DeleteActivity(
 	ctx context.Context,
 	userID uuid.UUID,
-	activityID uuid.UUID,
+	activityID int64,
 	decide func(domain.Activity) (bool, error),
 ) error {
 	if decide == nil {

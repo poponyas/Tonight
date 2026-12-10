@@ -17,8 +17,8 @@ const (
 )
 
 type Registration struct {
-	ID                 uuid.UUID
-	ActivityID         uuid.UUID
+	ID                 int64
+	ActivityID         int64
 	UserID             uuid.UUID
 	State              RegistrationState
 	CreatedAt          time.Time
@@ -36,12 +36,12 @@ type JoinActivityData struct {
 	Schedule              []ActivityInterval
 }
 
-func NewRegistration(activityID, userID uuid.UUID, state RegistrationState) (Registration, error) {
+func NewRegistration(activityID int64, userID uuid.UUID, state RegistrationState) (Registration, error) {
 	if userID == uuid.Nil {
 		return Registration{}, core_errors.ErrUnauthorized
 	}
-	if activityID == uuid.Nil {
-		return Registration{}, fmt.Errorf("activity ID must not be nil: %w", core_errors.ErrInvalidRequest)
+	if activityID <= 0 {
+		return Registration{}, fmt.Errorf("activity ID must be positive: %w", core_errors.ErrInvalidRequest)
 	}
 	if state != RegistrationConfirmed && state != RegistrationWaitlisted {
 		return Registration{}, fmt.Errorf("new registration state must be confirmed or waitlisted: %w", core_errors.ErrInvalidRequest)
@@ -49,7 +49,6 @@ func NewRegistration(activityID, userID uuid.UUID, state RegistrationState) (Reg
 
 	now := time.Now().UTC().Truncate(time.Microsecond)
 	registration := Registration{
-		ID:         uuid.New(),
 		ActivityID: activityID,
 		UserID:     userID,
 		State:      state,

@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/poponyas/Tonight/internal/core/domain"
 	core_errors "github.com/poponyas/Tonight/internal/core/errors"
@@ -12,7 +11,7 @@ import (
 
 func (r *ActivitiesRepository) GetParticipants(
 	ctx context.Context,
-	activityID uuid.UUID,
+	activityID int64,
 	query domain.ActivityParticipantsQuery,
 ) ([]domain.ActivityParticipant, error) {
 	ctx, cancel := context.WithTimeout(ctx, r.pool.OpTimeout)

@@ -26,15 +26,15 @@ type ActivityParticipantsResult struct {
 
 func (s *ActivitiesService) GetParticipants(
 	ctx context.Context,
-	activityID uuid.UUID,
+	activityID int64,
 	userID uuid.UUID,
 	filter domain.ActivityParticipantsFilter,
 ) (ActivityParticipantsResult, error) {
 	if userID == uuid.Nil {
 		return ActivityParticipantsResult{}, core_errors.ErrUnauthorized
 	}
-	if activityID == uuid.Nil {
-		return ActivityParticipantsResult{}, fmt.Errorf("activity ID must not be nil: %w", core_errors.ErrInvalidRequest)
+	if activityID <= 0 {
+		return ActivityParticipantsResult{}, fmt.Errorf("activity ID must be positive: %w", core_errors.ErrInvalidRequest)
 	}
 	limit := 20
 	if filter.Limit != nil {

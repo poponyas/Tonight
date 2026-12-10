@@ -11,7 +11,7 @@ import (
 
 func (r *ActivitiesRepository) GetActivity(
 	ctx context.Context,
-	activityID uuid.UUID,
+	activityID int64,
 	userID uuid.UUID,
 ) (domain.ActivityDetails, error) {
 	ctx, cancel := context.WithTimeout(ctx, r.pool.OpTimeout)

@@ -21,11 +21,21 @@ type ProfileService interface {
 		userID uuid.UUID,
 	) (profile_service.ProfileResult, error)
 
+	GetOtherProfile(
+		ctx context.Context,
+		userID uuid.UUID,
+	) (profile_service.ProfileResult, error)
+
 	PatchProfile(
 		ctx context.Context,
 		userID uuid.UUID,
 		patch profile_service.PatchProfileInput,
 	) (profile_service.ProfileResult, error)
+
+	DeleteProfile(
+		ctx context.Context,
+		userID uuid.UUID,
+	) error
 
 	UpdateInterests(
 		ctx context.Context,

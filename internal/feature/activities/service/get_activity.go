@@ -11,14 +11,14 @@ import (
 
 func (s *ActivitiesService) GetActivity(
 	ctx context.Context,
-	activityID uuid.UUID,
+	activityID int64,
 	userID uuid.UUID,
 ) (domain.ActivityDetails, error) {
 	if userID == uuid.Nil {
 		return domain.ActivityDetails{}, core_errors.ErrUnauthorized
 	}
-	if activityID == uuid.Nil {
-		return domain.ActivityDetails{}, fmt.Errorf("activity ID must not be nil: %w", core_errors.ErrInvalidRequest)
+	if activityID <= 0 {
+		return domain.ActivityDetails{}, fmt.Errorf("activity ID must be positive: %w", core_errors.ErrInvalidRequest)
 	}
 
 	activityDetails, err := s.activitiesRepository.GetActivity(ctx, activityID, userID)

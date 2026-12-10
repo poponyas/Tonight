@@ -19,7 +19,7 @@ func (t *HTTPActivitiesTransport) GetParticipants(rw http.ResponseWriter, r *htt
 		response.ErrorResponse(core_errors.ErrUnauthorized)
 		return
 	}
-	activityID, err := core_frompath.GetUUIDFromPath(r, "activity_id")
+	activityID, err := core_frompath.GetInt64FromPath(r, "activity_id")
 	if err != nil {
 		response.ErrorResponse(err)
 		return

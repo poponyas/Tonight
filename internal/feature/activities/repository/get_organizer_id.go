@@ -12,7 +12,7 @@ import (
 
 func (r *ActivitiesRepository) GetOrganizerID(
 	ctx context.Context,
-	activityID uuid.UUID,
+	activityID int64,
 ) (uuid.UUID, error) {
 	ctx, cancel := context.WithTimeout(ctx, r.pool.OpTimeout)
 	defer cancel()

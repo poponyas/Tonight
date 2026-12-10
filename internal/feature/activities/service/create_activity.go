@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/google/uuid"
 	"github.com/poponyas/Tonight/internal/core/domain"
 	core_errors "github.com/poponyas/Tonight/internal/core/errors"
 )
@@ -22,7 +21,6 @@ func (s *ActivitiesService) CreateActivity(
 	if err := activity.Validate(); err != nil {
 		return domain.Activity{}, fmt.Errorf("activity validate: %w", err)
 	}
-	activity.ID = uuid.New()
 
 	response, err := s.activitiesRepository.CreateActivity(ctx, activity, func(schedule []domain.ActivityInterval) error {
 		if !activity.StartsAt.After(time.Now()) {

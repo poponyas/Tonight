@@ -12,7 +12,7 @@ import (
 )
 
 type Activity struct {
-	ID                 uuid.UUID
+	ID                 int64
 	OrganizerID        uuid.UUID
 	CategoryID         int64
 	CityID             int64

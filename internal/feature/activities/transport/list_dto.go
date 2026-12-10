@@ -3,12 +3,11 @@ package activities_transport
 import (
 	"time"
 
-	"github.com/google/uuid"
 	"github.com/poponyas/Tonight/internal/core/domain"
 )
 
 type ActivityListItemOutput struct {
-	ID              uuid.UUID  `json:"id"`
+	ID              int64      `json:"id"`
 	Title           string     `json:"title"`
 	CityID          int64      `json:"city_id"`
 	CityName        string     `json:"city_name"`

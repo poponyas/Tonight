@@ -55,6 +55,9 @@ func (rw *ResponseHandler) ErrorResponse(err error) {
 	case errors.Is(err, core_errors.ErrInvalidPathValue):
 		statusCode = http.StatusBadRequest
 		body = ErrMessage{Error: "invalid_path_value", Message: core_errors.ErrInvalidPathValue.Error()}
+	case errors.Is(err, core_errors.ErrProfileNotFound):
+		statusCode = http.StatusNotFound
+		body = ErrMessage{Error: "profile_not_found", Message: core_errors.ErrProfileNotFound.Error()}
 	case errors.Is(err, core_errors.ErrActivityNotFound):
 		statusCode = http.StatusNotFound
 		body = ErrMessage{Error: "activity_not_found", Message: core_errors.ErrActivityNotFound.Error()}

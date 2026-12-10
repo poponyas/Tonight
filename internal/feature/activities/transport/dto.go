@@ -21,7 +21,7 @@ type CreateActivityInput struct {
 }
 
 type ActivityOutput struct {
-	ID                 uuid.UUID  `json:"id"`
+	ID                 int64      `json:"id"`
 	OrganizerID        uuid.UUID  `json:"organizer_id"`
 	CategoryID         int64      `json:"category_id"`
 	CityID             int64      `json:"city_id"`

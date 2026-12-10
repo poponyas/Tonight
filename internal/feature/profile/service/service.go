@@ -21,6 +21,11 @@ type ProfileRepository interface {
 		userID uuid.UUID,
 	) (domain.Profile, domain.City, error)
 
+	GetOtherProfile(
+		ctx context.Context,
+		userID uuid.UUID,
+	) (domain.Profile, domain.City, error)
+
 	GetCity(
 		ctx context.Context,
 		cityID int64,
@@ -30,6 +35,12 @@ type ProfileRepository interface {
 		ctx context.Context,
 		params profile_repository.PatchProfileParams,
 	) (domain.Profile, domain.City, error)
+
+	DeleteProfile(
+		ctx context.Context,
+		userID uuid.UUID,
+		decide func(domain.LeaveActivityData) (bool, error),
+	) (*string, error)
 
 	UpdateInterests(
 		ctx context.Context,

@@ -12,8 +12,8 @@ type JoinActivityInput struct {
 }
 
 type RegistrationOutput struct {
-	ID                 uuid.UUID  `json:"id"`
-	ActivityID         uuid.UUID  `json:"activity_id"`
+	ID                 int64      `json:"id"`
+	ActivityID         int64      `json:"activity_id"`
 	UserID             uuid.UUID  `json:"user_id"`
 	State              string     `json:"state"`
 	CreatedAt          time.Time  `json:"created_at"`
