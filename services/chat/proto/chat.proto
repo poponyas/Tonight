@@ -5,6 +5,9 @@ package chat;
 service ChatService {
     rpc Connect(stream ClientEvent)
         returns (stream ServerEvent);
+
+    rpc GetHistory(HistoryRequest)
+        returns (HistoryResponse);
 }
 
 message JoinRoom {
@@ -20,6 +23,8 @@ message ChatMessage {
     string user_id = 1;
     int64 room_id = 2;
     string text = 3;
+    int64 id = 4;
+    string created_at = 5;
 }
 
 message ClientEvent {
@@ -35,4 +40,16 @@ message ServerEvent {
         string error = 2;
         bool joined = 3;
     }
+}
+
+message HistoryRequest {
+    int64 room_id = 1;
+    int64 before_id = 2;
+    int32 limit = 3;
+}
+
+message HistoryResponse {
+    repeated ChatMessage messages = 1;
+    bool has_more = 2;
+    int64 next_before_id = 3;
 }
