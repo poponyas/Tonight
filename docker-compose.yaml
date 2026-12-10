@@ -1,15 +1,20 @@
 services:
+
   tonight-postgres:
     image: postgres:18
+
     environment:
       POSTGRES_DB: ${POSTGRES_DB}
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+
     ports:
       - "127.0.0.1:5433:5432"
+
     volumes:
       - postgres_data:/var/lib/postgresql
       - ./database/seeds:/seeds:ro
+
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
       interval: 5s
@@ -18,35 +23,63 @@ services:
 
   tonight-s3:
     image: chrislusf/seaweedfs:4.56
+
     command:
       - mini
       - -dir=/data
       - -webdav=false
       - -admin.allowInsecureBind=false
+
     environment:
       AWS_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:?Set S3_ACCESS_KEY_ID in .env}
       AWS_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:?Set S3_SECRET_ACCESS_KEY in .env}
       S3_BUCKET: ${S3_BUCKET:-tonight-avatars}
+
     ports:
       - "127.0.0.1:8333:8333"
+
     volumes:
       - seaweedfs_data:/data
+
+    restart: unless-stopped
+
+  tonight-chat:
+    build:
+      context: ./services/chat
+      dockerfile: Dockerfile
+
+    environment:
+      DATABASE_URL: "${CHAT_DATABASE_URL:-postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@tonight-postgres:5432/${POSTGRES_DB}?sslmode=disable}"
+      CHAT_ADDRESS: "0.0.0.0:50051"
+
+    expose:
+      - "50051"
+
+    depends_on:
+      tonight-postgres:
+        condition: service_healthy
+
     restart: unless-stopped
 
   migrate:
     image: migrate/migrate:v4.18.3
+
     profiles: ["tools"]
+
     depends_on:
       tonight-postgres:
         condition: service_healthy
+
     volumes:
       - ./database/migrations:/migrations
+
     entrypoint:
       - migrate
       - -path
       - /migrations
       - -database
       - "${MIGRATE_DATABASE_URL:-postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@tonight-postgres:5432/${POSTGRES_DB}?sslmode=disable}"
+
     command: ["up"]
 
 volumes:
