@@ -14,7 +14,7 @@ import (
 
 func (r *ActivitiesRepository) JoinActivity(
 	ctx context.Context,
-	activityID uuid.UUID,
+	activityID int64,
 	userID uuid.UUID,
 	decide func(domain.JoinActivityData) (domain.Registration, error),
 ) (domain.Registration, error) {
@@ -137,15 +137,14 @@ func (r *ActivitiesRepository) JoinActivity(
 
 	const insertQuery = `
 		INSERT INTO registrations (
-			id, activity_id, user_id, state, created_at,
+			activity_id, user_id, state, created_at,
 			waitlisted_at, confirmed_at, cancelled_at, cancellation_reason
 		)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
 		RETURNING id, activity_id, user_id, state, created_at,
 		          waitlisted_at, confirmed_at, cancelled_at, cancellation_reason
 	`
 	if err := tx.QueryRow(ctx, insertQuery,
-		registration.ID,
 		registration.ActivityID,
 		registration.UserID,
 		registration.State,

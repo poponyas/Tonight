@@ -15,7 +15,7 @@ import (
 func (r *ActivitiesRepository) PatchActivity(
 	ctx context.Context,
 	patch domain.ActivityPatch,
-	activityID uuid.UUID,
+	activityID int64,
 	userID uuid.UUID,
 	decide func(domain.PatchActivityData) (domain.Activity, error),
 ) (domain.Activity, error) {

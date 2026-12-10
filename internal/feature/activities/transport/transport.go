@@ -15,7 +15,7 @@ type HTTPActivitiesTransport struct {
 type ActivitiesService interface {
 	GetParticipants(
 		ctx context.Context,
-		activityID uuid.UUID,
+		activityID int64,
 		userID uuid.UUID,
 		filter domain.ActivityParticipantsFilter,
 	) (activities_service.ActivityParticipantsResult, error)
@@ -38,20 +38,20 @@ type ActivitiesService interface {
 
 	GetActivity(
 		ctx context.Context,
-		activityID uuid.UUID,
+		activityID int64,
 		userID uuid.UUID,
 	) (domain.ActivityDetails, error)
 
 	JoinActivity(
 		ctx context.Context,
-		activityID uuid.UUID,
+		activityID int64,
 		userID uuid.UUID,
 		allowWaitlist bool,
 	) (domain.Registration, error)
 
 	LeaveActivity(
 		ctx context.Context,
-		activityID uuid.UUID,
+		activityID int64,
 		userID uuid.UUID,
 	) error
 
@@ -59,13 +59,13 @@ type ActivitiesService interface {
 		ctx context.Context,
 		patch domain.ActivityPatch,
 		userID uuid.UUID,
-		activityID uuid.UUID,
+		activityID int64,
 	) (domain.Activity, error)
 
 	DeleteActivity(
 		ctx context.Context,
 		userID uuid.UUID,
-		activityID uuid.UUID,
+		activityID int64,
 	) error
 }
 

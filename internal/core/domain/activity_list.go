@@ -2,12 +2,10 @@ package domain
 
 import (
 	"time"
-
-	"github.com/google/uuid"
 )
 
 type ActivityListItem struct {
-	ID              uuid.UUID
+	ID              int64
 	Title           string
 	CityID          int64
 	CityName        string

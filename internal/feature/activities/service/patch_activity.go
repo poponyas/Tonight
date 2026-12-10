@@ -15,13 +15,13 @@ func (s *ActivitiesService) PatchActivity(
 	ctx context.Context,
 	patch domain.ActivityPatch,
 	userID uuid.UUID,
-	activityID uuid.UUID,
+	activityID int64,
 ) (domain.Activity, error) {
 	if userID == uuid.Nil {
 		return domain.Activity{}, core_errors.ErrUnauthorized
 	}
-	if activityID == uuid.Nil {
-		return domain.Activity{}, fmt.Errorf("activity ID must not be nil: %w", core_errors.ErrInvalidRequest)
+	if activityID <= 0 {
+		return domain.Activity{}, fmt.Errorf("activity ID must be positive: %w", core_errors.ErrInvalidRequest)
 	}
 	if !patch.Title.Set && !patch.Description.Set && !patch.LocationText.Set && !patch.CityID.Set &&
 		!patch.StartsAt.Set && !patch.EndsAt.Set && !patch.Capacity.Set && !patch.InterestIDs.Set {

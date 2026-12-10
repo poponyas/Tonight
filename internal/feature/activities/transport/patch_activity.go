@@ -16,7 +16,7 @@ func (t *HTTPActivitiesTransport) PatchActivity(rw http.ResponseWriter, r *http.
 	log := core_logger.FromContext(ctx)
 	responseHandler := core_response.NewResponseHandler(rw, log)
 
-	activityID, err := core_frompath.GetUUIDFromPath(r, "activity_id")
+	activityID, err := core_frompath.GetInt64FromPath(r, "activity_id")
 	if err != nil {
 		responseHandler.ErrorResponse(err)
 		return

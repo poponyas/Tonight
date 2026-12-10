@@ -28,6 +28,14 @@ func (r *AuthRepository) CompleteRegistration(
 		_ = tx.Rollback(rollbackCtx)
 	}()
 
+	var email string
+	if err := tx.QueryRow(ctx, `SELECT email FROM registration_attempts WHERE token_hash=$1`, params.RegistrationTokenHash).Scan(&email); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return core_errors.ErrRegistrationNotFound
+		}
+		return fmt.Errorf("read completing registration email: %w", err)
+	}
+
 	const query = `
 	SELECT id, token_hash, email, password_hash, code_hash,
 	code_expires_at, last_code_sent_at, failed_code_attempts,

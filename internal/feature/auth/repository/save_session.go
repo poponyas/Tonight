@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	core_errors "github.com/poponyas/Tonight/internal/core/errors"
 )
 
 func (r *AuthRepository) SaveSession(
@@ -19,8 +20,11 @@ func (r *AuthRepository) SaveSession(
 	defer cancel()
 
 	const query = `
+	WITH active_user AS (
+		SELECT id FROM users WHERE id=$2 AND deleted_at IS NULL FOR SHARE
+	)
 	INSERT INTO auth_sessions(id, user_id, token_hash, created_at, expires_at)
-	VALUES($1, $2, $3, $4, $5);
+	SELECT $1, id, $3, $4, $5 FROM active_user;
 	`
 
 	cmd, err := r.pool.Pool.Exec(ctx, query, sessionID, userID, refreshTokenHash, createdAt, expiresAt)
@@ -29,7 +33,7 @@ func (r *AuthRepository) SaveSession(
 	}
 
 	if cmd.RowsAffected() == 0 {
-		return fmt.Errorf("rows affected")
+		return core_errors.ErrUnauthorized
 	}
 
 	return nil

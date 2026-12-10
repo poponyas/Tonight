@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	core_errors "github.com/poponyas/Tonight/internal/core/errors"
 )
@@ -30,24 +31,12 @@ func (r *AuthRepository) RotateRefreshToken(
 		_ = tx.Rollback(rollbackCtx)
 	}()
 
-	const query = `
-	SELECT id, user_id, token_hash, created_at, expires_at, revoked_at
-	FROM auth_sessions
-	WHERE token_hash=$1
-	FOR UPDATE;
-	`
-
-	rows, err := tx.Query(ctx, query, refreshTokenHash)
-	if err != nil {
-		return fmt.Errorf("query: %w", err)
-	}
-
-	authSession, err := pgx.CollectExactlyOneRow(rows, pgx.RowToAddrOfStructByName[AuthSessionModel])
-	if err != nil {
+	var userID uuid.UUID
+	if err := tx.QueryRow(ctx, `SELECT user_id FROM auth_sessions WHERE token_hash=$1`, refreshTokenHash).Scan(&userID); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return core_errors.ErrUnauthorized
 		}
-		return fmt.Errorf("collect rows: %w", err)
+		return fmt.Errorf("find refresh session user: %w", err)
 	}
 
 	const queryUserDeleted = `
@@ -58,7 +47,7 @@ func (r *AuthRepository) RotateRefreshToken(
 	`
 
 	var deletedAt *time.Time
-	if err := tx.QueryRow(ctx, queryUserDeleted, authSession.UserID).Scan(&deletedAt); err != nil {
+	if err := tx.QueryRow(ctx, queryUserDeleted, userID).Scan(&deletedAt); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return core_errors.ErrUnauthorized
 		}
@@ -67,6 +56,24 @@ func (r *AuthRepository) RotateRefreshToken(
 
 	if deletedAt != nil {
 		return core_errors.ErrUnauthorized
+	}
+
+	const query = `
+	SELECT id, user_id, token_hash, created_at, expires_at, revoked_at
+	FROM auth_sessions
+	WHERE token_hash=$1 AND user_id=$2
+	FOR UPDATE;
+	`
+	rows, err := tx.Query(ctx, query, refreshTokenHash, userID)
+	if err != nil {
+		return fmt.Errorf("query refresh session: %w", err)
+	}
+	authSession, err := pgx.CollectExactlyOneRow(rows, pgx.RowToAddrOfStructByName[AuthSessionModel])
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return core_errors.ErrUnauthorized
+		}
+		return fmt.Errorf("collect refresh session: %w", err)
 	}
 
 	if authSession.RevokedAt != nil || !time.Now().Before(authSession.ExpiresAt) {

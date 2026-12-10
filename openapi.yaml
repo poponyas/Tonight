@@ -24,7 +24,7 @@ info:
     GET/PATCH /profile возвращают avatar_url и avatar_url_expires_at. Без аватарки оба поля равны null. Ключ объекта S3 в ответ не включается.
 
     Все маршруты /activities требуют Authorization: Bearer <access_token>. Просмотр встречи не создаёт эпизод участия.
-    Каталог показывает будущие неотменённые встречи; карточка по UUID сохраняется после отмены.
+    Каталог показывает будущие неотменённые встречи; карточка по ID сохраняется после отмены.
     Отмена встречи и выход из участия возвращают 204 без JSON-тела.
     GET /activities/me возвращает личные встречи; GET /activities/{activity_id}/participants — страницу подтверждённых участников с именами и аватарками.
 
@@ -1031,7 +1031,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ActivityResponse'
               example:
-                id: 8f2fdf6e-2c85-4fc6-9aa4-a3ef81b04684
+                id: 42
                 organizer_id: 88b98b46-9e83-4d69-b2b9-3c9cebf8355f
                 category_id: 1
                 city_id: 1
@@ -1096,7 +1096,7 @@ paths:
                 $ref: '#/components/schemas/ActivitiesPageResponse'
               example:
                 items:
-                - id: 8f2fdf6e-2c85-4fc6-9aa4-a3ef81b04684
+                - id: 42
                   title: Прогулка и настольные игры
                   city_id: 1
                   category_id: 1
@@ -1142,7 +1142,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ActivityDetailsResponse'
               example:
-                id: 8f2fdf6e-2c85-4fc6-9aa4-a3ef81b04684
+                id: 42
                 organizer_id: 88b98b46-9e83-4d69-b2b9-3c9cebf8355f
                 category_id: 1
                 city_id: 1
@@ -1224,7 +1224,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ActivityResponse'
               example:
-                id: 8f2fdf6e-2c85-4fc6-9aa4-a3ef81b04684
+                id: 42
                 organizer_id: 88b98b46-9e83-4d69-b2b9-3c9cebf8355f
                 category_id: 1
                 city_id: 1
@@ -1334,8 +1334,8 @@ paths:
               examples:
                 confirmed:
                   value:
-                    id: 7e437bf0-57b1-42b4-9b32-88e4fc9ef6a1
-                    activity_id: 8f2fdf6e-2c85-4fc6-9aa4-a3ef81b04684
+                    id: 105
+                    activity_id: 42
                     user_id: 4f8d98a9-d21f-45bf-9b6b-53f43984ab3e
                     state: confirmed
                     created_at: '2030-01-10T10:00:00Z'
@@ -1345,8 +1345,8 @@ paths:
                     cancellation_reason: null
                 waitlisted:
                   value:
-                    id: 7e437bf0-57b1-42b4-9b32-88e4fc9ef6a1
-                    activity_id: 8f2fdf6e-2c85-4fc6-9aa4-a3ef81b04684
+                    id: 105
+                    activity_id: 42
                     user_id: 4f8d98a9-d21f-45bf-9b6b-53f43984ab3e
                     state: waitlisted
                     created_at: '2030-01-10T10:00:00Z'
@@ -1440,7 +1440,7 @@ paths:
                 $ref: '#/components/schemas/ActivitiesPageResponse'
               example:
                 items:
-                - id: 8f2fdf6e-2c85-4fc6-9aa4-a3ef81b04684
+                - id: 42
                   title: Прогулка и настольные игры
                   city_id: 1
                   category_id: 1
@@ -2070,8 +2070,9 @@ components:
       - interest_ids
       properties:
         id:
-          type: string
-          format: uuid
+          type: integer
+          format: int64
+          minimum: 1
         organizer_id:
           type: string
           format: uuid
@@ -2167,8 +2168,9 @@ components:
       - available_places
       properties:
         id:
-          type: string
-          format: uuid
+          type: integer
+          format: int64
+          minimum: 1
         title:
           type: string
           maxLength: 150
@@ -2260,8 +2262,9 @@ components:
       - participation_state
       properties:
         id:
-          type: string
-          format: uuid
+          type: integer
+          format: int64
+          minimum: 1
         organizer_id:
           type: string
           format: uuid
@@ -2362,11 +2365,13 @@ components:
       - cancellation_reason
       properties:
         id:
-          type: string
-          format: uuid
+          type: integer
+          format: int64
+          minimum: 1
         activity_id:
-          type: string
-          format: uuid
+          type: integer
+          format: int64
+          minimum: 1
         user_id:
           type: string
           format: uuid
@@ -2459,11 +2464,12 @@ components:
       name: activity_id
       in: path
       required: true
-      description: UUID встречи, полученный при создании или из каталога.
+      description: Положительный числовой идентификатор встречи, полученный при создании или из каталога.
       schema:
-        type: string
-        format: uuid
-      example: 8f2fdf6e-2c85-4fc6-9aa4-a3ef81b04684
+        type: integer
+        format: int64
+        minimum: 1
+      example: 42
     ActivitiesCityId:
       name: city_id
       in: query
@@ -2652,7 +2658,7 @@ components:
             message: Authentication required
     ActivityBadRequest:
       description: Некорректный JSON или query-параметры, неизвестные или повторяющиеся JSON-поля, несовместимые типы,
-        корневой null, пустой PATCH, недопустимые или повторяющиеся interest_ids. Некорректный UUID пути возвращает
+        корневой null, пустой PATCH, недопустимые или повторяющиеся interest_ids. Некорректный числовой ID пути возвращает
         invalid_path_value.
       headers:
         X-Request-ID:
@@ -2671,7 +2677,7 @@ components:
                 error: invalid_path_value
                 message: invalid path value
     ActivityNotFound:
-      description: Встреча с таким UUID не существует. Отменённая встреча сохраняется и доступна по UUID.
+      description: Встреча с таким ID не существует. Отменённая встреча сохраняется и доступна по ID.
       headers:
         X-Request-ID:
           $ref: '#/components/headers/RequestID'

@@ -27,7 +27,7 @@ func (t *HTTPActivitiesTransport) JoinActivity(
 		return
 	}
 
-	activityID, err := core_frompath.GetUUIDFromPath(r, "activity_id")
+	activityID, err := core_frompath.GetInt64FromPath(r, "activity_id")
 	if err != nil {
 		responseHandler.ErrorResponse(err)
 		return
