@@ -35,15 +35,23 @@ func GenerateCode() (string, error) {
 }
 
 func HashCode(secret []byte, tokenHash, code string) (string, error) {
+	return hashCode(secret, "registration-code", tokenHash, code)
+}
+
+func HashPasswordResetCode(secret []byte, userID, code string) (string, error) {
+	return hashCode(secret, "password-reset-code", userID, code)
+}
+
+func hashCode(secret []byte, purpose, binding, code string) (string, error) {
 	if len(secret) < 32 {
-		return "", fmt.Errorf("registration code secret must be at least 32 bytes")
+		return "", fmt.Errorf("code secret must be at least 32 bytes")
 	}
 
 	mac := hmac.New(sha256.New, secret)
 
-	mac.Write([]byte("registration-code"))
+	mac.Write([]byte(purpose))
 	mac.Write([]byte{0})
-	mac.Write([]byte(tokenHash))
+	mac.Write([]byte(binding))
 	mac.Write([]byte{0})
 	mac.Write([]byte(code))
 

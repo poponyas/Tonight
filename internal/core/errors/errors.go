@@ -3,6 +3,9 @@ package core_errors
 import "errors"
 
 var (
+	ErrChatForbidden               = errors.New("chat is available only to confirmed participants")
+	ErrServiceUnavailable          = errors.New("service temporarily unavailable")
+	ErrInvalidPasswordReset        = errors.New("invalid or expired password reset code")
 	ErrInvalidRequest              = errors.New("invalid request")
 	ErrProfileNotFound             = errors.New("profile not found")
 	ErrActivityNotFound            = errors.New("activity not found")

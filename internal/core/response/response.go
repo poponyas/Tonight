@@ -52,6 +52,15 @@ func (rw *ResponseHandler) ErrorResponse(err error) {
 	var maxBytesError *http.MaxBytesError
 
 	switch {
+	case errors.Is(err, core_errors.ErrChatForbidden):
+		statusCode = http.StatusForbidden
+		body = ErrMessage{Error: "chat_forbidden", Message: core_errors.ErrChatForbidden.Error()}
+	case errors.Is(err, core_errors.ErrInvalidPasswordReset):
+		statusCode = http.StatusUnprocessableEntity
+		body = ErrMessage{Error: "invalid_password_reset", Message: core_errors.ErrInvalidPasswordReset.Error()}
+	case errors.Is(err, core_errors.ErrServiceUnavailable):
+		statusCode = http.StatusServiceUnavailable
+		body = ErrMessage{Error: "service_unavailable", Message: core_errors.ErrServiceUnavailable.Error()}
 	case errors.Is(err, core_errors.ErrInvalidPathValue):
 		statusCode = http.StatusBadRequest
 		body = ErrMessage{Error: "invalid_path_value", Message: core_errors.ErrInvalidPathValue.Error()}

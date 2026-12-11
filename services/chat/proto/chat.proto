@@ -2,6 +2,8 @@ syntax = "proto3";
 
 package chat;
 
+option go_package = "github.com/poponyas/Tonight/internal/feature/chat/chatpb";
+
 service ChatService {
     rpc Connect(stream ClientEvent)
         returns (stream ServerEvent);

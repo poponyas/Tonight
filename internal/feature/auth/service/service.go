@@ -21,9 +21,22 @@ type AuthService struct {
 	emailSender        EmailSender
 	accessTokenManager AccessTokenManager
 	codeSecret         []byte
+	passwordResetQueue chan string
+	passwordResetDone  chan struct{}
 }
 
 type AuthRepository interface {
+	CreatePasswordResetAttempt(
+		ctx context.Context,
+		params auth_repository.CreatePasswordResetAttemptParams,
+	) (uuid.UUID, bool, error)
+	MarkPasswordResetCodeSent(ctx context.Context, attemptID uuid.UUID) error
+	CompletePasswordReset(
+		ctx context.Context,
+		email string,
+		update func(*auth_repository.PasswordResetAttemptModel) (string, error),
+	) error
+
 	GetRegistrationAttemptByTokenHash(
 		ctx context.Context,
 		tokenHash string,
@@ -51,7 +64,7 @@ type AuthRepository interface {
 	) error
 	GetCredentials(ctx context.Context, email string) (domain.User, error)
 	IsSessionActive(ctx context.Context, userID, sessionID uuid.UUID) (bool, error)
-	SaveSession(ctx context.Context, sessionID, userID uuid.UUID, refreshTokenHash string, createdAt, expiresAt time.Time) error
+	SaveSession(ctx context.Context, sessionID, userID uuid.UUID, refreshTokenHash, expectedPasswordHash string, createdAt, expiresAt time.Time) error
 	RefreshCodeHash(ctx context.Context, tokenHash string, update func(*auth_repository.RegistrationAttemptModel) error) error
 	RotateRefreshToken(
 		ctx context.Context,
@@ -80,6 +93,7 @@ type Hasher interface {
 
 type EmailSender interface {
 	SendRegistrationCode(ctx context.Context, email string, code string) error
+	SendPasswordResetCode(ctx context.Context, email string, code string) error
 }
 
 func NewAuthService(
@@ -108,5 +122,7 @@ func NewAuthService(
 		emailSender:        emailSender,
 		accessTokenManager: manager,
 		codeSecret:         codeSecret,
+		passwordResetQueue: make(chan string, 32),
+		passwordResetDone:  make(chan struct{}),
 	}, nil
 }

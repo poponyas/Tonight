@@ -38,6 +38,16 @@ func (s *Sender) SendRegistrationCode(
 	email string,
 	code string,
 ) error {
+	return s.sendCode(ctx, email, "Tonight — подтверждение почты",
+		fmt.Sprintf("Ваш код подтверждения: %s\nКод действует 10 минут.", code))
+}
+
+func (s *Sender) SendPasswordResetCode(ctx context.Context, email, code string) error {
+	return s.sendCode(ctx, email, "Tonight — восстановление пароля",
+		fmt.Sprintf("Ваш код восстановления пароля: %s\nКод действует 10 минут.\nЕсли вы не запрашивали смену пароля, проигнорируйте это письмо.", code))
+}
+
+func (s *Sender) sendCode(ctx context.Context, email, subject, body string) error {
 	message := mail.NewMsg()
 
 	if err := message.From(s.from); err != nil {
@@ -48,17 +58,11 @@ func (s *Sender) SendRegistrationCode(
 		return fmt.Errorf("set recipient: %w", err)
 	}
 
-	message.Subject("Tonight — подтверждение почты")
-	message.SetBodyString(
-		mail.TypeTextPlain,
-		fmt.Sprintf(
-			"Ваш код подтверждения: %s\nКод действует 10 минут.",
-			code,
-		),
-	)
+	message.Subject(subject)
+	message.SetBodyString(mail.TypeTextPlain, body)
 
 	if err := s.client.DialAndSendWithContext(ctx, message); err != nil {
-		return fmt.Errorf("send registration code: %w", err)
+		return fmt.Errorf("send code email: %w", err)
 	}
 
 	return nil
