@@ -1,0 +1,33 @@
+syntax = "proto3";
+
+package recommendation;
+
+option go_package = "github.com/poponyas/Tonight/internal/feature/activities/recommendationpb";
+
+service RecommendationService {
+    rpc Rank(RankRequest) returns (RankResponse);
+}
+
+message Candidate {
+    int64 activity_id = 1;
+    int64 city_id = 2;
+    reserved 3;
+    reserved "starts_at_unix_micros";
+    repeated int64 interest_ids = 4;
+}
+
+message RankRequest {
+    int64 city_id = 1;
+    repeated int64 interest_ids = 2;
+    repeated Candidate candidates = 3;
+    int32 limit = 4;
+}
+
+message RankedActivity {
+    int64 activity_id = 1;
+    int32 matched_interest_count = 2;
+}
+
+message RankResponse {
+    repeated RankedActivity items = 1;
+}

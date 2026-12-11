@@ -1116,6 +1116,49 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '500':
           $ref: '#/components/responses/InternalError'
+  /activities/recommended:
+    get:
+      tags:
+      - Встречи
+      summary: Получить персональные рекомендации встреч
+      operationId: getRecommendedActivities
+      description: >-
+        Подборка будущих неотменённых встреч со свободными местами.
+        Собственные встречи и встречи с активным участием пользователя исключаются.
+        Сначала идут встречи в городе профиля, затем порядок внутри каждой группы
+        определяется числом совпавших интересов по убыванию и ID по возрастанию.
+      x-implementation-status: implemented
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: limit
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 6
+      responses:
+        '200':
+          description: Подборка в порядке рекомендаций. Если подходящих встреч нет, items пуст.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/RecommendedActivityResponse'
+        '400':
+          $ref: '#/components/responses/ActivityBadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: Профиль пользователя не найден.
+        '500':
+          $ref: '#/components/responses/InternalError'
   /activities/{activity_id}:
     parameters:
     - $ref: '#/components/parameters/ActivityID'
@@ -2213,6 +2256,74 @@ components:
           minimum: 0
           description: Вместимость минус число подтверждённых участников. Наличие свободных мест не разрешает обход
             существующей очереди.
+    RecommendedActivityResponse:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - title
+      - city_id
+      - category_id
+      - starts_at
+      - ends_at
+      - capacity
+      - city_name
+      - category_name
+      - confirmed_count
+      - available_places
+      - matched_interest_count
+      properties:
+        id:
+          type: integer
+          format: int64
+          minimum: 1
+        title:
+          type: string
+          maxLength: 150
+          minLength: 1
+        city_id:
+          type: integer
+          format: int64
+          minimum: 1
+        category_id:
+          type: integer
+          format: int64
+          minimum: 1
+        starts_at:
+          type: string
+          format: date-time
+        ends_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: Фактический конец встречи; для текущих create/PATCH и чтения возвращается вычисленное время,
+            в том числе начало + 2 часа.
+        capacity:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 2147483647
+          description: Общее число мест, включая организатора.
+        city_name:
+          type: string
+        category_name:
+          type: string
+        confirmed_count:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Число подтверждённых эпизодов, включая организатора. Ожидающие места не занимают.
+        available_places:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Вместимость минус число подтверждённых участников. Наличие свободных мест не разрешает обход
+            существующей очереди.
+        matched_interest_count:
+          type: integer
+          format: int32
+          minimum: 0
+          description: Количество совпавших интересов пользователя и встречи.
     ActivitiesPageResponse:
       type: object
       additionalProperties: false

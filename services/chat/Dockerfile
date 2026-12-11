@@ -9,6 +9,7 @@ RUN apt-get update && apt-get install -y \
     protobuf-compiler-grpc \
     libprotobuf-dev \
     libpqxx-dev \
+    libicu-dev \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
@@ -17,6 +18,7 @@ COPY CMakeLists.txt .
 COPY proto/ proto/
 COPY include/ include/
 COPY src/ src/
+COPY profanity.csv .
 
 RUN cmake -S . -B build \
     -DCMAKE_BUILD_TYPE=Release \

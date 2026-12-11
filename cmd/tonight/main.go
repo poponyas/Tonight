@@ -18,6 +18,7 @@ import (
 	core_password "github.com/poponyas/Tonight/internal/core/security/password"
 	core_token "github.com/poponyas/Tonight/internal/core/security/token"
 	core_s3 "github.com/poponyas/Tonight/internal/core/storage/s3"
+	recommendationpb "github.com/poponyas/Tonight/internal/feature/activities/recommendationpb"
 	activities_repository "github.com/poponyas/Tonight/internal/feature/activities/repository"
 	activities_service "github.com/poponyas/Tonight/internal/feature/activities/service"
 	activities_transport "github.com/poponyas/Tonight/internal/feature/activities/transport"
@@ -31,6 +32,8 @@ import (
 	profile_service "github.com/poponyas/Tonight/internal/feature/profile/service"
 	profile_transport "github.com/poponyas/Tonight/internal/feature/profile/transport"
 	"go.uber.org/zap"
+	"google.golang.org/grpc"
+	"google.golang.org/grpc/credentials/insecure"
 )
 
 const (
@@ -180,9 +183,26 @@ func run() error {
 
 	// ------------------------------------- ACTIVITIES -------------------------------------------
 
+	recommendationAddress := os.Getenv("RECOMMENDATION_GRPC_ADDR")
+	if recommendationAddress == "" {
+		recommendationAddress = "127.0.0.1:50051"
+	}
+	recommendationConn, err := grpc.NewClient(recommendationAddress, grpc.WithTransportCredentials(insecure.NewCredentials()))
+	if err != nil {
+		return fmt.Errorf("initialize recommendation client: %w", err)
+	}
+	defer recommendationConn.Close()
+
+	activitiesRepo := activities_repository.NewActivitiesRepository(pool)
+	recommendations := activities_service.NewRecommendationService(
+		activitiesRepo,
+		recommendationpb.NewRecommendationServiceClient(recommendationConn),
+	)
+	apiRouter.Handle("GET /activities/recommended", core_middlewares.Auth(authService)(activities_transport.RecommendationsHandler(recommendations)))
+
 	activitesTransport := activities_transport.NewHTTPActivitiesTransport(
 		activities_service.NewActivitiesService(
-			activities_repository.NewActivitiesRepository(pool),
+			activitiesRepo,
 			s3Client,
 		),
 	)
