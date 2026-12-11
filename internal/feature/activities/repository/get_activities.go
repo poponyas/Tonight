@@ -10,6 +10,16 @@ import (
 	core_errors "github.com/poponyas/Tonight/internal/core/errors"
 )
 
+const activityListColumns = `a.id, a.title, c.id, c.name, ca.id, ca.name,
+		       a.starts_at, COALESCE(a.ends_at, a.starts_at + INTERVAL '2 hours'),
+		       a.capacity, COALESCE(av.confirmed_count, 0),
+		       a.capacity - COALESCE(av.confirmed_count, 0) AS available_places`
+
+const activityListJoins = `FROM activities AS a
+		JOIN cities AS c ON c.id = a.city_id
+		JOIN categories AS ca ON ca.id = a.category_id
+		LEFT JOIN activity_availability AS av ON av.activity_id = a.id`
+
 func (r *ActivitiesRepository) GetActivities(
 	ctx context.Context,
 	query domain.ActivitiesQuery,
@@ -27,16 +37,9 @@ func (r *ActivitiesRepository) GetActivities(
 		search = "%" + search + "%"
 	}
 
-	const statement = `
-		SELECT a.id, a.title, c.id, c.name, ca.id, ca.name,
-		       a.starts_at, COALESCE(a.ends_at, a.starts_at + INTERVAL '2 hours'),
-		       a.capacity, COALESCE(av.confirmed_count, 0),
-		       a.capacity - COALESCE(av.confirmed_count, 0) AS available_places
-		FROM activities AS a
-		JOIN cities AS c ON c.id = a.city_id
-		JOIN categories AS ca ON ca.id = a.category_id
-		LEFT JOIN activity_availability AS av ON av.activity_id = a.id
-		WHERE a.cancelled_at IS NULL
+	const statement = `SELECT ` + activityListColumns + `
+        ` + activityListJoins + `
+        WHERE a.cancelled_at IS NULL
 		  AND a.starts_at > statement_timestamp()
 		  AND (a.city_id = $1 OR $1 IS NULL)
 		  AND (a.category_id = $2 OR $2 IS NULL)
@@ -70,19 +73,7 @@ func (r *ActivitiesRepository) GetActivities(
 	}
 	items, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (domain.ActivityListItem, error) {
 		var item domain.ActivityListItem
-		err := row.Scan(
-			&item.ID,
-			&item.Title,
-			&item.CityID,
-			&item.CityName,
-			&item.CategoryID,
-			&item.CategoryName,
-			&item.StartsAt,
-			&item.EndsAt,
-			&item.Capacity,
-			&item.ConfirmedCount,
-			&item.AvailablePlaces,
-		)
+		err := scanActivityListItem(row, &item)
 		return item, err
 	})
 	if err != nil {
@@ -90,4 +81,21 @@ func (r *ActivitiesRepository) GetActivities(
 	}
 
 	return items, nil
+}
+
+func scanActivityListItem(row pgx.CollectableRow, item *domain.ActivityListItem, extra ...any) error {
+	destinations := []any{
+		&item.ID,
+		&item.Title,
+		&item.CityID,
+		&item.CityName,
+		&item.CategoryID,
+		&item.CategoryName,
+		&item.StartsAt,
+		&item.EndsAt,
+		&item.Capacity,
+		&item.ConfirmedCount,
+		&item.AvailablePlaces,
+	}
+	return row.Scan(append(destinations, extra...)...)
 }

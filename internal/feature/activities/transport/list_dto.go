@@ -30,24 +30,28 @@ type ActivitiesPageOutput struct {
 func newActivitiesPageOutput(page domain.ActivitiesPage) ActivitiesPageOutput {
 	items := make([]ActivityListItemOutput, len(page.Items))
 	for i, item := range page.Items {
-		items[i] = ActivityListItemOutput{
-			ID:              item.ID,
-			Title:           item.Title,
-			CityID:          item.CityID,
-			CityName:        item.CityName,
-			CategoryID:      item.CategoryID,
-			CategoryName:    item.CategoryName,
-			StartsAt:        item.StartsAt,
-			EndsAt:          item.EndsAt,
-			Capacity:        item.Capacity,
-			ConfirmedCount:  item.ConfirmedCount,
-			AvailablePlaces: item.AvailablePlaces,
-		}
+		items[i] = newActivityListItemOutput(item)
 	}
 	return ActivitiesPageOutput{
 		Items:   items,
 		Limit:   page.Limit,
 		Offset:  page.Offset,
 		HasMore: page.HasMore,
+	}
+}
+
+func newActivityListItemOutput(item domain.ActivityListItem) ActivityListItemOutput {
+	return ActivityListItemOutput{
+		ID:              item.ID,
+		Title:           item.Title,
+		CityID:          item.CityID,
+		CityName:        item.CityName,
+		CategoryID:      item.CategoryID,
+		CategoryName:    item.CategoryName,
+		StartsAt:        item.StartsAt,
+		EndsAt:          item.EndsAt,
+		Capacity:        item.Capacity,
+		ConfirmedCount:  item.ConfirmedCount,
+		AvailablePlaces: item.AvailablePlaces,
 	}
 }

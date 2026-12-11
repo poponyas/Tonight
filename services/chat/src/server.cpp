@@ -10,12 +10,15 @@
 
 #include "ChatManager.h"
 #include "ChatRepository.h"
+#include "ProfanityFilter.h"
+#include "RecommendationService.h"
 #include "chat.grpc.pb.h"
 
 class ChatServiceImpl final : public chat::ChatService::Service{
 private:
     ChatManager manager;
     ChatRepository repository;
+    ProfanityFilter profanityFilter;
 
     static void fillMessage(
         const ChatMessage& source,
@@ -54,9 +57,10 @@ private:
     }
 
 public:
-    explicit ChatServiceImpl(
-        const std::string& databaseUrl
-    ) : repository(databaseUrl){}
+    ChatServiceImpl(
+        const std::string& databaseUrl,
+        const std::string& profanityCsv
+    ) : repository(databaseUrl), profanityFilter(profanityCsv){}
 
     grpc::Status Connect(
         grpc::ServerContext* context,
@@ -151,6 +155,12 @@ public:
                             "Invalid message text"
                         );
 
+                        session->enqueue(response);
+                        continue;
+                    }
+
+                    if(profanityFilter.containsBlockedWord(text)){
+                        response.set_error("Message contains a blocked word");
                         session->enqueue(response);
                         continue;
                     }
@@ -280,7 +290,7 @@ public:
     }
 };
 
-int main(){
+int main() try{
     const char* databaseUrl =
         std::getenv("DATABASE_URL");
 
@@ -299,7 +309,12 @@ int main(){
         ? serverAddress
         : "0.0.0.0:50051";
 
-    ChatServiceImpl service(databaseUrl);
+    const char* profanityCsv = std::getenv("PROFANITY_CSV");
+    ChatServiceImpl service(
+        databaseUrl,
+        profanityCsv != nullptr && *profanityCsv != '\0' ? profanityCsv : "profanity.csv"
+    );
+    RecommendationService recommendations;
 
     grpc::ServerBuilder builder;
 
@@ -309,6 +324,7 @@ int main(){
     );
 
     builder.RegisterService(&service);
+    builder.RegisterService(&recommendations);
 
     std::unique_ptr<grpc::Server> server(
         builder.BuildAndStart()
@@ -327,4 +343,8 @@ int main(){
     server->Wait();
 
     return 0;
+}
+catch(const std::exception& e){
+    std::cerr << "Failed to start chat server: " << e.what() << std::endl;
+    return 1;
 }
