@@ -123,12 +123,24 @@ func run() error {
 	if err != nil {
 		return fmt.Errorf("initialize registration service: %w", err)
 	}
+	passwordResetCtx, stopPasswordReset := context.WithCancel(context.Background())
+	passwordResetDone := make(chan struct{})
+	go func() {
+		defer close(passwordResetDone)
+		authService.RunPasswordResetSender(passwordResetCtx, logger)
+	}()
+	defer func() {
+		stopPasswordReset()
+		<-passwordResetDone
+	}()
 	authTransport := auth_transport.NewAuthHTTPTransport(authService)
 
 	apiRouter.HandleFunc("POST /auth/registration/start", authTransport.StartRegistration)
 	apiRouter.HandleFunc("POST /auth/registration/verify", authTransport.UserSendCode)
 	apiRouter.HandleFunc("POST /auth/registration/resend", authTransport.ResendCode)
 	apiRouter.HandleFunc("POST /auth/registration/complete", authTransport.CompleteRegistration)
+	apiRouter.HandleFunc("POST /auth/password-reset/start", authTransport.StartPasswordReset)
+	apiRouter.HandleFunc("POST /auth/password-reset/complete", authTransport.CompletePasswordReset)
 	apiRouter.HandleFunc("POST /auth/login", authTransport.Login)
 	apiRouter.HandleFunc("POST /auth/refresh", authTransport.RefreshToken)
 	apiRouter.Handle("POST /auth/logout", core_middlewares.Auth(authService)(http.HandlerFunc(authTransport.Logout)))

@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Tonight — авторизация, справочники, профиль и встречи
-  version: 0.12.0
+  version: 0.13.0
   description: |-
     Контракт для Android-разработчика: регистрация, вход, сессии, справочники, собственный профиль, встречи и участие.
     GET/PATCH /profile, PUT /profile/interests и PUT/DELETE /profile/avatar требуют Authorization: Bearer <access_token>.
@@ -28,6 +28,8 @@ info:
     Отмена встречи и выход из участия возвращают 204 без JSON-тела.
     GET /activities/me возвращает личные встречи; GET /activities/{activity_id}/participants — страницу подтверждённых участников с именами и аватарками.
 
+    Восстановление пароля: POST /auth/password-reset/start → код из письма → POST /auth/password-reset/complete → обычный login. Authorization не требуется.
+
     Примеры токенов и идентификаторов предназначены только для документации.
 servers:
 - url: http://{host}:{port}/api/v1
@@ -43,6 +45,8 @@ servers:
 tags:
 - name: Регистрация
   description: Реализованные шаги регистрации.
+- name: Восстановление пароля
+  description: Запрос кода на email и смена пароля с отзывом всех сессий.
 - name: Вход
   description: Вход в действующий аккаунт по email и паролю.
 - name: Справочники
@@ -359,6 +363,126 @@ paths:
                   value:
                     error: invalid_city
                     message: selected city does not exist
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /auth/password-reset/start:
+    post:
+      tags:
+      - Восстановление пароля
+      summary: Запросить код восстановления пароля
+      operationId: startPasswordReset
+      x-implementation-status: implemented
+      description: Принимает email и ставит запрос в ограниченную фоновую очередь. Для неизвестного email, удалённого
+        аккаунта и повторного запроса раньше 60 секунд возвращается такой же 202. Ответ подтверждает принятие запроса,
+        а не доставку письма. Код содержит 6 цифр и действует 10 минут; новый код заменяет прежний. Ошибки фоновой
+        обработки фиксируются в журнале. Очередь хранится в памяти и не переживает перезапуск процесса.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PasswordResetStartRequest'
+            example:
+              email: alex@example.com
+      responses:
+        '202':
+          description: Запрос принят. Ответ не раскрывает существование аккаунта.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PasswordResetStartResponse'
+              example:
+                message: Если аккаунт существует, инструкция отправлена на почту
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '413':
+          $ref: '#/components/responses/BodyTooLarge'
+        '422':
+          description: Некорректный формат email.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorMessage'
+              example:
+                error: invalid_email
+                message: invalid email
+        '503':
+          description: Очередь заполнена или обработчик остановлен. Повторите запрос позже.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorMessage'
+              example:
+                error: service_unavailable
+                message: service temporarily unavailable
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /auth/password-reset/complete:
+    post:
+      tags:
+      - Восстановление пароля
+      summary: Подтвердить код и изменить пароль
+      operationId: completePasswordReset
+      x-implementation-status: implemented
+      description: Принимает email, шестизначный код строкой и новый пароль. Проверка кода, смена пароля, отметка
+        использования кода и отзыв всех сессий выполняются атомарно. Допускается не более 5 неверных вводов на один
+        код; неверный ввод сохраняет увеличение счётчика. Неизвестный аккаунт, отсутствие попытки, неверный, просроченный,
+        использованный код и исчерпанный лимит дают одинаковую ошибку invalid_password_reset. Новый код запрашивается
+        через start. После 204 выполните обычный login с новым паролем; токены автоматически не выдаются. Прежние
+        access- и refresh-токены больше не принимаются.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PasswordResetCompleteRequest'
+            example:
+              email: alex@example.com
+              code: '012345'
+              new_password: NewExamplePassword123
+      responses:
+        '204':
+          description: Пароль изменён, все прежние сессии отозваны. Тело отсутствует.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '413':
+          $ref: '#/components/responses/BodyTooLarge'
+        '422':
+          description: Email, пароль или попытка восстановления не прошли проверку.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorMessage'
+              examples:
+                invalid_email:
+                  value:
+                    error: invalid_email
+                    message: invalid email
+                invalid_password:
+                  value:
+                    error: invalid_password
+                    message: password must contain at least 8 characters
+                invalid_password_reset:
+                  value:
+                    error: invalid_password_reset
+                    message: invalid or expired password reset code
         '500':
           $ref: '#/components/responses/InternalError'
   /auth/login:
@@ -1559,6 +1683,51 @@ paths:
           $ref: '#/components/responses/ActivityNotFound'
 components:
   schemas:
+    PasswordResetStartRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - email
+      properties:
+        email:
+          type: string
+          format: email
+          minLength: 1
+          maxLength: 254
+    PasswordResetStartResponse:
+      type: object
+      additionalProperties: false
+      required:
+      - message
+      properties:
+        message:
+          type: string
+    PasswordResetCompleteRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - email
+      - code
+      - new_password
+      properties:
+        email:
+          type: string
+          format: email
+          minLength: 1
+          maxLength: 254
+        code:
+          type: string
+          minLength: 6
+          maxLength: 6
+          pattern: ^[0-9]{6}$
+          writeOnly: true
+          description: Передавайте строкой, сохраняя ведущие нули.
+        new_password:
+          type: string
+          format: password
+          minLength: 8
+          writeOnly: true
+          description: Те же требования к паролю, что при регистрации.
     StartRegistrationRequest:
       type: object
       additionalProperties: false
