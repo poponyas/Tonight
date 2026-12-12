@@ -200,7 +200,9 @@ fun TonightNavigation(authSessionViewModel: AuthSessionViewModel = hiltViewModel
                                 }
                             },
                             onActivityClick = { activityId ->
-                                navController.navigate(ActivityDetailsRoute(activityId))
+                                navController.navigate(ActivityDetailsRoute(activityId)) {
+                                    launchSingleTop = true
+                                }
                             },
                             isLoggingOut = sessionState.value.isWorking,
                             errorMessage = sessionState.value.actionError?.let { stringResource(it.messageRes()) },
@@ -261,6 +263,12 @@ fun TonightNavigation(authSessionViewModel: AuthSessionViewModel = hiltViewModel
                         state = state,
                         participants = participants,
                         currentUserId = accountState.value?.userId,
+                        onBack = {
+                            if (navController.currentBackStackEntry == entry) {
+                                navController.popBackStack()
+                            }
+                        },
+                        onRetry = viewModel::retryDetails,
                         onLoadParticipants = viewModel::loadParticipants,
                     )
                 }
@@ -296,6 +304,9 @@ fun TonightNavigation(authSessionViewModel: AuthSessionViewModel = hiltViewModel
                         }
                         val profileViewModel: ProfileViewModel = hiltViewModel(profileEntry)
 
+                        val feedEntry = remember(entry) { navController.getBackStackEntry<Feed>() }
+                        val feedViewModel = hiltViewModel<FeedViewModel>(feedEntry)
+
                         val onBack: () -> Unit = {
                             if (navController.currentBackStackEntry == entry && !viewModel.uiState.value.isSaving) {
                                 if (viewModel.uiState.value.avatarNeedsRefresh) profileViewModel.loadProfile()
@@ -305,11 +316,11 @@ fun TonightNavigation(authSessionViewModel: AuthSessionViewModel = hiltViewModel
                         BackHandler(enabled = state.isSaving || state.avatarNeedsRefresh, onBack = onBack)
                         LaunchedEffect(state.persistedProfile, state.savedProfile) {
                             val savedProfile = state.savedProfile
-                            if (savedProfile == null) {
-                                state.persistedProfile?.let(profileViewModel::applySavedProfile)
-                            } else if (navController.currentBackStackEntry == entry) {
-                                profileViewModel.applySavedProfile(savedProfile)
-                                navController.popBackStack()
+                            val updatedProfile = savedProfile ?: state.persistedProfile
+                            if (updatedProfile != null && navController.currentBackStackEntry == entry) {
+                                profileViewModel.applySavedProfile(updatedProfile)
+                                feedViewModel.onProfileCityChanged(updatedProfile.city)
+                                if (savedProfile != null) navController.popBackStack()
                             }
                         }
                         val photoPicker = rememberLauncherForActivityResult(

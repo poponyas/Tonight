@@ -10,15 +10,15 @@ import com.example.tonight.R
 fun CategoryIllustration(categoryName: String, modifier: Modifier = Modifier) {
     val drawable = when (categoryName.trim().lowercase()) {
         "досуг" -> R.drawable.ic_category_leisure
-        "спорт" -> R.drawable.ic_category_sports
+        "спорт", "активный отдых" -> R.drawable.ic_category_sports
         "культура" -> R.drawable.ic_category_culture
         "музыка" -> R.drawable.ic_category_music
-        "киберспорт" -> R.drawable.ic_category_esports
+        "киберспорт", "игры" -> R.drawable.ic_category_esports
         "образование" -> R.drawable.ic_category_education
         "путешествия" -> R.drawable.ic_category_travel
         "общение" -> R.drawable.ic_category_social
         "творчество" -> R.drawable.ic_category_creativity
-        "гастрономия" -> R.drawable.ic_category_food
+        "гастрономия", "еда и напитки" -> R.drawable.ic_category_food
         else -> R.drawable.ic_category_default
     }
 

@@ -12,6 +12,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.IOException
+import java.time.Instant
 import java.util.UUID
 
 data class ActiveAccount(
@@ -29,8 +30,50 @@ class SessionManager(
     private val activeAccount = MutableStateFlow<ActiveAccount?>(null)
     val account = activeAccount.asStateFlow()
 
-    suspend fun currentAccessToken(): String? = mutex.withLock {
-        credentials?.accessToken
+    suspend fun currentAccessToken(): String? = sessionForRequest()?.accessToken
+
+    internal suspend fun <T> requestWithAccessToken(
+        unauthorized: T,
+        request: suspend (String) -> T,
+    ): T {
+        val session = sessionForRequest() ?: return unauthorized
+        val result = request(session.accessToken)
+        if (result != unauthorized) return result
+
+        val updated = mutex.withLock {
+            val current = credentials ?: return@withLock null
+            if (current.userId != session.userId) return@withLock null
+            if (current === session) renewForRequest(current) else current
+        } ?: return result
+
+        return request(updated.accessToken)
+    }
+
+    private suspend fun sessionForRequest(): AuthSession? = mutex.withLock {
+        val session = credentials ?: return@withLock null
+        if (session.accessTokenExpiresAt.isAfter(Instant.now().plusSeconds(5))) {
+            session
+        } else {
+            renewForRequest(session)
+        }
+    }
+
+    private suspend fun renewForRequest(session: AuthSession): AuthSession? {
+        return try {
+            // Other requests share the rotation. Cancellation must not lose the new refresh token.
+            withContext(NonCancellable) {
+                when (val renewed = rotate(session)) {
+                    is Success -> renewed.value
+                    Error.Unauthorized -> {
+                        discard()
+                        null
+                    }
+                    is Error -> null
+                }
+            }
+        } catch (_: IOException) {
+            null
+        }
     }
 
     suspend fun establish(
