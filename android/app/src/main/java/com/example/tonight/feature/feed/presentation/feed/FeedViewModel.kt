@@ -2,65 +2,169 @@ package com.example.tonight.feature.feed.presentation.feed
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.tonight.feature.auth.domain.model.Category
+import com.example.tonight.feature.auth.domain.model.City
+import com.example.tonight.feature.auth.domain.result.CatalogResult
+import com.example.tonight.feature.auth.domain.usecase.GetCategoriesUseCase
+import com.example.tonight.feature.feed.domain.model.ActivityCatalogQuery
 import com.example.tonight.feature.feed.domain.model.ActivityListItem
 import com.example.tonight.feature.feed.domain.result.ActivitiesResult
 import com.example.tonight.feature.feed.domain.usecase.GetActivitiesUseCase
+import com.example.tonight.feature.feed.presentation.filters.ActivityFilters
+import com.example.tonight.feature.feed.presentation.filters.SEARCH_DELAY_MS
 import com.example.tonight.feature.profile.domain.result.ProfileResult
 import com.example.tonight.feature.profile.domain.usecase.GetProfileUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+
+private const val SECTION_LIMIT = 5
 
 @HiltViewModel
 class FeedViewModel @Inject constructor(
     private val getActivitiesUseCase: GetActivitiesUseCase,
-    private val getProfileUseCase: GetProfileUseCase
-): ViewModel() {
+    private val getProfileUseCase: GetProfileUseCase,
+    private val getCategoriesUseCase: GetCategoriesUseCase,
+) : ViewModel() {
 
-    private val _uiState = MutableStateFlow<FeedUiState>(FeedUiState.Loading)
-    val uiState = _uiState.asStateFlow()
+    private val _uiState = MutableStateFlow(FeedUiState())
+    internal val uiState = _uiState.asStateFlow()
+
+    private var catalogJob: Job? = null
+    private val sectionJobs = mutableMapOf<Long, Job>()
+    private var categories: List<Category>? = null
 
     init {
         load()
     }
 
-    fun retry() {
-        if (_uiState.value == FeedUiState.Error) load()
+    fun selectCity(city: City) {
+        if (city.id == _uiState.value.city?.id) return
+        load(city)
     }
 
-    private fun load() {
-        _uiState.value = FeedUiState.Loading
-        viewModelScope.launch {
-            val cityId = when (val result = getProfileUseCase()) {
-                is ProfileResult.Success -> result.profile.city.id
+    fun changeSearch(text: String) {
+        val state = _uiState.value
+        _uiState.value = state.copy(searchText = text)
+        if (state.searchText.trim() != text.trim()) load(state.city, debounce = true)
+    }
+
+    internal fun applyFilters(filters: ActivityFilters) {
+        val state = _uiState.value
+        _uiState.value = state.copy(filters = filters)
+        load(state.city)
+    }
+
+    fun retry() {
+        if (_uiState.value.hasCatalogError) load(_uiState.value.city)
+    }
+
+    fun retrySection(categoryId: Long) {
+        val state = _uiState.value
+        val query = state.query ?: return
+        val section = state.sections.firstOrNull { it.category.id == categoryId } ?: return
+        if (section.content == FeedSectionContent.Error) loadSection(query, section.category)
+    }
+
+    private fun load(selectedCity: City? = null, debounce: Boolean = false) {
+        catalogJob?.cancel()
+        sectionJobs.values.forEach { it.cancel() }
+        sectionJobs.clear()
+        _uiState.update {
+            it.copy(
+                city = selectedCity,
+                query = null,
+                isLoading = true,
+                hasCatalogError = false,
+                sections = emptyList(),
+            )
+        }
+
+        catalogJob = viewModelScope.launch {
+            if (debounce) delay(SEARCH_DELAY_MS)
+            val city = selectedCity ?: when (val result = getProfileUseCase()) {
+                is ProfileResult.Success -> result.profile.city
                 is ProfileResult.Error -> {
-                    _uiState.value = FeedUiState.Error
+                    ensureActive()
+                    _uiState.update { it.copy(isLoading = false, hasCatalogError = true) }
                     return@launch
                 }
             }
+            ensureActive()
+            _uiState.update { it.copy(city = city) }
 
-            val result = getActivitiesUseCase(cityId = cityId, limit = 1, offset = 0)
-
-            _uiState.value = when (result) {
-                is ActivitiesResult.Success -> {
-                    val firstActivity = result.data.items.firstOrNull()
-                    if (firstActivity == null) {
-                        FeedUiState.Empty
-                    } else {
-                        FeedUiState.Content(firstActivity)
-                    }
+            val activeCategories = categories ?: when (val result = getCategoriesUseCase()) {
+                is CatalogResult.Success -> result.data.filter { it.isActive }
+                is CatalogResult.Error -> {
+                    ensureActive()
+                    _uiState.update { it.copy(isLoading = false, hasCatalogError = true) }
+                    return@launch
                 }
-                is ActivitiesResult.Error -> FeedUiState.Error
             }
+            ensureActive()
+            categories = activeCategories
+            val state = _uiState.value
+            val query = state.filters.toQuery(city.id, state.searchText)
+            val interestCategoryId = state.filters.interest?.categoryId
+            val sections = activeCategories.filter { interestCategoryId == null || it.id == interestCategoryId }
+            _uiState.value = state.copy(
+                isLoading = false,
+                query = query,
+                filterCategories = activeCategories,
+                sections = sections.map { FeedSection(it, FeedSectionContent.Loading) },
+            )
+            sections.forEach { loadSection(query, it) }
+        }
+    }
+
+    private fun loadSection(query: ActivityCatalogQuery, category: Category) {
+        updateSection(category.id, FeedSectionContent.Loading)
+        sectionJobs[category.id] = viewModelScope.launch {
+            val result = getActivitiesUseCase(
+                query = query,
+                categoryId = category.id,
+                limit = SECTION_LIMIT,
+                offset = 0,
+            )
+            ensureActive()
+            val content = when (result) {
+                is ActivitiesResult.Success -> FeedSectionContent.Loaded(result.data.items)
+                is ActivitiesResult.Error -> FeedSectionContent.Error
+            }
+            updateSection(category.id, content)
+        }
+    }
+
+    private fun updateSection(categoryId: Long, content: FeedSectionContent) {
+        _uiState.update { state ->
+            state.copy(sections = state.sections.map { section ->
+                if (section.category.id == categoryId) section.copy(content = content) else section
+            })
         }
     }
 }
 
-sealed interface FeedUiState {
-    data object Loading : FeedUiState
-    data object Empty : FeedUiState
-    data object Error : FeedUiState
-    data class Content(val activity: ActivityListItem) : FeedUiState
+internal data class FeedUiState(
+    val city: City? = null,
+    val isLoading: Boolean = true,
+    val hasCatalogError: Boolean = false,
+    val sections: List<FeedSection> = emptyList(),
+    val searchText: String = "",
+    val filters: ActivityFilters = ActivityFilters(),
+    val query: ActivityCatalogQuery? = null,
+    val filterCategories: List<Category> = emptyList(),
+)
+
+internal data class FeedSection(val category: Category, val content: FeedSectionContent)
+
+internal sealed interface FeedSectionContent {
+    data object Loading : FeedSectionContent
+    data object Error : FeedSectionContent
+    data class Loaded(val activities: List<ActivityListItem>) : FeedSectionContent
 }

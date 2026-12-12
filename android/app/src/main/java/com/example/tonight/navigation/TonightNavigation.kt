@@ -40,10 +40,14 @@ import com.example.tonight.feature.auth.presentation.registration.profile.CitySe
 import com.example.tonight.feature.auth.presentation.session.AuthSessionViewModel
 import com.example.tonight.feature.auth.presentation.session.RestoreSessionScreen
 import com.example.tonight.feature.auth.presentation.session.messageRes
+import com.example.tonight.feature.feed.presentation.category.CategoryRoute
+import com.example.tonight.feature.feed.presentation.category.CategoryScreen
+import com.example.tonight.feature.feed.presentation.category.CategoryViewModel
 import com.example.tonight.feature.feed.presentation.feed.ActivityDetailsScreen
 import com.example.tonight.feature.feed.presentation.feed.ActivityDetailsViewModel
 import com.example.tonight.feature.feed.presentation.feed.FeedScreen
 import com.example.tonight.feature.feed.presentation.feed.FeedViewModel
+import com.example.tonight.feature.feed.presentation.filters.ActivityDate
 import com.example.tonight.feature.profile.presentation.edit_interests.EditProfileInterestsScreen
 import com.example.tonight.feature.profile.presentation.edit_interests.EditProfileInterestsViewModel
 import com.example.tonight.feature.profile.presentation.edit_profile.EditProfileCommand
@@ -63,6 +67,9 @@ private data object MainGraph
 
 @Serializable
 private data object Feed
+
+@Serializable
+private data object FeedCityRoute
 
 @Serializable
 data class ActivityDetailsRoute(val activityId: Long)
@@ -161,12 +168,87 @@ fun TonightNavigation(authSessionViewModel: AuthSessionViewModel = hiltViewModel
                         FeedScreen(
                             uiState = feedState,
                             onRetry = feedViewModel::retry,
+                            onRetrySection = feedViewModel::retrySection,
+                            onSearchChanged = feedViewModel::changeSearch,
+                            onApplyFilters = feedViewModel::applyFilters,
+                            onSelectCity = {
+                                navController.navigate(FeedCityRoute) { launchSingleTop = true }
+                            },
+                            onOpenCategory = { category ->
+                                val city = feedState.city
+                                val query = feedState.query
+                                if (city != null && query != null) {
+                                    navController.navigate(
+                                        CategoryRoute(
+                                            categoryId = category.id,
+                                            categoryName = category.name,
+                                            cityName = city.name,
+                                            cityId = query.cityId,
+                                            search = query.search,
+                                            interestId = query.interestId?.toString(),
+                                            sort = query.sort,
+                                            startsFrom = query.startsFrom,
+                                            startsTo = query.startsTo,
+                                            interestName = feedState.filters.interest?.name,
+                                            relativeDate = when (feedState.filters.date) {
+                                                ActivityDate.Today -> "today"
+                                                ActivityDate.Weekend -> "weekend"
+                                                else -> null
+                                            },
+                                        )
+                                    ) { launchSingleTop = true }
+                                }
+                            },
                             onActivityClick = { activityId ->
                                 navController.navigate(ActivityDetailsRoute(activityId))
                             },
                             isLoggingOut = sessionState.value.isWorking,
                             errorMessage = sessionState.value.actionError?.let { stringResource(it.messageRes()) },
                             onLogout = authSessionViewModel::logout,
+                        )
+                    }
+                }
+                composable<FeedCityRoute> { entry ->
+                    if (accountState.value?.onboardingComplete == true) {
+                        val feedEntry = remember(entry) { navController.getBackStackEntry<Feed>() }
+                        val viewModel: FeedViewModel = hiltViewModel(feedEntry)
+                        val state = viewModel.uiState.collectAsStateWithLifecycle().value
+                        CitySelectionScreen(
+                            selectedCityId = state.city?.id,
+                            onBack = {
+                                if (navController.currentBackStackEntry == entry) {
+                                    navController.popBackStack()
+                                }
+                            },
+                            onCitySelected = { city ->
+                                if (navController.currentBackStackEntry == entry) {
+                                    viewModel.selectCity(city)
+                                    navController.popBackStack()
+                                }
+                            },
+                        )
+                    }
+                }
+                composable<CategoryRoute> { entry ->
+                    if (accountState.value?.onboardingComplete == true) {
+                        val viewModel = hiltViewModel<CategoryViewModel>(entry)
+                        val state = viewModel.uiState.collectAsStateWithLifecycle().value
+                        CategoryScreen(
+                            state = state,
+                            onBack = {
+                                if (navController.currentBackStackEntry == entry) {
+                                    navController.popBackStack()
+                                }
+                            },
+                            onRetry = viewModel::retry,
+                            onLoadMore = viewModel::loadMore,
+                            onSearchChanged = viewModel::changeSearch,
+                            onApplyFilters = viewModel::applyFilters,
+                            onActivityClick = { activityId ->
+                                navController.navigate(ActivityDetailsRoute(activityId)) {
+                                    launchSingleTop = true
+                                }
+                            },
                         )
                     }
                 }

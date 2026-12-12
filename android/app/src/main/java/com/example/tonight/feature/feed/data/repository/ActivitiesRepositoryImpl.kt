@@ -2,6 +2,7 @@ package com.example.tonight.feature.feed.data.repository
 
 import com.example.tonight.feature.feed.data.mapper.toEntity
 import com.example.tonight.feature.feed.data.remote.ActivitiesApi
+import com.example.tonight.feature.feed.domain.model.ActivityCatalogQuery
 import com.example.tonight.feature.feed.domain.model.ActivityPage
 import com.example.tonight.feature.feed.domain.model.ActivityParticipantsPage
 import com.example.tonight.feature.feed.domain.repository.ActivitiesRepository
@@ -20,14 +21,21 @@ class ActivitiesRepositoryImpl @Inject constructor(
 
     override suspend fun getActivities(
         accessToken: String,
-        cityId: Long,
+        query: ActivityCatalogQuery,
+        categoryId: Long,
         limit: Int,
         offset: Int
     ): ActivitiesResult {
         try {
             val response = activitiesApi.getActivities(
                 authorization = "Bearer $accessToken",
-                cityId = cityId,
+                cityId = query.cityId,
+                categoryId = categoryId,
+                search = query.search,
+                interestId = query.interestId,
+                sort = query.sort,
+                startsFrom = query.startsFrom,
+                startsTo = query.startsTo,
                 limit = limit,
                 offset = offset
             )
