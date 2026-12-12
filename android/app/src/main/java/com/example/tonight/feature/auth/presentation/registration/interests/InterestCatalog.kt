@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import com.example.tonight.R
 import com.example.tonight.feature.auth.domain.result.CatalogResult
 import com.example.tonight.feature.auth.presentation.components.AuthTextAction
+import com.example.tonight.ui.components.CategoryIllustration
 
 @Composable
 internal fun InterestCatalog(
@@ -71,10 +72,16 @@ private fun InterestCategoryContent(
     onCommand: (InterestSelectionCommand) -> Unit,
 ) {
     Column {
-        Text(
-            text = category.name,
-            style = MaterialTheme.typography.labelLarge,
-        )
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            CategoryIllustration(categoryName = category.name, modifier = Modifier.size(28.dp))
+            Text(
+                text = category.name,
+                style = MaterialTheme.typography.labelLarge,
+            )
+        }
         Spacer(modifier = Modifier.height(4.dp))
         when (val interests = category.interests) {
             InterestsState.Loading -> InterestLoading(

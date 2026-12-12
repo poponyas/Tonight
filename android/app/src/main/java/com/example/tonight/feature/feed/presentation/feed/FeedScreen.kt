@@ -1,10 +1,11 @@
-package com.example.tonight.feature.feed.presentation
+package com.example.tonight.feature.feed.presentation.feed
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -19,6 +20,9 @@ import com.example.tonight.R
 
 @Composable
 internal fun FeedScreen(
+    uiState: FeedUiState,
+    onRetry: () -> Unit,
+    onActivityClick: (Long) -> Unit,
     isLoggingOut: Boolean,
     errorMessage: String?,
     onLogout: () -> Unit,
@@ -28,7 +32,22 @@ internal fun FeedScreen(
             modifier = Modifier.fillMaxSize().safeDrawingPadding(),
             contentAlignment = Alignment.Center,
         ) {
-            Text(stringResource(R.string.feed_title), style = MaterialTheme.typography.titleLarge)
+            when (uiState) {
+                FeedUiState.Loading -> CircularProgressIndicator()
+                FeedUiState.Empty -> Text(stringResource(R.string.feed_empty))
+                FeedUiState.Error -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(stringResource(R.string.feed_load_error))
+                    TextButton(onClick = onRetry) {
+                        Text(stringResource(R.string.feed_retry))
+                    }
+                }
+                is FeedUiState.Content -> ActivityCard(
+                    activity = uiState.activity,
+                    onClick = {
+                        onActivityClick(uiState.activity.id)
+                    }
+                )
+            }
             Column(
                 modifier = Modifier.align(Alignment.BottomCenter).padding(16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,

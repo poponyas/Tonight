@@ -40,7 +40,10 @@ import com.example.tonight.feature.auth.presentation.registration.profile.CitySe
 import com.example.tonight.feature.auth.presentation.session.AuthSessionViewModel
 import com.example.tonight.feature.auth.presentation.session.RestoreSessionScreen
 import com.example.tonight.feature.auth.presentation.session.messageRes
-import com.example.tonight.feature.feed.presentation.FeedScreen
+import com.example.tonight.feature.feed.presentation.feed.ActivityDetailsScreen
+import com.example.tonight.feature.feed.presentation.feed.ActivityDetailsViewModel
+import com.example.tonight.feature.feed.presentation.feed.FeedScreen
+import com.example.tonight.feature.feed.presentation.feed.FeedViewModel
 import com.example.tonight.feature.profile.presentation.edit_interests.EditProfileInterestsScreen
 import com.example.tonight.feature.profile.presentation.edit_interests.EditProfileInterestsViewModel
 import com.example.tonight.feature.profile.presentation.edit_profile.EditProfileCommand
@@ -60,6 +63,9 @@ private data object MainGraph
 
 @Serializable
 private data object Feed
+
+@Serializable
+data class ActivityDetailsRoute(val activityId: Long)
 
 @Serializable
 private data object ProfileRoute
@@ -150,12 +156,31 @@ fun TonightNavigation(authSessionViewModel: AuthSessionViewModel = hiltViewModel
             navigation<MainGraph>(startDestination = Feed) {
                 composable<Feed> {
                     if (accountState.value?.onboardingComplete == true) {
+                        val feedViewModel = hiltViewModel<FeedViewModel>()
+                        val feedState = feedViewModel.uiState.collectAsStateWithLifecycle().value
                         FeedScreen(
+                            uiState = feedState,
+                            onRetry = feedViewModel::retry,
+                            onActivityClick = { activityId ->
+                                navController.navigate(ActivityDetailsRoute(activityId))
+                            },
                             isLoggingOut = sessionState.value.isWorking,
                             errorMessage = sessionState.value.actionError?.let { stringResource(it.messageRes()) },
                             onLogout = authSessionViewModel::logout,
                         )
                     }
+                }
+                composable<ActivityDetailsRoute> { entry ->
+                    val viewModel = hiltViewModel<ActivityDetailsViewModel>(entry)
+                    val state = viewModel.uiState.collectAsStateWithLifecycle().value
+
+                    val participants = viewModel.participants.collectAsStateWithLifecycle().value
+                    ActivityDetailsScreen(
+                        state = state,
+                        participants = participants,
+                        currentUserId = accountState.value?.userId,
+                        onLoadParticipants = viewModel::loadParticipants,
+                    )
                 }
                 composable<ProfileRoute> {
                     if (accountState.value?.onboardingComplete == true) {

@@ -23,6 +23,7 @@ internal fun ProfileAvatar(
     imageSource: String?,
     initialStyle: TextStyle,
     modifier: Modifier = Modifier,
+    initials: String = displayName.trim().take(1).uppercase(),
 ) {
     val colors = MaterialTheme.colorScheme
     var imageLoaded by remember(imageSource) { mutableStateOf(false) }
@@ -35,7 +36,7 @@ internal fun ProfileAvatar(
     ) {
         Box(contentAlignment = Alignment.Center) {
             if (!imageLoaded) {
-                Text(text = displayName.trim().take(1).uppercase(), style = initialStyle)
+                Text(text = initials, style = initialStyle)
             }
             if (imageSource != null) {
                 AsyncImage(
