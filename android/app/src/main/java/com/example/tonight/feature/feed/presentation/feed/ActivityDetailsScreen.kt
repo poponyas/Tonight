@@ -14,7 +14,11 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBackIos
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -34,6 +38,7 @@ import com.example.tonight.R
 import com.example.tonight.feature.feed.domain.model.ActivityDetails
 import com.example.tonight.feature.feed.domain.model.ActivityParticipant
 import com.example.tonight.feature.profile.presentation.components.ProfileAvatar
+import com.example.tonight.ui.components.CategoryIllustration
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.UUID
@@ -43,22 +48,34 @@ internal fun ActivityDetailsScreen(
     state: ActivityDetailsUiState,
     participants: ActivityParticipantsUiState,
     currentUserId: UUID?,
+    onBack: () -> Unit,
+    onRetry: () -> Unit,
     onLoadParticipants: () -> Unit,
 ) {
-    Box(
-        modifier = Modifier.fillMaxSize().safeDrawingPadding(),
-        contentAlignment = Alignment.Center,
-    ) {
-        when (state) {
-            ActivityDetailsUiState.Loading -> CircularProgressIndicator()
-            ActivityDetailsUiState.NotFound -> Text(stringResource(R.string.activity_details_not_found))
-            ActivityDetailsUiState.Error -> Text(stringResource(R.string.activity_details_load_error))
-            is ActivityDetailsUiState.Content -> ActivityDetailsContent(
-                details = state.details,
-                participants = participants,
-                currentUserId = currentUserId,
-                onLoadParticipants = onLoadParticipants,
+    Column(modifier = Modifier.fillMaxSize().safeDrawingPadding()) {
+        IconButton(onClick = onBack) {
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.ArrowBackIos,
+                contentDescription = stringResource(R.string.auth_code_back),
             )
+        }
+        Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+            when (state) {
+                ActivityDetailsUiState.Loading -> CircularProgressIndicator()
+                ActivityDetailsUiState.NotFound -> Text(stringResource(R.string.activity_details_not_found))
+                ActivityDetailsUiState.Error -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(stringResource(R.string.activity_details_load_error))
+                    TextButton(onClick = onRetry) {
+                        Text(stringResource(R.string.feed_retry))
+                    }
+                }
+                is ActivityDetailsUiState.Content -> ActivityDetailsContent(
+                    details = state.details,
+                    participants = participants,
+                    currentUserId = currentUserId,
+                    onLoadParticipants = onLoadParticipants,
+                )
+            }
         }
     }
 }
@@ -85,6 +102,10 @@ private fun ActivityDetailsContent(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        CategoryIllustration(
+            categoryName = details.categoryName,
+            modifier = Modifier.size(160.dp).align(Alignment.CenterHorizontally),
+        )
         Text(details.title, style = MaterialTheme.typography.headlineSmall)
         Text(details.categoryName)
         Text(

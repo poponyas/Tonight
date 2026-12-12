@@ -2,8 +2,9 @@ package com.example.tonight.feature.feed.domain.usecase
 
 import com.example.tonight.feature.auth.domain.session.SessionManager
 import com.example.tonight.feature.feed.domain.model.ActivityCatalogQuery
+import com.example.tonight.feature.feed.domain.model.ActivityPage
 import com.example.tonight.feature.feed.domain.repository.ActivitiesRepository
-import com.example.tonight.feature.feed.domain.result.ActivitiesResult
+import com.example.tonight.feature.feed.domain.result.ActivityResult
 import javax.inject.Inject
 
 class GetActivitiesUseCase @Inject constructor(
@@ -16,9 +17,9 @@ class GetActivitiesUseCase @Inject constructor(
         categoryId: Long,
         limit: Int,
         offset: Int,
-    ): ActivitiesResult {
-        val accessToken = sessionManager.currentAccessToken()
-            ?: return ActivitiesResult.Error.Unauthorized
-        return activitiesRepository.getActivities(accessToken, query, categoryId, limit, offset)
+    ): ActivityResult<ActivityPage> {
+        return sessionManager.requestWithAccessToken(ActivityResult.Error.Unauthorized) { accessToken ->
+            activitiesRepository.getActivities(accessToken, query, categoryId, limit, offset)
+        }
     }
 }

@@ -6,7 +6,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
 import com.example.tonight.feature.feed.domain.model.ActivityCatalogQuery
 import com.example.tonight.feature.feed.domain.model.ActivityListItem
-import com.example.tonight.feature.feed.domain.result.ActivitiesResult
+import com.example.tonight.feature.feed.domain.result.ActivityResult
 import com.example.tonight.feature.feed.domain.usecase.GetActivitiesUseCase
 import com.example.tonight.feature.feed.presentation.filters.ActivityFilters
 import com.example.tonight.feature.feed.presentation.filters.SEARCH_DELAY_MS
@@ -96,23 +96,16 @@ internal class CategoryViewModel @Inject constructor(
             // The input can change without altering the trimmed search sent to the server.
             val current = _uiState.value
             _uiState.value = when (result) {
-                is ActivitiesResult.Success -> {
+                is ActivityResult.Success -> {
                     val page = result.data
-                    val nextOffset = page.offset.toLong() + page.limit
-                    if (page.offset != offset || (page.hasMore &&
-                            (page.items.isEmpty() || nextOffset <= offset || nextOffset > Int.MAX_VALUE))
-                    ) {
-                        current.copy(isLoading = false, hasError = true)
-                    } else {
-                        current.copy(
-                            items = (state.items + page.items).distinctBy { it.id },
-                            nextOffset = if (page.hasMore) nextOffset.toInt() else null,
-                            isLoading = false,
-                            hasError = false,
-                        )
-                    }
+                    current.copy(
+                        items = (state.items + page.items).distinctBy { it.id },
+                        nextOffset = if (page.hasMore) page.offset + page.limit else null,
+                        isLoading = false,
+                        hasError = false,
+                    )
                 }
-                is ActivitiesResult.Error -> current.copy(isLoading = false, hasError = true)
+                is ActivityResult.Error -> current.copy(isLoading = false, hasError = true)
             }
         }
     }

@@ -4,5 +4,5 @@ data class ActivityParticipantsPage(
     val items: List<ActivityParticipant>,
     val limit: Int,
     val offset: Int,
-    val hasMore: Boolean,
+    val hasMore: Boolean
 )

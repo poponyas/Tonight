@@ -8,7 +8,7 @@ import com.example.tonight.feature.auth.domain.result.CatalogResult
 import com.example.tonight.feature.auth.domain.usecase.GetCategoriesUseCase
 import com.example.tonight.feature.feed.domain.model.ActivityCatalogQuery
 import com.example.tonight.feature.feed.domain.model.ActivityListItem
-import com.example.tonight.feature.feed.domain.result.ActivitiesResult
+import com.example.tonight.feature.feed.domain.result.ActivityResult
 import com.example.tonight.feature.feed.domain.usecase.GetActivitiesUseCase
 import com.example.tonight.feature.feed.presentation.filters.ActivityFilters
 import com.example.tonight.feature.feed.presentation.filters.SEARCH_DELAY_MS
@@ -23,6 +23,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+import kotlin.time.Duration.Companion.milliseconds
 
 private const val SECTION_LIMIT = 5
 
@@ -39,6 +40,7 @@ class FeedViewModel @Inject constructor(
     private var catalogJob: Job? = null
     private val sectionJobs = mutableMapOf<Long, Job>()
     private var categories: List<Category>? = null
+    private var cityOverridden = false
 
     init {
         load()
@@ -46,7 +48,12 @@ class FeedViewModel @Inject constructor(
 
     fun selectCity(city: City) {
         if (city.id == _uiState.value.city?.id) return
+        cityOverridden = true
         load(city)
+    }
+
+    fun onProfileCityChanged(city: City) {
+        if (!cityOverridden && city != _uiState.value.city) load(city)
     }
 
     fun changeSearch(text: String) {
@@ -87,7 +94,7 @@ class FeedViewModel @Inject constructor(
         }
 
         catalogJob = viewModelScope.launch {
-            if (debounce) delay(SEARCH_DELAY_MS)
+            if (debounce) delay(SEARCH_DELAY_MS.milliseconds)
             val city = selectedCity ?: when (val result = getProfileUseCase()) {
                 is ProfileResult.Success -> result.profile.city
                 is ProfileResult.Error -> {
@@ -112,7 +119,8 @@ class FeedViewModel @Inject constructor(
             val state = _uiState.value
             val query = state.filters.toQuery(city.id, state.searchText)
             val interestCategoryId = state.filters.interest?.categoryId
-            val sections = activeCategories.filter { interestCategoryId == null || it.id == interestCategoryId }
+            val sections =
+                activeCategories.filter { interestCategoryId == null || it.id == interestCategoryId }
             _uiState.value = state.copy(
                 isLoading = false,
                 query = query,
@@ -134,8 +142,8 @@ class FeedViewModel @Inject constructor(
             )
             ensureActive()
             val content = when (result) {
-                is ActivitiesResult.Success -> FeedSectionContent.Loaded(result.data.items)
-                is ActivitiesResult.Error -> FeedSectionContent.Error
+                is ActivityResult.Success -> FeedSectionContent.Loaded(result.data.items)
+                is ActivityResult.Error -> FeedSectionContent.Error
             }
             updateSection(category.id, content)
         }

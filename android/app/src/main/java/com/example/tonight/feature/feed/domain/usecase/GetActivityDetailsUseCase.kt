@@ -1,8 +1,9 @@
 package com.example.tonight.feature.feed.domain.usecase
 
 import com.example.tonight.feature.auth.domain.session.SessionManager
+import com.example.tonight.feature.feed.domain.model.ActivityDetails
 import com.example.tonight.feature.feed.domain.repository.ActivitiesRepository
-import com.example.tonight.feature.feed.domain.result.ActivityDetailsResult
+import com.example.tonight.feature.feed.domain.result.ActivityResult
 import javax.inject.Inject
 
 class GetActivityDetailsUseCase @Inject constructor(
@@ -10,9 +11,9 @@ class GetActivityDetailsUseCase @Inject constructor(
     private val sessionManager: SessionManager
 ) {
 
-    suspend operator fun invoke(activityId: Long): ActivityDetailsResult {
-        val accessToken = sessionManager.currentAccessToken()
-            ?: return ActivityDetailsResult.Error.Unauthorized
-        return repository.getActivity(accessToken, activityId)
+    suspend operator fun invoke(activityId: Long): ActivityResult<ActivityDetails> {
+        return sessionManager.requestWithAccessToken(ActivityResult.Error.Unauthorized) { accessToken ->
+            repository.getActivity(accessToken, activityId)
+        }
     }
 }

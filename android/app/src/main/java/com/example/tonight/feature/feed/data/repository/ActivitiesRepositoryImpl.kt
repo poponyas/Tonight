@@ -3,20 +3,20 @@ package com.example.tonight.feature.feed.data.repository
 import com.example.tonight.feature.feed.data.mapper.toEntity
 import com.example.tonight.feature.feed.data.remote.ActivitiesApi
 import com.example.tonight.feature.feed.domain.model.ActivityCatalogQuery
+import com.example.tonight.feature.feed.domain.model.ActivityDetails
 import com.example.tonight.feature.feed.domain.model.ActivityPage
 import com.example.tonight.feature.feed.domain.model.ActivityParticipantsPage
 import com.example.tonight.feature.feed.domain.repository.ActivitiesRepository
-import com.example.tonight.feature.feed.domain.result.ActivitiesResult
-import com.example.tonight.feature.feed.domain.result.ActivityDetailsResult
-import com.example.tonight.feature.feed.domain.result.ActivityParticipantsResult
+import com.example.tonight.feature.feed.domain.result.ActivityResult
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import retrofit2.Response
 import java.io.IOException
 import java.time.format.DateTimeParseException
 import javax.inject.Inject
 
 class ActivitiesRepositoryImpl @Inject constructor(
-    private val activitiesApi: ActivitiesApi
+    private val activitiesApi: ActivitiesApi,
 ) : ActivitiesRepository {
 
     override suspend fun getActivities(
@@ -24,10 +24,10 @@ class ActivitiesRepositoryImpl @Inject constructor(
         query: ActivityCatalogQuery,
         categoryId: Long,
         limit: Int,
-        offset: Int
-    ): ActivitiesResult {
-        try {
-            val response = activitiesApi.getActivities(
+        offset: Int,
+    ): ActivityResult<ActivityPage> = activityRequest(
+        call = {
+            activitiesApi.getActivities(
                 authorization = "Bearer $accessToken",
                 cityId = query.cityId,
                 categoryId = categoryId,
@@ -37,111 +37,102 @@ class ActivitiesRepositoryImpl @Inject constructor(
                 startsFrom = query.startsFrom,
                 startsTo = query.startsTo,
                 limit = limit,
-                offset = offset
+                offset = offset,
             )
-            if (response.code() != 200) {
-                return response.errorBody().use {
-                    when (response.code()) {
-                        400 -> ActivitiesResult.Error.InvalidRequest
-                        401 -> ActivitiesResult.Error.Unauthorized
-                        in 500..599 -> ActivitiesResult.Error.Server
-                        else -> ActivitiesResult.Error.InvalidResponse
-                    }
-                }
-            }
-            val body = response.body() ?: return ActivitiesResult.Error.InvalidResponse
-            return ActivitiesResult.Success(
-                ActivityPage(
-                    items = body.items.map { it.toEntity() },
-                    limit = body.limit,
-                    offset = body.offset,
-                    hasMore = body.hasMore,
-                )
+        },
+        map = { body ->
+            validatePage(limit, offset, body.limit, body.offset, body.items.size, body.hasMore)
+            ActivityPage(
+                items = body.items.map { it.toEntity() },
+                limit = body.limit,
+                offset = body.offset,
+                hasMore = body.hasMore,
             )
-        } catch (_: IllegalArgumentException) {
-            return ActivitiesResult.Error.InvalidResponse
-        } catch (_: DateTimeParseException) {
-            return ActivitiesResult.Error.InvalidResponse
-        } catch (_: IOException) {
-            currentCoroutineContext().ensureActive()
-            return ActivitiesResult.Error.Connection
-        }
-    }
+        },
+    )
 
     override suspend fun getActivity(
         accessToken: String,
         activityId: Long,
-    ): ActivityDetailsResult {
-        return try {
-            val response = activitiesApi.getActivity(
+    ): ActivityResult<ActivityDetails> = activityRequest(
+        call = {
+            activitiesApi.getActivity(
                 authorization = "Bearer $accessToken",
                 activityId = activityId,
             )
-            if (response.code() != 200) {
-                return response.errorBody().use {
-                    when (response.code()) {
-                        400 -> ActivityDetailsResult.Error.InvalidRequest
-                        401 -> ActivityDetailsResult.Error.Unauthorized
-                        404 -> ActivityDetailsResult.Error.NotFound
-                        in 500..599 -> ActivityDetailsResult.Error.Server
-                        else -> ActivityDetailsResult.Error.InvalidResponse
-                    }
-                }
-            }
-
-            val body = response.body() ?: return ActivityDetailsResult.Error.InvalidResponse
-            ActivityDetailsResult.Success(body.toEntity())
-        } catch (_: IllegalArgumentException) {
-            ActivityDetailsResult.Error.InvalidResponse
-        } catch (_: DateTimeParseException) {
-            ActivityDetailsResult.Error.InvalidResponse
-        } catch (_: IOException) {
-            currentCoroutineContext().ensureActive()
-            ActivityDetailsResult.Error.Connection
-        }
-    }
+        },
+        map = { it.toEntity() },
+    )
 
     override suspend fun getActivityParticipants(
         accessToken: String,
         activityId: Long,
         limit: Int,
         offset: Int,
-    ): ActivityParticipantsResult {
-        return try {
-            val response = activitiesApi.getActivityParticipants(
+    ): ActivityResult<ActivityParticipantsPage> = activityRequest(
+        call = {
+            activitiesApi.getActivityParticipants(
                 authorization = "Bearer $accessToken",
                 activityId = activityId,
                 limit = limit,
                 offset = offset,
             )
+        },
+        map = { body ->
+            validatePage(limit, offset, body.limit, body.offset, body.items.size, body.hasMore)
+            ActivityParticipantsPage(
+                items = body.items.map { it.toEntity() },
+                limit = body.limit,
+                offset = body.offset,
+                hasMore = body.hasMore,
+            )
+        },
+    )
+
+    private fun validatePage(
+        requestedLimit: Int,
+        requestedOffset: Int,
+        limit: Int,
+        offset: Int,
+        itemCount: Int,
+        hasMore: Boolean,
+    ) {
+        require(limit == requestedLimit && offset == requestedOffset)
+        require(itemCount <= limit)
+        require(!hasMore || (itemCount == limit && offset <= Int.MAX_VALUE - limit))
+    }
+
+    private suspend fun <T : Any, R> activityRequest(
+        call: suspend () -> Response<T>,
+        map: (T) -> R,
+    ): ActivityResult<R> {
+        return try {
+            val response = call()
+
             if (response.code() != 200) {
-                return response.errorBody().use {
-                    when (response.code()) {
-                        400 -> ActivityParticipantsResult.Error.InvalidRequest
-                        401 -> ActivityParticipantsResult.Error.Unauthorized
-                        404 -> ActivityParticipantsResult.Error.NotFound
-                        in 500..599 -> ActivityParticipantsResult.Error.Server
-                        else -> ActivityParticipantsResult.Error.InvalidResponse
-                    }
+                response.errorBody()?.close()
+
+                return when (response.code()) {
+                    400 -> ActivityResult.Error.InvalidRequest
+                    401 -> ActivityResult.Error.Unauthorized
+                    404 -> ActivityResult.Error.NotFound
+                    in 500..599 -> ActivityResult.Error.Server
+                    else -> ActivityResult.Error.InvalidResponse
                 }
             }
 
-            val body = response.body() ?: return ActivityParticipantsResult.Error.InvalidResponse
-            ActivityParticipantsResult.Success(
-                ActivityParticipantsPage(
-                    items = body.items.map { it.toEntity() },
-                    limit = body.limit,
-                    offset = body.offset,
-                    hasMore = body.hasMore,
-                )
-            )
+            val body = response.body()
+                ?: return ActivityResult.Error.InvalidResponse
+
+            ActivityResult.Success(map(body))
+
         } catch (_: IllegalArgumentException) {
-            ActivityParticipantsResult.Error.InvalidResponse
+            ActivityResult.Error.InvalidResponse
         } catch (_: DateTimeParseException) {
-            ActivityParticipantsResult.Error.InvalidResponse
+            ActivityResult.Error.InvalidResponse
         } catch (_: IOException) {
             currentCoroutineContext().ensureActive()
-            ActivityParticipantsResult.Error.Connection
+            ActivityResult.Error.Connection
         }
     }
 }
