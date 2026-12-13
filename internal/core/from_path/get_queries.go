@@ -45,6 +45,25 @@ func GetQueriesInt64(r *http.Request, name string) (*int64, error) {
 	return &value, nil
 }
 
+func GetQueriesInt32(r *http.Request, name string) (*int32, error) {
+	query := r.URL.Query()
+	if !query.Has(name) {
+		return nil, nil
+	}
+
+	value, err := strconv.ParseInt(query.Get(name), 10, 32)
+	if err != nil {
+		return nil, fmt.Errorf(
+			"query parameter %q must be a 32-bit integer: %w",
+			name,
+			core_errors.ErrInvalidRequest,
+		)
+	}
+
+	value32 := int32(value)
+	return &value32, nil
+}
+
 func GetQueriesString(r *http.Request, name string) (*string, error) {
 	query := r.URL.Query()
 	if !query.Has(name) {

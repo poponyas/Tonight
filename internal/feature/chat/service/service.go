@@ -4,10 +4,12 @@ import (
 	"context"
 
 	"github.com/google/uuid"
+	"github.com/poponyas/Tonight/internal/feature/chat/chatpb"
 )
 
 type ActivityChatService struct {
 	activityChatRepository ActivityChatRepository
+	chatServiceClient      chatpb.ChatServiceClient
 }
 
 type ActivityChatRepository interface {
@@ -20,8 +22,10 @@ type ActivityChatRepository interface {
 
 func NewActivityChatService(
 	activityChatRepository ActivityChatRepository,
+	chatServiceClient chatpb.ChatServiceClient,
 ) *ActivityChatService {
 	return &ActivityChatService{
 		activityChatRepository: activityChatRepository,
+		chatServiceClient:      chatServiceClient,
 	}
 }

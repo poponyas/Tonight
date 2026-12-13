@@ -28,6 +28,10 @@ import (
 	catalog_repository "github.com/poponyas/Tonight/internal/feature/catalog/repository"
 	catalog_service "github.com/poponyas/Tonight/internal/feature/catalog/service"
 	catalog_transport "github.com/poponyas/Tonight/internal/feature/catalog/transport"
+	"github.com/poponyas/Tonight/internal/feature/chat/chatpb"
+	activity_chat_repository "github.com/poponyas/Tonight/internal/feature/chat/repository"
+	activity_chat_service "github.com/poponyas/Tonight/internal/feature/chat/service"
+	activity_chat_transport "github.com/poponyas/Tonight/internal/feature/chat/transport"
 	profile_repository "github.com/poponyas/Tonight/internal/feature/profile/repository"
 	profile_service "github.com/poponyas/Tonight/internal/feature/profile/service"
 	profile_transport "github.com/poponyas/Tonight/internal/feature/profile/transport"
@@ -157,14 +161,6 @@ func run() error {
 	apiRouter.HandleFunc("GET /categories", catalogTransport.GetCategories)
 	apiRouter.HandleFunc("GET /interests", catalogTransport.GetInterests)
 
-	handler := core_middlewares.RequestID(
-		core_middlewares.Logger(logger)(
-			core_middlewares.Tracer(
-				core_middlewares.Recover(router),
-			),
-		),
-	)
-
 	// --------------------------------------------------------------------------------------------
 
 	// ------------------------------------- PROFILES ---------------------------------------------
@@ -195,20 +191,29 @@ func run() error {
 
 	// ------------------------------------- ACTIVITIES -------------------------------------------
 
-	recommendationAddress := os.Getenv("RECOMMENDATION_GRPC_ADDR")
-	if recommendationAddress == "" {
-		recommendationAddress = "127.0.0.1:50051"
+	grpcAddr := os.Getenv("RECOMMENDATION_GRPC_ADDR")
+	if grpcAddr == "" {
+		grpcAddr = "127.0.0.1:50051"
 	}
-	recommendationConn, err := grpc.NewClient(recommendationAddress, grpc.WithTransportCredentials(insecure.NewCredentials()))
+
+	grpcConn, err := grpc.NewClient(grpcAddr, grpc.WithTransportCredentials(insecure.NewCredentials()))
 	if err != nil {
-		return fmt.Errorf("initialize recommendation client: %w", err)
+		return fmt.Errorf("initialize chat and recommendation gRPC connection: %w", err)
 	}
-	defer recommendationConn.Close()
+	defer grpcConn.Close()
+
+	chatService := activity_chat_service.NewActivityChatService(
+		activity_chat_repository.NewActivityChatRepository(pool),
+		chatpb.NewChatServiceClient(grpcConn),
+	)
+	chatTransport := activity_chat_transport.NewHTTPActivityChatTransport(chatService, authService)
+	apiRouter.Handle("GET /activities/{activity_id}/chat/messages", core_middlewares.Auth(authService)(http.HandlerFunc(chatTransport.GetHistory)))
+	apiRouter.Handle("GET /activities/{activity_id}/chat/ws", core_middlewares.Auth(authService)(http.HandlerFunc(chatTransport.Connect)))
 
 	activitiesRepo := activities_repository.NewActivitiesRepository(pool)
 	recommendations := activities_service.NewRecommendationService(
 		activitiesRepo,
-		recommendationpb.NewRecommendationServiceClient(recommendationConn),
+		recommendationpb.NewRecommendationServiceClient(grpcConn),
 	)
 	apiRouter.Handle("GET /activities/recommended", core_middlewares.Auth(authService)(activities_transport.RecommendationsHandler(recommendations)))
 
@@ -231,6 +236,13 @@ func run() error {
 
 	// --------------------------------------------------------------------------------------------
 
+	handler := core_middlewares.RequestID(
+		core_middlewares.Logger(logger)(
+			core_middlewares.Tracer(
+				core_middlewares.Recover(router),
+			),
+		),
+	)
 	server := &http.Server{
 		Addr:              address,
 		Handler:           handler,

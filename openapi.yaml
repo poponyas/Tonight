@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
-  title: Tonight — авторизация, справочники, профиль и встречи
-  version: 0.13.0
+  title: Tonight — авторизация, справочники, профиль, встречи и чат
+  version: 0.14.0
   description: |-
     Контракт для Android-разработчика: регистрация, вход, сессии, справочники, собственный профиль, встречи и участие.
     GET/PATCH /profile, PUT /profile/interests и PUT/DELETE /profile/avatar требуют Authorization: Bearer <access_token>.
@@ -12,7 +12,7 @@ info:
     При 204 не пытайтесь разобрать тело как JSON. Подтверждение кода само по себе не создаёт аккаунт и сессию.
 
     В запросах с JSON-телом неизвестные поля запрещены. Лимит JSON-тела — 1 048 576 байт, кроме вступления во встречу (1024 байта); для загрузки аватарки используется отдельный multipart-лимит. GET-запросы справочников используют query-параметры.
-    Все даты передаются как RFC 3339 с часовым поясом; ориентируйтесь на значения ответа, а не на фиксированные интервалы в UI.
+    Даты HTTP API передаются как RFC 3339 с часовым поясом, кроме created_at сообщений чата (строка PostgreSQL); ориентируйтесь на значения ответа, а не на фиксированные интервалы в UI.
     Сервер использует переданный X-Request-ID или создаёт новый, возвращает его в заголовке; сохраняйте его для диагностики ошибок.
     Для POST-операций регистрации, входа и refresh Authorization не требуется. Регистрационный токен передаётся в JSON.
     GET /auth/session и POST /auth/logout требуют Authorization: Bearer <access_token>; refresh-токен для них не подходит.
@@ -29,6 +29,8 @@ info:
     GET /activities/me возвращает личные встречи; GET /activities/{activity_id}/participants — страницу подтверждённых участников с именами и аватарками.
 
     Восстановление пароля: POST /auth/password-reset/start → код из письма → POST /auth/password-reset/complete → обычный login. Authorization не требуется.
+
+    Чат встречи: GET /activities/{activity_id}/chat/messages — история, GET /activities/{activity_id}/chat/ws — WebSocket. Доступ только при confirmed-участии, включая организатора.
 
     Примеры токенов и идентификаторов предназначены только для документации.
 servers:
@@ -57,6 +59,8 @@ tags:
   description: Создание, поиск, просмотр, редактирование и логическая отмена встреч.
 - name: Участие
   description: Собственное участие, добровольная очередь ожидания и выход.
+- name: Чат
+  description: История сообщений и WebSocket через Go API к C++ gRPC-сервису.
 paths:
   /auth/registration/start:
     post:
@@ -1681,8 +1685,326 @@ paths:
           $ref: '#/components/responses/InternalError'
         '404':
           $ref: '#/components/responses/ActivityNotFound'
+  /activities/{activity_id}/chat/messages:
+    parameters:
+    - $ref: '#/components/parameters/ActivityID'
+    get:
+      tags:
+      - Чат
+      summary: Получить историю чата встречи
+      operationId: getActivityChatHistory
+      description: 'Доступен организатору и подтверждённым участникам: требуется действующий confirmed-эпизод. Ожидающий,
+        вышедший пользователь и пользователь без участия получают 403. Неизвестная встреча также возвращает 403. После
+        отмены встречи участие прекращается и доступ закрывается. Само наступление времени окончания не закрывает
+        чат при сохранённом confirmed-эпизоде. Сообщения идут от новых к старым по id DESC. Первый запрос — без before_id
+        или с before_id=0; следующие страницы — с next_before_id, пока has_more=true. Курсор исключающий: возвращаются
+        сообщения с id < before_id. Пустая история возвращает messages=[]. Ошибка или недоступность gRPC-сервиса истории
+        в текущей реализации возвращает 500.'
+      x-implementation-status: implemented
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: before_id
+        in: query
+        description: Исключающий курсор сообщения. 0 или отсутствие параметра — последняя страница истории.
+        schema:
+          type: integer
+          format: int64
+          minimum: 0
+          default: 0
+        example: 101
+      - name: limit
+        in: query
+        description: Размер страницы. Отсутствие параметра или 0 означает 50. Пустое значение, отрицательное число
+          и значение больше 100 возвращают 400.
+        schema:
+          type: integer
+          format: int32
+          minimum: 0
+          maximum: 100
+          default: 50
+        example: 50
+      responses:
+        '200':
+          description: История сообщений. total не возвращается.
+          headers: &id003
+            X-Request-ID: &id002
+              $ref: '#/components/headers/RequestID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChatHistoryResponse'
+              examples:
+                page:
+                  value:
+                    messages:
+                    - &id001
+                      id: 101
+                      user_id: 88b98b46-9e83-4d69-b2b9-3c9cebf8355f
+                      room_id: 42
+                      text: Всем привет!
+                      created_at: '2030-01-15 15:00:00+00'
+                    has_more: true
+                    next_before_id: 101
+                empty:
+                  value:
+                    messages: []
+                    has_more: false
+                    next_before_id: 0
+        '400':
+          $ref: '#/components/responses/ActivityBadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/ChatForbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /activities/{activity_id}/chat/ws:
+    parameters:
+    - $ref: '#/components/parameters/ActivityID'
+    get:
+      tags:
+      - Чат
+      summary: Открыть WebSocket чата встречи
+      operationId: connectActivityChat
+      description: 'WebSocket-подключение к ws://{host}:{port}/api/v1/activities/{activity_id}/chat/ws; при HTTPS
+        используйте wss. Android передаёт Authorization: Bearer <access_token> в заголовке начального HTTP-запроса.
+        Токен в query не поддерживается. Используйте WebSocket-клиент, который формирует Upgrade/Connection/Sec-WebSocket-Key/Sec-WebSocket-Version;
+        обычный GET возвращает 400. Swagger UI не заменяет WebSocket-клиент.
+
+
+        Доступ имеют организатор и confirmed-участники. До HTTP Upgrade сервер проверяет доступ и ожидает подтверждение
+        подключения от C++ не более 5 секунд. После 101 сервер отправляет {"type":"joined"}. Затем клиент отправляет
+        текстовые WebSocket-сообщения с JSON {"text":"Всем привет!"}. user_id и room_id определяет сервер. История
+        автоматически не присылается: её запрашивают через GET /chat/messages.
+
+
+        Вход: только текстовые сообщения UTF-8, непустой после TrimSpace текст, не более 4000 символов и 16000 байт
+        текста. Неизвестные JSON-поля запрещены. Лимит всего JSON-сообщения — 32768 байт. Сервер присылает события
+        joined, message или error. Сохранённое сообщение рассылается участникам, включая автора. Событие error от
+        C++ (например, message_blocked) не закрывает соединение.
+
+
+        Сервер отправляет Ping каждые 25 секунд. Клиент должен отвечать Pong; отсутствие обновления read deadline
+        в течение 60 секунд приводит к разрыву соединения. Сессия и confirmed-участие проверяются перед отправкой
+        сообщения и каждые 25 секунд. После выхода, отмены встречи, logout, сброса пароля либо истечения access-токена
+        соединение закрывается при следующей проверке. После HTTP refresh откройте новое соединение с новым access-токеном.
+        Проверка доступа и сохранение сообщения в C++ не образуют общую транзакцию.
+
+
+        Коды закрытия: 1000 — обычное закрытие клиентом; 1001 — отмена контекста; 1003 — двоичное сообщение; 1008
+        — неверное сообщение или потеря доступа; 1009 — превышен лимит 32768 байт; 1011 — ошибка потока или соединения,
+        включая тайм-аут чтения. Close frame может не дойти при сетевом разрыве.
+
+
+        При наличии Origin действует стандартная same-origin проверка Gorilla: чужой Origin отклоняется с HTTP 403.
+        Нативный Android-клиент может не передавать Origin. Ошибки до Upgrade возвращаются как HTTP; после Upgrade
+        используются события и WebSocket Close. OpenAPI описывает HTTP handshake; схемы кадров приведены в x-websocket.'
+      x-implementation-status: implemented
+      security:
+      - bearerAuth: []
+      x-websocket:
+        clientMessage:
+          $ref: '#/components/schemas/ChatSendMessage'
+        serverMessage:
+          $ref: '#/components/schemas/ChatServerEvent'
+        examples:
+          send:
+            text: Всем привет!
+          joined:
+            type: joined
+          message:
+            type: message
+            message: *id001
+          error:
+            type: error
+            error:
+              error: message_blocked
+              message: Message contains a blocked word
+        maxMessageBytes: 32768
+        pingIntervalSeconds: 25
+        pongTimeoutSeconds: 60
+        closeCodes:
+          '1000': Connection closed
+          '1001': Connection closed
+          '1003': Only text messages are supported
+          '1008': Chat access denied / Invalid chat message
+          '1009': Message is too large
+          '1011': Chat connection interrupted
+      responses:
+        '101':
+          description: Switching Protocols. Далее идёт двунаправленный поток WebSocket, не JSON-тело HTTP-ответа.
+          headers:
+            Upgrade:
+              schema:
+                type: string
+                enum:
+                - websocket
+            Connection:
+              schema:
+                type: string
+              example: Upgrade
+            Sec-WebSocket-Accept:
+              schema:
+                type: string
+            X-Request-ID: *id002
+        '400':
+          description: Некорректный ID или запрос без WebSocket Upgrade; ошибка handshake. При ошибке Gorilla тело
+            может быть text/plain.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorMessage'
+            text/plain:
+              schema:
+                type: string
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: Нет confirmed-участия (в том числе неизвестная встреча), либо Origin не прошёл проверку. При
+            запрете участия возвращается chat_forbidden в JSON; при отклонении Origin — text/plain.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorMessage'
+              example:
+                error: chat_forbidden
+                message: chat is available only to confirmed participants
+            text/plain:
+              schema:
+                type: string
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          description: gRPC-сервис недоступен, истёк срок подключения или не получено подтверждение вступления.
+          headers: *id003
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorMessage'
+              example:
+                error: service_unavailable
+                message: service temporarily unavailable
 components:
   schemas:
+    ChatMessage:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - user_id
+      - room_id
+      - text
+      - created_at
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: Идентификатор сохранённого сообщения и курсор истории.
+        user_id:
+          type: string
+          format: uuid
+        room_id:
+          type: integer
+          format: int64
+          description: ID встречи.
+        text:
+          type: string
+        created_at:
+          type: string
+          description: Время создания из C++/PostgreSQL. Текущая реализация передаёт строку без нормализации к RFC 3339.
+          example: '2030-01-15 15:00:00+00'
+    ChatHistoryResponse:
+      type: object
+      additionalProperties: false
+      required:
+      - messages
+      - has_more
+      - next_before_id
+      properties:
+        messages:
+          type: array
+          items:
+            $ref: '#/components/schemas/ChatMessage'
+          description: От новых к старым по ID, при отсутствии сообщений — [].
+        has_more:
+          type: boolean
+        next_before_id:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Курсор следующей страницы, если has_more=true; иначе 0.
+    ChatSendMessage:
+      type: object
+      additionalProperties: false
+      required:
+      - text
+      properties:
+        text:
+          type: string
+          minLength: 1
+          maxLength: 4000
+          description: Не должен состоять только из пробельных символов. Дополнительно ограничен 16000 байтами UTF-8.
+    ChatJoinedEvent:
+      type: object
+      additionalProperties: false
+      required:
+      - type
+      properties:
+        type:
+          type: string
+          enum:
+          - joined
+    ChatMessageEvent:
+      type: object
+      additionalProperties: false
+      required:
+      - type
+      - message
+      properties:
+        type:
+          type: string
+          enum:
+          - message
+        message:
+          $ref: '#/components/schemas/ChatMessage'
+    ChatErrorEvent:
+      type: object
+      additionalProperties: false
+      required:
+      - type
+      - error
+      properties:
+        type:
+          type: string
+          enum:
+          - error
+        error:
+          type: object
+          additionalProperties: false
+          required:
+          - error
+          - message
+          properties:
+            error:
+              type: string
+              enum:
+              - message_blocked
+              - invalid_message
+              - chat_error
+            message:
+              type: string
+    ChatServerEvent:
+      oneOf:
+      - $ref: '#/components/schemas/ChatJoinedEvent'
+      - $ref: '#/components/schemas/ChatMessageEvent'
+      - $ref: '#/components/schemas/ChatErrorEvent'
+      discriminator:
+        propertyName: type
+        mapping:
+          joined: '#/components/schemas/ChatJoinedEvent'
+          message: '#/components/schemas/ChatMessageEvent'
+          error: '#/components/schemas/ChatErrorEvent'
     PasswordResetStartRequest:
       type: object
       additionalProperties: false
@@ -2863,6 +3185,18 @@ components:
         type: string
         format: uuid
   responses:
+    ChatForbidden:
+      description: Нет действующего confirmed-участия во встрече. Неизвестная встреча также возвращает 403.
+      headers:
+        X-Request-ID:
+          $ref: '#/components/headers/RequestID'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorMessage'
+          example:
+            error: chat_forbidden
+            message: chat is available only to confirmed participants
     BadRequest:
       description: Неверный JSON, неизвестные поля, несовместимые типы или недопустимые входные значения.
       headers:

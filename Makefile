@@ -31,3 +31,8 @@ generate-chat:
 		--go-grpc_out=internal/feature/chat/chatpb \
 		--go-grpc_opt=paths=source_relative \
 		chat.proto
+
+.PHONY: run
+
+run: env-up
+	go run ./cmd/tonight
