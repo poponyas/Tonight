@@ -4,6 +4,24 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 @Serializable
+class CreateActivityRequestDto(
+    @SerialName("title") val title: String,
+    @SerialName("description") val description: String? = null,
+    @SerialName("city_id") val cityId: Long,
+    @SerialName("category_id") val categoryId: Long,
+    @SerialName("interest_ids") val interestIds: List<Long> = emptyList(),
+    @SerialName("location_text") val locationText: String,
+    @SerialName("starts_at") val startsAt: String,
+    @SerialName("ends_at") val endsAt: String? = null,
+    @SerialName("capacity") val capacity: Int,
+)
+
+@Serializable
+class CreatedActivityResponseDto(
+    @SerialName("id") val id: Long,
+)
+
+@Serializable
 class ActivityListItemResponseDto(
     @SerialName("id") val id: Long,
     @SerialName("title") val title: String,
@@ -70,4 +88,14 @@ class ActivityParticipantsPageResponseDto(
     @SerialName("limit") val limit: Int,
     @SerialName("offset") val offset: Int,
     @SerialName("has_more") val hasMore: Boolean,
+)
+
+@Serializable
+class JoinActivityRequestDto(
+    @SerialName("allow_waitlist") val allowWaitlist: Boolean,
+)
+
+@Serializable
+class ActivityRegistrationResponseDto(
+    @SerialName("state") val state: String,
 )

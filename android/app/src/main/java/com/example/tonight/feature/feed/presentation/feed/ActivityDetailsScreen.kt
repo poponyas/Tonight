@@ -16,6 +16,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBackIos
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -25,8 +26,10 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -39,6 +42,8 @@ import com.example.tonight.feature.feed.domain.model.ActivityDetails
 import com.example.tonight.feature.feed.domain.model.ActivityParticipant
 import com.example.tonight.feature.profile.presentation.components.ProfileAvatar
 import com.example.tonight.ui.components.CategoryIllustration
+import kotlinx.coroutines.delay
+import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.UUID
@@ -50,14 +55,29 @@ internal fun ActivityDetailsScreen(
     currentUserId: UUID?,
     onBack: () -> Unit,
     onRetry: () -> Unit,
+    onRefresh: () -> Unit,
     onLoadParticipants: () -> Unit,
+    onParticipationClick: () -> Unit,
+    onConfirmParticipationChange: () -> Unit,
+    onDismissParticipationDialog: () -> Unit,
 ) {
     Column(modifier = Modifier.fillMaxSize().safeDrawingPadding()) {
-        IconButton(onClick = onBack) {
-            Icon(
-                imageVector = Icons.AutoMirrored.Filled.ArrowBackIos,
-                contentDescription = stringResource(R.string.auth_code_back),
-            )
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            IconButton(onClick = onBack) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.ArrowBackIos,
+                    contentDescription = stringResource(R.string.auth_code_back),
+                )
+            }
+            if (state is ActivityDetailsUiState.Content) {
+                IconButton(onClick = onRefresh, enabled = !state.isBusy) {
+                    if (state.isRefreshing) {
+                        CircularProgressIndicator(modifier = Modifier.size(24.dp))
+                    } else {
+                        Icon(Icons.Default.Refresh, stringResource(R.string.activity_details_refresh))
+                    }
+                }
+            }
         }
         Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
             when (state) {
@@ -69,25 +89,61 @@ internal fun ActivityDetailsScreen(
                         Text(stringResource(R.string.feed_retry))
                     }
                 }
-                is ActivityDetailsUiState.Content -> ActivityDetailsContent(
-                    details = state.details,
-                    participants = participants,
-                    currentUserId = currentUserId,
-                    onLoadParticipants = onLoadParticipants,
-                )
+                is ActivityDetailsUiState.Content -> {
+                    val status = activityDetailsStatus(state.details, currentUserId)
+                    ActivityDetailsContent(
+                        state = state,
+                        status = status,
+                        participants = participants,
+                        currentUserId = currentUserId,
+                        onLoadParticipants = onLoadParticipants,
+                        onParticipationClick = onParticipationClick,
+                    )
+                    val dialog = state.participationDialog
+                    if (dialog != null) {
+                        if (status.allowsParticipation && currentUserId != null) {
+                            ParticipationConfirmationDialog(
+                                dialog = dialog,
+                                onConfirm = onConfirmParticipationChange,
+                                onDismiss = onDismissParticipationDialog,
+                            )
+                        } else {
+                            LaunchedEffect(dialog) { onDismissParticipationDialog() }
+                        }
+                    }
+                }
             }
         }
     }
 }
 
+@Composable
+private fun activityDetailsStatus(details: ActivityDetails, userId: UUID?): ActivityDetailsStatus {
+    val start = details.startsAt.toInstant()
+    val end = details.endInstant
+    val now by produceState(Instant.now(), start, end) {
+        value = Instant.now()
+        for (boundary in listOf(start, end)) {
+            if (boundary.isAfter(value)) {
+                delay((boundary.toEpochMilli() - Instant.now().toEpochMilli() + 1).coerceAtLeast(1))
+                value = Instant.now()
+            }
+        }
+    }
+    return details.statusFor(userId, now)
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ActivityDetailsContent(
-    details: ActivityDetails,
+    state: ActivityDetailsUiState.Content,
+    status: ActivityDetailsStatus,
     participants: ActivityParticipantsUiState,
     currentUserId: UUID?,
     onLoadParticipants: () -> Unit,
+    onParticipationClick: () -> Unit,
 ) {
+    val details = state.details
     var showParticipants by rememberSaveable { mutableStateOf(false) }
     val locale = LocalConfiguration.current.locales[0]
     val zone = ZoneId.systemDefault()
@@ -118,6 +174,7 @@ private fun ActivityDetailsContent(
             Text(description)
         }
         Text(stringResource(R.string.activity_card_places, details.availablePlaces, details.capacity))
+        ParticipationActions(state, status, currentUserId != null, onParticipationClick)
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,

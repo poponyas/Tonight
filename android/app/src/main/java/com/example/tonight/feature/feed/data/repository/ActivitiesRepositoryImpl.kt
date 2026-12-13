@@ -1,11 +1,19 @@
 package com.example.tonight.feature.feed.data.repository
 
+import com.example.tonight.core.network.parseErrorCode
+import com.example.tonight.feature.feed.data.mapper.toActivityParticipation
 import com.example.tonight.feature.feed.data.mapper.toEntity
 import com.example.tonight.feature.feed.data.remote.ActivitiesApi
+import com.example.tonight.feature.feed.data.remote.ActivitiesPageResponseDto
+import com.example.tonight.feature.feed.data.remote.CreateActivityRequestDto
+import com.example.tonight.feature.feed.data.remote.JoinActivityRequestDto
 import com.example.tonight.feature.feed.domain.model.ActivityCatalogQuery
 import com.example.tonight.feature.feed.domain.model.ActivityDetails
 import com.example.tonight.feature.feed.domain.model.ActivityPage
 import com.example.tonight.feature.feed.domain.model.ActivityParticipantsPage
+import com.example.tonight.feature.feed.domain.model.ActivityParticipation
+import com.example.tonight.feature.feed.domain.model.MyActivitiesScope
+import com.example.tonight.feature.feed.domain.model.NewActivity
 import com.example.tonight.feature.feed.domain.repository.ActivitiesRepository
 import com.example.tonight.feature.feed.domain.result.ActivityResult
 import kotlinx.coroutines.currentCoroutineContext
@@ -18,6 +26,30 @@ import javax.inject.Inject
 class ActivitiesRepositoryImpl @Inject constructor(
     private val activitiesApi: ActivitiesApi,
 ) : ActivitiesRepository {
+
+    override suspend fun createActivity(
+        accessToken: String,
+        activity: NewActivity,
+    ): ActivityResult<Long> = activityRequest(
+        successCode = 201,
+        call = {
+            activitiesApi.createActivity(
+                authorization = "Bearer $accessToken",
+                request = CreateActivityRequestDto(
+                    title = activity.title,
+                    description = activity.description,
+                    cityId = activity.cityId,
+                    categoryId = activity.categoryId,
+                    interestIds = activity.interestIds,
+                    locationText = activity.locationText,
+                    startsAt = activity.startsAt.toInstant().toString(),
+                    endsAt = activity.endsAt?.toInstant()?.toString(),
+                    capacity = activity.capacity,
+                ),
+            )
+        },
+        map = { requireNotNull(it.body()).id.also { id -> require(id > 0) } },
+    )
 
     override suspend fun getActivities(
         accessToken: String,
@@ -40,15 +72,29 @@ class ActivitiesRepositoryImpl @Inject constructor(
                 offset = offset,
             )
         },
-        map = { body ->
-            validatePage(limit, offset, body.limit, body.offset, body.items.size, body.hasMore)
-            ActivityPage(
-                items = body.items.map { it.toEntity() },
-                limit = body.limit,
-                offset = body.offset,
-                hasMore = body.hasMore,
+        map = { requireNotNull(it.body()).toPage(limit, offset) },
+    )
+
+    override suspend fun getMyActivities(
+        accessToken: String,
+        scope: MyActivitiesScope,
+        limit: Int,
+        offset: Int,
+    ): ActivityResult<ActivityPage> = activityRequest(
+        call = {
+            activitiesApi.getMyActivities(
+                authorization = "Bearer $accessToken",
+                scope = when (scope) {
+                    MyActivitiesScope.Confirmed -> "confirmed"
+                    MyActivitiesScope.Organized -> "organized"
+                    MyActivitiesScope.Waitlisted -> "waitlisted"
+                    MyActivitiesScope.History -> "history"
+                },
+                limit = limit,
+                offset = offset,
             )
         },
+        map = { requireNotNull(it.body()).toPage(limit, offset) },
     )
 
     override suspend fun getActivity(
@@ -61,7 +107,7 @@ class ActivitiesRepositoryImpl @Inject constructor(
                 activityId = activityId,
             )
         },
-        map = { it.toEntity() },
+        map = { requireNotNull(it.body()).toEntity() },
     )
 
     override suspend fun getActivityParticipants(
@@ -78,7 +124,8 @@ class ActivitiesRepositoryImpl @Inject constructor(
                 offset = offset,
             )
         },
-        map = { body ->
+        map = { response ->
+            val body = requireNotNull(response.body())
             validatePage(limit, offset, body.limit, body.offset, body.items.size, body.hasMore)
             ActivityParticipantsPage(
                 items = body.items.map { it.toEntity() },
@@ -88,6 +135,46 @@ class ActivitiesRepositoryImpl @Inject constructor(
             )
         },
     )
+
+    override suspend fun joinActivity(
+        accessToken: String,
+        activityId: Long,
+        allowWaitlist: Boolean,
+    ): ActivityResult<ActivityParticipation> = activityRequest(
+        successCode = 201,
+        call = {
+            activitiesApi.joinActivity(
+                authorization = "Bearer $accessToken",
+                activityId = activityId,
+                request = JoinActivityRequestDto(allowWaitlist),
+            )
+        },
+        map = { requireNotNull(it.body()).state.toActivityParticipation() },
+    )
+
+    override suspend fun leaveActivity(
+        accessToken: String,
+        activityId: Long,
+    ): ActivityResult<Unit> = activityRequest(
+        successCode = 204,
+        call = {
+            activitiesApi.leaveActivity(
+                authorization = "Bearer $accessToken",
+                activityId = activityId,
+            )
+        },
+        map = {},
+    )
+
+    private fun ActivitiesPageResponseDto.toPage(requestedLimit: Int, requestedOffset: Int): ActivityPage {
+        validatePage(requestedLimit, requestedOffset, limit, offset, items.size, hasMore)
+        return ActivityPage(
+            items = items.map { it.toEntity() },
+            limit = limit,
+            offset = offset,
+            hasMore = hasMore,
+        )
+    }
 
     private fun validatePage(
         requestedLimit: Int,
@@ -103,28 +190,42 @@ class ActivitiesRepositoryImpl @Inject constructor(
     }
 
     private suspend fun <T : Any, R> activityRequest(
+        successCode: Int = 200,
         call: suspend () -> Response<T>,
-        map: (T) -> R,
+        map: (Response<T>) -> R,
     ): ActivityResult<R> {
         return try {
             val response = call()
 
-            if (response.code() != 200) {
-                response.errorBody()?.close()
-
-                return when (response.code()) {
-                    400 -> ActivityResult.Error.InvalidRequest
-                    401 -> ActivityResult.Error.Unauthorized
-                    404 -> ActivityResult.Error.NotFound
-                    in 500..599 -> ActivityResult.Error.Server
-                    else -> ActivityResult.Error.InvalidResponse
+            if (response.code() != successCode) {
+                return response.errorBody().use { body ->
+                    when (response.code()) {
+                        400 -> ActivityResult.Error.InvalidRequest
+                        401 -> ActivityResult.Error.Unauthorized
+                        404 -> ActivityResult.Error.NotFound
+                        409 -> when (parseErrorCode(body?.string())) {
+                            "waitlist_required" -> ActivityResult.Error.WaitlistRequired
+                            "schedule_conflict" -> ActivityResult.Error.ScheduleConflict
+                            "already_registered" -> ActivityResult.Error.AlreadyRegistered
+                            "activity_started" -> ActivityResult.Error.ActivityStarted
+                            "activity_cancelled" -> ActivityResult.Error.ActivityCancelled
+                            else -> ActivityResult.Error.Conflict
+                        }
+                        422 -> when (parseErrorCode(body?.string())) {
+                            "invalid_category" -> ActivityResult.Error.InvalidCategory
+                            "invalid_city" -> ActivityResult.Error.InvalidCity
+                            "invalid_interests" -> ActivityResult.Error.InvalidInterests
+                            "invalid_starts_at" -> ActivityResult.Error.InvalidStartsAt
+                            "invalid_ends_at" -> ActivityResult.Error.InvalidEndsAt
+                            else -> ActivityResult.Error.InvalidInput
+                        }
+                        in 500..599 -> ActivityResult.Error.Server
+                        else -> ActivityResult.Error.InvalidResponse
+                    }
                 }
             }
 
-            val body = response.body()
-                ?: return ActivityResult.Error.InvalidResponse
-
-            ActivityResult.Success(map(body))
+            ActivityResult.Success(map(response))
 
         } catch (_: IllegalArgumentException) {
             ActivityResult.Error.InvalidResponse
