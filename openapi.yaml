@@ -1,10 +1,10 @@
 openapi: 3.0.3
 info:
   title: Tonight — авторизация, справочники, профиль, встречи и чат
-  version: 0.14.0
+  version: 0.15.0
   description: |-
-    Контракт для Android-разработчика: регистрация, вход, сессии, справочники, собственный профиль, встречи и участие.
-    GET/PATCH /profile, PUT /profile/interests и PUT/DELETE /profile/avatar требуют Authorization: Bearer <access_token>.
+    Контракт для Android-разработчика: регистрация, вход, сессии, справочники, профили, удаление аккаунта, встречи, участие и чат.
+    Все маршруты профиля, включая GET /profiles/{user_id} и DELETE /profile/account, требуют Authorization: Bearer <access_token>.
 
     Реализованы четыре POST-маршрута регистрации (start, verify, resend, complete), POST /auth/login и защищённый GET /auth/session.
 
@@ -54,7 +54,7 @@ tags:
 - name: Справочники
   description: Города, категории и интересы для заполнения профиля.
 - name: Профиль
-  description: Просмотр и изменение собственного профиля и выбранных интересов.
+  description: Просмотр профилей, изменение собственного профиля и интересов, аватарка и удаление аккаунта.
 - name: Встречи
   description: Создание, поиск, просмотр, редактирование и логическая отмена встреч.
 - name: Участие
@@ -969,6 +969,122 @@ paths:
       description: 'Передайте хотя бы одно поле. display_name и city_id не допускают
         null. bio: null очищает описание; отсутствие поля сохраняет прежнее значение.
         Имя обрезается по краям. Интересы изменяются отдельным PUT-запросом.'
+  /profiles/{user_id}:
+    get:
+      tags:
+      - Профиль
+      summary: Посмотреть профиль пользователя по ID
+      operationId: getOtherProfile
+      description: 'Доступно любому авторизованному пользователю. user_id — UUID владельца просматриваемого профиля;
+        его можно получить из списка участников встречи. Можно передать и собственный ID. Совместное участие во встрече
+        не требуется.
+
+
+        Ответ имеет тот же формат, что GET /profile: имя, город, описание, выбранные интересы, время изменения и временная
+        ссылка на аватарку. Email, пароль, данные сессий и отдельное поле ключа S3 не возвращаются. Интересы упорядочены
+        по ID; ранее выбранные неактивные интересы сохраняются в ответе. При отсутствии интересов возвращается [],
+        при отсутствии аватарки avatar_url и avatar_url_expires_at равны null. Для обновления истёкшей ссылки повторите
+        запрос.
+
+
+        Несуществующий профиль либо профиль удалённого аккаунта возвращает 404. Неверный UUID или нулевой UUID возвращает
+        400. Ошибка БД или формирования ссылки на аватарку возвращает 500.'
+      x-implementation-status: implemented
+      security:
+      - bearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/ProfileUserID'
+      responses:
+        '200':
+          description: Профиль указанного действующего пользователя.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProfileResponse'
+              example:
+                user_id: 88b98b46-9e83-4d69-b2b9-3c9cebf8355f
+                display_name: Алексей
+                city:
+                  id: 1
+                  name: Москва
+                  region_name: Москва
+                bio: Люблю прогулки и настольные игры
+                updated_at: '2030-01-10T10:00:00Z'
+                interests:
+                - id: 1
+                  name: Настольные игры
+                  category_id: 1
+                  is_active: true
+                avatar_url: null
+                avatar_url_expires_at: null
+        '400':
+          description: Некорректный UUID пути или нулевой UUID.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorMessage'
+              examples:
+                invalid_uuid:
+                  value:
+                    error: invalid_path_value
+                    message: invalid path value
+                nil_uuid:
+                  value:
+                    error: invalid_request
+                    message: Invalid request body
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/ProfileNotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /profile/account:
+    delete:
+      tags:
+      - Профиль
+      summary: Удалить собственный аккаунт
+      operationId: deleteAccount
+      description: 'Требуется access-токен текущей сессии. ID пользователя берётся из сессии; тело запроса и user_id
+        не требуются. Удаляется аккаунт целиком, а не только сведения профиля.
+
+
+        В одной транзакции PostgreSQL будущие неотменённые встречи организатора отменяются с причиной account_deleted,
+        а их действующие эпизоды участия — с причиной activity_cancelled. Действующее участие и ожидание пользователя
+        в будущих чужих встречах прекращаются с причиной account_deleted; при освобождении места проверяется продвижение
+        первого ожидающего по правилам FIFO. Начавшиеся и прошедшие встречи этим действием не отменяются.
+
+
+        Отзываются все сессии аккаунта, удаляются профиль, выбранные интересы и попытки регистрации с этим email.
+        В users сохраняется ID и устанавливается deleted_at; email и password_hash очищаются. Прежний email можно
+        использовать для новой регистрации. Встречи, эпизоды участия и сообщения чата сохраняются как история; строки
+        пользователя физически не удаляются.
+
+
+        После успешной транзакции сервер пытается удалить прежнюю аватарку из S3. Ошибка этой очистки записывается
+        в лог и не отменяет удаление аккаунта: ответ остаётся 204.
+
+
+        Успех — 204 без тела. Android должен удалить локально сохранённые access/refresh-токены и перейти к экрану
+        входа. Прежние токены больше не дают доступ; повторный DELETE с прежним access-токеном возвращает 401.'
+      x-implementation-status: implemented
+      security:
+      - bearerAuth: []
+      responses:
+        '204':
+          description: Аккаунт логически удалён, все его сессии отозваны. Тело ответа отсутствует.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
   /profile/interests:
     put:
       tags:
@@ -3062,6 +3178,15 @@ components:
           type: boolean
           description: Для следующей страницы передайте offset + limit.
   parameters:
+    ProfileUserID:
+      name: user_id
+      in: path
+      required: true
+      description: Ненулевой UUID владельца просматриваемого профиля.
+      schema:
+        type: string
+        format: uuid
+      example: 88b98b46-9e83-4d69-b2b9-3c9cebf8355f
     ActivityID:
       name: activity_id
       in: path
@@ -3185,6 +3310,18 @@ components:
         type: string
         format: uuid
   responses:
+    ProfileNotFound:
+      description: Профиль отсутствует или аккаунт пользователя удалён.
+      headers:
+        X-Request-ID:
+          $ref: '#/components/headers/RequestID'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorMessage'
+          example:
+            error: profile_not_found
+            message: profile not found
     ChatForbidden:
       description: Нет действующего confirmed-участия во встрече. Неизвестная встреча также возвращает 403.
       headers:
