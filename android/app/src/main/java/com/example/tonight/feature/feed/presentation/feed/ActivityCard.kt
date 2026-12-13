@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.dp
 import com.example.tonight.R
 import com.example.tonight.feature.feed.domain.model.ActivityListItem
 import com.example.tonight.ui.components.CategoryIllustration
+import java.time.OffsetDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
@@ -28,12 +29,6 @@ internal fun ActivityCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val locale = LocalConfiguration.current.locales[0]
-    val datePattern = stringResource(R.string.activity_card_start_format)
-    val startLabel = activity.startsAt.atZoneSameInstant(ZoneId.systemDefault())
-        .format(DateTimeFormatter.ofPattern(datePattern, locale))
-    val hasPlaces = activity.availablePlaces > 0
-
     Card(
         onClick = onClick,
         modifier = modifier
@@ -52,24 +47,34 @@ internal fun ActivityCard(
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                text = startLabel,
+                text = activityStartLabel(activity.startsAt),
                 style = MaterialTheme.typography.bodySmall,
             )
-            Surface(
-                shape = CircleShape,
-                color = if (hasPlaces) Color(0xFFE5F2DF) else Color(0xFFECE8E4),
-                contentColor = if (hasPlaces) Color(0xFF175321) else Color(0xFF45413D),
-            ) {
-                Text(
-                    text = stringResource(
-                        R.string.activity_card_places,
-                        activity.availablePlaces,
-                        activity.capacity,
-                    ),
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                    style = MaterialTheme.typography.labelMedium,
-                )
-            }
+            ActivityPlaces(activity.availablePlaces, activity.capacity)
         }
+    }
+}
+
+@Composable
+internal fun activityStartLabel(startsAt: OffsetDateTime): String {
+    val locale = LocalConfiguration.current.locales[0]
+    val datePattern = stringResource(R.string.activity_card_start_format)
+    return startsAt.atZoneSameInstant(ZoneId.systemDefault())
+        .format(DateTimeFormatter.ofPattern(datePattern, locale))
+}
+
+@Composable
+internal fun ActivityPlaces(availablePlaces: Long, capacity: Int) {
+    val hasPlaces = availablePlaces > 0
+    Surface(
+        shape = CircleShape,
+        color = if (hasPlaces) Color(0xFFE5F2DF) else Color(0xFFECE8E4),
+        contentColor = if (hasPlaces) Color(0xFF175321) else Color(0xFF45413D),
+    ) {
+        Text(
+            text = stringResource(R.string.activity_card_places, availablePlaces, capacity),
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+            style = MaterialTheme.typography.labelMedium,
+        )
     }
 }

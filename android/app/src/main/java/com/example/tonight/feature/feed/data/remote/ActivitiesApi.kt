@@ -1,12 +1,21 @@
 package com.example.tonight.feature.feed.data.remote
 
 import retrofit2.Response
+import retrofit2.http.Body
+import retrofit2.http.DELETE
 import retrofit2.http.GET
 import retrofit2.http.Header
+import retrofit2.http.POST
 import retrofit2.http.Path
 import retrofit2.http.Query
 
 interface ActivitiesApi {
+
+    @POST("activities")
+    suspend fun createActivity(
+        @Header("Authorization") authorization: String,
+        @Body request: CreateActivityRequestDto,
+    ): Response<CreatedActivityResponseDto>
 
     @GET("activities")
     suspend fun getActivities(
@@ -22,6 +31,14 @@ interface ActivitiesApi {
         @Query("offset") offset: Int? = null
     ): Response<ActivitiesPageResponseDto>
 
+    @GET("activities/me")
+    suspend fun getMyActivities(
+        @Header("Authorization") authorization: String,
+        @Query("scope") scope: String,
+        @Query("limit") limit: Int,
+        @Query("offset") offset: Int,
+    ): Response<ActivitiesPageResponseDto>
+
     @GET("activities/{activity_id}")
     suspend fun getActivity(
         @Header("Authorization") authorization: String,
@@ -35,4 +52,17 @@ interface ActivitiesApi {
         @Query("limit") limit: Int? = null,
         @Query("offset") offset: Int? = null,
     ): Response<ActivityParticipantsPageResponseDto>
+
+    @POST("activities/{activity_id}/registrations")
+    suspend fun joinActivity(
+        @Header("Authorization") authorization: String,
+        @Path("activity_id") activityId: Long,
+        @Body request: JoinActivityRequestDto,
+    ): Response<ActivityRegistrationResponseDto>
+
+    @DELETE("activities/{activity_id}/registrations/me")
+    suspend fun leaveActivity(
+        @Header("Authorization") authorization: String,
+        @Path("activity_id") activityId: Long,
+    ): Response<Unit>
 }

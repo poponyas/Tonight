@@ -10,6 +10,7 @@ import com.example.tonight.feature.feed.domain.model.ActivityCatalogQuery
 import com.example.tonight.feature.feed.domain.model.ActivityListItem
 import com.example.tonight.feature.feed.domain.result.ActivityResult
 import com.example.tonight.feature.feed.domain.usecase.GetActivitiesUseCase
+import com.example.tonight.feature.feed.presentation.ActivityCatalogUpdates
 import com.example.tonight.feature.feed.presentation.filters.ActivityFilters
 import com.example.tonight.feature.feed.presentation.filters.SEARCH_DELAY_MS
 import com.example.tonight.feature.profile.domain.result.ProfileResult
@@ -32,6 +33,7 @@ class FeedViewModel @Inject constructor(
     private val getActivitiesUseCase: GetActivitiesUseCase,
     private val getProfileUseCase: GetProfileUseCase,
     private val getCategoriesUseCase: GetCategoriesUseCase,
+    catalogUpdates: ActivityCatalogUpdates,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(FeedUiState())
@@ -44,6 +46,17 @@ class FeedViewModel @Inject constructor(
 
     init {
         load()
+        viewModelScope.launch {
+            catalogUpdates.changes.collect { change ->
+                val state = _uiState.value
+                val query = state.query ?: return@collect
+                if (query.cityId != change.cityId) return@collect
+
+                val section = state.sections.firstOrNull { it.category.id == change.categoryId }
+                    ?: return@collect
+                loadSection(query, section.category, keepContent = section.content is FeedSectionContent.Loaded)
+            }
+        }
     }
 
     fun selectCity(city: City) {
@@ -131,8 +144,9 @@ class FeedViewModel @Inject constructor(
         }
     }
 
-    private fun loadSection(query: ActivityCatalogQuery, category: Category) {
-        updateSection(category.id, FeedSectionContent.Loading)
+    private fun loadSection(query: ActivityCatalogQuery, category: Category, keepContent: Boolean = false) {
+        sectionJobs[category.id]?.cancel()
+        if (!keepContent) updateSection(category.id, FeedSectionContent.Loading)
         sectionJobs[category.id] = viewModelScope.launch {
             val result = getActivitiesUseCase(
                 query = query,

@@ -40,6 +40,8 @@ import com.example.tonight.feature.auth.presentation.registration.profile.CitySe
 import com.example.tonight.feature.auth.presentation.session.AuthSessionViewModel
 import com.example.tonight.feature.auth.presentation.session.RestoreSessionScreen
 import com.example.tonight.feature.auth.presentation.session.messageRes
+import com.example.tonight.feature.feed.presentation.activity_form.ActivityFormScreen
+import com.example.tonight.feature.feed.presentation.activity_form.CreateActivityViewModel
 import com.example.tonight.feature.feed.presentation.category.CategoryRoute
 import com.example.tonight.feature.feed.presentation.category.CategoryScreen
 import com.example.tonight.feature.feed.presentation.category.CategoryViewModel
@@ -48,6 +50,8 @@ import com.example.tonight.feature.feed.presentation.feed.ActivityDetailsViewMod
 import com.example.tonight.feature.feed.presentation.feed.FeedScreen
 import com.example.tonight.feature.feed.presentation.feed.FeedViewModel
 import com.example.tonight.feature.feed.presentation.filters.ActivityDate
+import com.example.tonight.feature.feed.presentation.my_activities.MyActivitiesScreen
+import com.example.tonight.feature.feed.presentation.my_activities.MyActivitiesViewModel
 import com.example.tonight.feature.profile.presentation.edit_interests.EditProfileInterestsScreen
 import com.example.tonight.feature.profile.presentation.edit_interests.EditProfileInterestsViewModel
 import com.example.tonight.feature.profile.presentation.edit_profile.EditProfileCommand
@@ -67,6 +71,15 @@ private data object MainGraph
 
 @Serializable
 private data object Feed
+
+@Serializable
+private data object MyActivitiesRoute
+
+@Serializable
+private data object CreateActivityRoute
+
+@Serializable
+private data object CreateActivityCityRoute
 
 @Serializable
 private data object FeedCityRoute
@@ -108,6 +121,7 @@ fun TonightNavigation(authSessionViewModel: AuthSessionViewModel = hiltViewModel
     val currentDestination = navController.currentBackStackEntryAsState().value?.destination
     val currentTab = when {
         currentDestination?.hasRoute<Feed>() == true -> MainTab.Feed
+        currentDestination?.hasRoute<MyActivitiesRoute>() == true -> MainTab.MyActivities
         currentDestination?.hasRoute<ProfileRoute>() == true -> MainTab.Profile
         currentDestination?.hasRoute<SettingsRoute>() == true -> MainTab.Settings
         else -> null
@@ -123,6 +137,10 @@ fun TonightNavigation(authSessionViewModel: AuthSessionViewModel = hiltViewModel
                         if (tab != currentTab) {
                             when (tab) {
                                 MainTab.Feed -> navController.popBackStack<Feed>(inclusive = false)
+                                MainTab.MyActivities -> navController.navigate(MyActivitiesRoute) {
+                                    popUpTo<Feed>()
+                                    launchSingleTop = true
+                                }
                                 MainTab.Profile -> navController.navigate(ProfileRoute) {
                                     popUpTo<Feed>()
                                     launchSingleTop = true
@@ -254,6 +272,81 @@ fun TonightNavigation(authSessionViewModel: AuthSessionViewModel = hiltViewModel
                         )
                     }
                 }
+                composable<MyActivitiesRoute> { entry ->
+                    if (accountState.value?.onboardingComplete == true) {
+                        val viewModel = hiltViewModel<MyActivitiesViewModel>(entry)
+                        val state = viewModel.uiState.collectAsStateWithLifecycle().value
+                        MyActivitiesScreen(
+                            state = state,
+                            onScopeSelected = viewModel::selectScope,
+                            onActivityClick = { activityId ->
+                                navController.navigate(ActivityDetailsRoute(activityId)) {
+                                    launchSingleTop = true
+                                }
+                            },
+                            onLoadMore = viewModel::loadMore,
+                            onRefresh = viewModel::refresh,
+                            onRetry = viewModel::retry,
+                            onOpenFeed = { navController.popBackStack<Feed>(inclusive = false) },
+                            onCreateActivity = {
+                                navController.navigate(CreateActivityRoute) { launchSingleTop = true }
+                            },
+                        )
+                    }
+                }
+                composable<CreateActivityRoute> { entry ->
+                    val viewModel = hiltViewModel<CreateActivityViewModel>(entry)
+                    val state = viewModel.uiState.collectAsStateWithLifecycle().value
+                    val activityId = state.savedActivityId
+                    val onBack = {
+                        if (!viewModel.uiState.value.isLocked && navController.currentBackStackEntry == entry) {
+                            navController.popBackStack()
+                        }
+                    }
+
+                    BackHandler(enabled = state.isLocked) {}
+                    LaunchedEffect(activityId) {
+                        if (activityId != null && navController.currentBackStackEntry == entry) {
+                            navController.navigate(ActivityDetailsRoute(activityId)) {
+                                popUpTo<CreateActivityRoute> { inclusive = true }
+                                launchSingleTop = true
+                            }
+                        }
+                    }
+                    ActivityFormScreen(
+                        title = R.string.activity_create_title,
+                        submitLabel = R.string.activity_create,
+                        state = state,
+                        onDraftChange = viewModel::updateDraft,
+                        onSelectCity = {
+                            if (!viewModel.uiState.value.isLocked && navController.currentBackStackEntry == entry) {
+                                navController.navigate(CreateActivityCityRoute) { launchSingleTop = true }
+                            }
+                        },
+                        onRetryCity = viewModel::loadProfileCity,
+                        onRetryCategories = viewModel::loadCategories,
+                        onRetryInterests = viewModel::retryInterests,
+                        onSubmit = viewModel::submit,
+                        onBack = onBack,
+                    )
+                }
+                composable<CreateActivityCityRoute> { entry ->
+                    val formEntry = remember(entry) { navController.getBackStackEntry<CreateActivityRoute>() }
+                    val viewModel = hiltViewModel<CreateActivityViewModel>(formEntry)
+                    val state = viewModel.uiState.collectAsStateWithLifecycle().value
+                    CitySelectionScreen(
+                        selectedCityId = state.draft.city?.id,
+                        onBack = {
+                            if (navController.currentBackStackEntry == entry) navController.popBackStack()
+                        },
+                        onCitySelected = { city ->
+                            if (navController.currentBackStackEntry == entry) {
+                                viewModel.updateDraft { it.copy(city = city) }
+                                navController.popBackStack()
+                            }
+                        },
+                    )
+                }
                 composable<ActivityDetailsRoute> { entry ->
                     val viewModel = hiltViewModel<ActivityDetailsViewModel>(entry)
                     val state = viewModel.uiState.collectAsStateWithLifecycle().value
@@ -269,7 +362,13 @@ fun TonightNavigation(authSessionViewModel: AuthSessionViewModel = hiltViewModel
                             }
                         },
                         onRetry = viewModel::retryDetails,
+                        onRefresh = viewModel::refreshDetails,
                         onLoadParticipants = viewModel::loadParticipants,
+                        onParticipationClick = { viewModel.onParticipationClick(accountState.value?.userId) },
+                        onConfirmParticipationChange = {
+                            viewModel.confirmParticipationChange(accountState.value?.userId)
+                        },
+                        onDismissParticipationDialog = viewModel::dismissParticipationDialog,
                     )
                 }
                 composable<ProfileRoute> {

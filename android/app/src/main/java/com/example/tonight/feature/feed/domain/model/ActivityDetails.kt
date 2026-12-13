@@ -6,7 +6,9 @@ import java.util.UUID
 data class ActivityDetails(
     val id: Long,
     val organizerId: UUID,
+    val categoryId: Long,
     val categoryName: String,
+    val cityId: Long,
     val cityName: String,
     val title: String,
     val description: String?,
@@ -17,5 +19,5 @@ data class ActivityDetails(
     val cancelledAt: OffsetDateTime?,
     val confirmedCount: Long,
     val availablePlaces: Long,
-    val participationState: String?,
+    val participationState: ActivityParticipation?,
 )
