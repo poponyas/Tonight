@@ -38,18 +38,8 @@ func (s *ActivitiesService) JoinActivity(
 				return domain.Registration{}, core_errors.ErrAlreadyRegistered
 			}
 
-			activityEndsAt := data.Activity.StartsAt.Add(2 * time.Hour)
-			if data.Activity.EndsAt != nil {
-				activityEndsAt = *data.Activity.EndsAt
-			}
-			for _, interval := range data.Schedule {
-				intervalEndsAt := interval.StartsAt.Add(2 * time.Hour)
-				if interval.EndsAt != nil {
-					intervalEndsAt = *interval.EndsAt
-				}
-				if !data.Activity.StartsAt.After(intervalEndsAt) && !interval.StartsAt.After(activityEndsAt) {
-					return domain.Registration{}, core_errors.ErrScheduleConflict
-				}
+			if data.HasScheduleConflict {
+				return domain.Registration{}, core_errors.ErrScheduleConflict
 			}
 
 			availablePlaces := int64(data.Activity.Capacity) - data.ConfirmedCount

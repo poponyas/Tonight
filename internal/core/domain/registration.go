@@ -33,7 +33,7 @@ type JoinActivityData struct {
 	HasActiveRegistration bool
 	ConfirmedCount        int64
 	HasWaitlist           bool
-	Schedule              []ActivityInterval
+	HasScheduleConflict   bool
 }
 
 func NewRegistration(activityID int64, userID uuid.UUID, state RegistrationState) (Registration, error) {

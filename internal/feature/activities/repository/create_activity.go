@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/poponyas/Tonight/internal/core/domain"
 	core_errors "github.com/poponyas/Tonight/internal/core/errors"
+	core_postgres_pool "github.com/poponyas/Tonight/internal/core/repository/postgres"
 )
 
 func (r *ActivitiesRepository) CreateActivity(
@@ -33,6 +34,9 @@ func (r *ActivitiesRepository) CreateActivity(
 		defer rollbackCancel()
 		_ = tx.Rollback(rollbackCtx)
 	}()
+	if err := core_postgres_pool.SetAuditActor(ctx, tx, activity.OrganizerID); err != nil {
+		return domain.Activity{}, err
+	}
 
 	const lockOrganizerQuery = `
 		SELECT id FROM users

@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/poponyas/Tonight/internal/core/domain"
 	core_errors "github.com/poponyas/Tonight/internal/core/errors"
+	core_postgres_pool "github.com/poponyas/Tonight/internal/core/repository/postgres"
 )
 
 func (r *ActivitiesRepository) PatchActivity(
@@ -18,9 +19,10 @@ func (r *ActivitiesRepository) PatchActivity(
 	activityID int64,
 	userID uuid.UUID,
 	decide func(domain.PatchActivityData) (domain.Activity, error),
+	checkSchedule func(bool) error,
 ) (domain.Activity, error) {
-	if decide == nil {
-		return domain.Activity{}, fmt.Errorf("patch decision is required: %w", core_errors.ErrInvalidRequest)
+	if decide == nil || checkSchedule == nil {
+		return domain.Activity{}, fmt.Errorf("patch decision and schedule check are required: %w", core_errors.ErrInvalidRequest)
 	}
 	ctx, cancel := context.WithTimeout(ctx, r.pool.OpTimeout)
 	defer cancel()
@@ -34,6 +36,9 @@ func (r *ActivitiesRepository) PatchActivity(
 		defer rollbackCancel()
 		_ = tx.Rollback(rollbackCtx)
 	}()
+	if err := core_postgres_pool.SetAuditActor(ctx, tx, userID); err != nil {
+		return domain.Activity{}, err
+	}
 
 	const lockUserQuery = `
         SELECT id FROM users
@@ -105,31 +110,22 @@ func (r *ActivitiesRepository) PatchActivity(
 		return domain.Activity{}, fmt.Errorf("check other activity participants: %w", err)
 	}
 
-	const scheduleQuery = `
-        SELECT a.starts_at, a.ends_at
-        FROM registrations AS r
-        JOIN activities AS a ON a.id = r.activity_id
-        WHERE r.user_id = $1 AND r.state IN ('confirmed', 'waitlisted')
-          AND a.id <> $2 AND a.cancelled_at IS NULL
-    `
-	rows, err = tx.Query(ctx, scheduleQuery, userID, activityID)
-	if err != nil {
-		return domain.Activity{}, fmt.Errorf("query editing user schedule: %w", err)
-	}
-	data.Schedule, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (domain.ActivityInterval, error) {
-		var interval domain.ActivityInterval
-		err := row.Scan(&interval.StartsAt, &interval.EndsAt)
-		return interval, err
-	})
-	if err != nil {
-		return domain.Activity{}, fmt.Errorf("collect editing user schedule: %w", err)
-	}
 	updated, err := decide(data)
 	if err != nil {
 		return domain.Activity{}, fmt.Errorf("decide activity patch: %w", err)
 	}
 	if updated.ID != activity.ID || updated.OrganizerID != activity.OrganizerID || updated.CategoryID != activity.CategoryID {
 		return domain.Activity{}, errors.New("patch decision changes immutable activity identifiers")
+	}
+	const scheduleQuery = `
+        SELECT has_user_schedule_conflict($1, $2, $3, $4)
+    `
+	var hasScheduleConflict bool
+	if err := tx.QueryRow(ctx, scheduleQuery, userID, updated.StartsAt, updated.EndsAt, activityID).Scan(&hasScheduleConflict); err != nil {
+		return domain.Activity{}, fmt.Errorf("check editing user schedule: %w", err)
+	}
+	if err := checkSchedule(hasScheduleConflict); err != nil {
+		return domain.Activity{}, fmt.Errorf("check patched activity schedule: %w", err)
 	}
 
 	if updated.CityID != activity.CityID {

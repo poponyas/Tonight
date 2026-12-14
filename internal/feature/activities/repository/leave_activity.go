@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/poponyas/Tonight/internal/core/domain"
 	core_errors "github.com/poponyas/Tonight/internal/core/errors"
+	core_postgres_pool "github.com/poponyas/Tonight/internal/core/repository/postgres"
 )
 
 func (r *ActivitiesRepository) LeaveActivity(
@@ -34,6 +35,9 @@ func (r *ActivitiesRepository) LeaveActivity(
 		defer rollbackCancel()
 		_ = tx.Rollback(rollbackCtx)
 	}()
+	if err := core_postgres_pool.SetAuditActor(ctx, tx, userID); err != nil {
+		return err
+	}
 
 	const lockUserQuery = `SELECT id FROM users WHERE id=$1 AND deleted_at IS NULL FOR UPDATE`
 

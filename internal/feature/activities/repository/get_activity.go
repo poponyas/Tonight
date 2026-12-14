@@ -25,7 +25,7 @@ func (r *ActivitiesRepository) GetActivity(
 		       a.created_at, a.updated_at, c.name, ca.name,
 		       i.id, i.category_id, i.name, i.is_active,
 		       COALESCE(av.confirmed_count, 0),
-		       a.capacity - COALESCE(av.confirmed_count, 0) AS available_places,
+		       get_activity_available_places(a.id) AS available_places,
 		       own_registration.state
 		FROM activities AS a
 		JOIN cities AS c ON c.id = a.city_id
