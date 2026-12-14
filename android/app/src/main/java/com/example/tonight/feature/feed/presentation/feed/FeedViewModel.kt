@@ -54,7 +54,7 @@ class FeedViewModel @Inject constructor(
 
                 val section = state.sections.firstOrNull { it.category.id == change.categoryId }
                     ?: return@collect
-                loadSection(query, section.category, keepContent = section.content is FeedSectionContent.Loaded)
+                loadSection(query, section.category, cached = section.content as? FeedSectionContent.Loaded)
             }
         }
     }
@@ -82,14 +82,19 @@ class FeedViewModel @Inject constructor(
     }
 
     fun retry() {
-        if (_uiState.value.hasCatalogError) load(_uiState.value.city)
+        val state = _uiState.value
+        if (state.hasLoadError) load(state.city)
     }
 
     fun retrySection(categoryId: Long) {
         val state = _uiState.value
         val query = state.query ?: return
         val section = state.sections.firstOrNull { it.category.id == categoryId } ?: return
-        if (section.content == FeedSectionContent.Error) loadSection(query, section.category)
+        when (val content = section.content) {
+            FeedSectionContent.Error -> loadSection(query, section.category)
+            is FeedSectionContent.Loaded -> if (content.refreshFailed) loadSection(query, section.category, cached = content)
+            FeedSectionContent.Loading -> Unit
+        }
     }
 
     private fun load(selectedCity: City? = null, debounce: Boolean = false) {
@@ -144,9 +149,9 @@ class FeedViewModel @Inject constructor(
         }
     }
 
-    private fun loadSection(query: ActivityCatalogQuery, category: Category, keepContent: Boolean = false) {
+    private fun loadSection(query: ActivityCatalogQuery, category: Category, cached: FeedSectionContent.Loaded? = null) {
         sectionJobs[category.id]?.cancel()
-        if (!keepContent) updateSection(category.id, FeedSectionContent.Loading)
+        updateSection(category.id, cached?.copy(refreshFailed = false) ?: FeedSectionContent.Loading)
         sectionJobs[category.id] = viewModelScope.launch {
             val result = getActivitiesUseCase(
                 query = query,
@@ -157,7 +162,7 @@ class FeedViewModel @Inject constructor(
             ensureActive()
             val content = when (result) {
                 is ActivityResult.Success -> FeedSectionContent.Loaded(result.data.items)
-                is ActivityResult.Error -> FeedSectionContent.Error
+                is ActivityResult.Error -> cached?.copy(refreshFailed = true) ?: FeedSectionContent.Error
             }
             updateSection(category.id, content)
         }
@@ -181,12 +186,15 @@ internal data class FeedUiState(
     val filters: ActivityFilters = ActivityFilters(),
     val query: ActivityCatalogQuery? = null,
     val filterCategories: List<Category> = emptyList(),
-)
+) {
+    val hasLoadError: Boolean get() = hasCatalogError ||
+        (sections.isNotEmpty() && sections.all { it.content == FeedSectionContent.Error })
+}
 
 internal data class FeedSection(val category: Category, val content: FeedSectionContent)
 
 internal sealed interface FeedSectionContent {
     data object Loading : FeedSectionContent
     data object Error : FeedSectionContent
-    data class Loaded(val activities: List<ActivityListItem>) : FeedSectionContent
+    data class Loaded(val activities: List<ActivityListItem>, val refreshFailed: Boolean = false) : FeedSectionContent
 }

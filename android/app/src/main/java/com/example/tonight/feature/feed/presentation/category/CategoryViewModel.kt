@@ -30,7 +30,6 @@ internal class CategoryViewModel @Inject constructor(
 ) : ViewModel() {
     private val route = savedStateHandle.toRoute<CategoryRoute>()
     private var pageJob: Job? = null
-    private var needsRefresh = false
     private val _uiState = MutableStateFlow(
         CategoryUiState(
             categoryName = route.categoryName,
@@ -66,9 +65,13 @@ internal class CategoryViewModel @Inject constructor(
         restart()
     }
 
+    fun resetSearchAndFilters() {
+        _uiState.value = _uiState.value.copy(searchText = "", filters = ActivityFilters())
+        restart()
+    }
+
     private fun restart(debounce: Boolean = false) {
         pageJob?.cancel()
-        needsRefresh = false
         val state = _uiState.value
         _uiState.value = state.copy(
             items = emptyList(),
@@ -76,6 +79,7 @@ internal class CategoryViewModel @Inject constructor(
             nextOffset = 0,
             isLoading = false,
             hasError = false,
+            isRefreshing = false,
         )
         loadPage(debounce)
     }
@@ -86,7 +90,8 @@ internal class CategoryViewModel @Inject constructor(
     }
 
     fun retry() {
-        if (_uiState.value.hasError) loadPage(refresh = needsRefresh)
+        val state = _uiState.value
+        if (state.hasError) loadPage(refresh = state.isRefreshing)
     }
 
     private fun loadPage(debounce: Boolean = false, refresh: Boolean = false) {
@@ -94,12 +99,11 @@ internal class CategoryViewModel @Inject constructor(
         val firstOffset = if (refresh) 0 else state.nextOffset ?: return
         if (refresh) {
             pageJob?.cancel()
-            needsRefresh = true
         } else if (state.isLoading) {
             return
         }
 
-        _uiState.value = state.copy(isLoading = true, hasError = false)
+        _uiState.value = state.copy(isLoading = true, hasError = false, isRefreshing = refresh)
         pageJob = viewModelScope.launch {
             if (debounce) delay(SEARCH_DELAY_MS)
 
@@ -127,13 +131,13 @@ internal class CategoryViewModel @Inject constructor(
                     }
                 }
             }
-            needsRefresh = false
             // The input can change without altering the trimmed search sent to the server.
             _uiState.value = _uiState.value.copy(
                 items = items.distinctBy { it.id },
                 nextOffset = offset,
                 isLoading = false,
                 hasError = false,
+                isRefreshing = false,
             )
         }
     }
@@ -150,4 +154,5 @@ internal data class CategoryUiState(
     val nextOffset: Int? = 0,
     val isLoading: Boolean = false,
     val hasError: Boolean = false,
+    val isRefreshing: Boolean = false,
 )

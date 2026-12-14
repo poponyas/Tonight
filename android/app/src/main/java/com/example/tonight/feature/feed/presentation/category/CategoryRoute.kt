@@ -35,9 +35,8 @@ internal data class CategoryRoute(
         date = when {
             relativeDate == "today" -> ActivityDate.Today
             relativeDate == "weekend" -> ActivityDate.Weekend
-            startsFrom != null && startsTo != null -> ActivityDate.Period(
+            startsFrom != null && startsTo != null -> ActivityDate.Exact(
                 OffsetDateTime.parse(startsFrom).toLocalDate(),
-                OffsetDateTime.parse(startsTo).toLocalDate().minusDays(1),
             )
             else -> ActivityDate.All
         },

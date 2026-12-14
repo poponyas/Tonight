@@ -17,7 +17,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBackIosNew
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
@@ -45,6 +44,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.tonight.R
+import com.example.tonight.feature.auth.presentation.components.AuthBackButton
 import com.example.tonight.feature.auth.presentation.components.AuthPrimaryButton
 import com.example.tonight.feature.profile.domain.result.ProfileResult
 import com.example.tonight.feature.profile.domain.result.UploadAvatarResult
@@ -251,25 +251,7 @@ private fun BackInfo(
     onBackClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val colors = MaterialTheme.colorScheme
-
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .heightIn(min = 56.dp)
-            .padding(start = 4.dp, end = 16.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        IconButton(onClick = onBackClick) {
-            Icon(
-                imageVector = Icons.Default.ArrowBackIosNew,
-                contentDescription = stringResource(R.string.edit_profile_back),
-                modifier = Modifier.size(20.dp),
-                tint = colors.onSurface,
-            )
-        }
-    }
+    AuthBackButton(onBack = onBackClick, modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp))
 }
 
 @Composable

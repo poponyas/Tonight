@@ -2,10 +2,12 @@ package com.example.tonight.feature.feed.presentation.feed
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Card
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.OutlinedCard
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -14,9 +16,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.tonight.R
+import com.example.tonight.ui.theme.FieldBackground
 import com.example.tonight.feature.feed.domain.model.ActivityListItem
 import com.example.tonight.ui.components.CategoryIllustration
 import java.time.OffsetDateTime
@@ -29,26 +35,30 @@ internal fun ActivityCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Card(
+    OutlinedCard(
         onClick = onClick,
-        modifier = modifier
+        modifier = modifier,
+        colors = CardDefaults.outlinedCardColors(containerColor = FieldBackground.copy(alpha = 0.55f)),
     ) {
         Column(
-            modifier = Modifier.padding(12.dp),
+            modifier = Modifier.fillMaxWidth().padding(10.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             CategoryIllustration(
                 categoryName = activity.categoryName,
-                modifier = Modifier.size(64.dp),
+                modifier = Modifier.fillMaxWidth().size(72.dp),
             )
             Text(
                 text = activity.title,
-                maxLines = 1,
+                style = MaterialTheme.typography.titleSmall,
+                minLines = 2,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
                 text = activityStartLabel(activity.startsAt),
                 style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             ActivityPlaces(activity.availablePlaces, activity.capacity)
         }
@@ -66,15 +76,18 @@ internal fun activityStartLabel(startsAt: OffsetDateTime): String {
 @Composable
 internal fun ActivityPlaces(availablePlaces: Long, capacity: Int) {
     val hasPlaces = availablePlaces > 0
+    val label = stringResource(R.string.activity_card_places, availablePlaces, capacity)
     Surface(
-        shape = CircleShape,
+        shape = RoundedCornerShape(12.dp),
         color = if (hasPlaces) Color(0xFFE5F2DF) else Color(0xFFECE8E4),
         contentColor = if (hasPlaces) Color(0xFF175321) else Color(0xFF45413D),
     ) {
         Text(
-            text = stringResource(R.string.activity_card_places, availablePlaces, capacity),
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-            style = MaterialTheme.typography.labelMedium,
+            // Let narrow cards break the ratio at the separator instead of splitting a number.
+            text = label.replace("/", "/\u200B"),
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                .clearAndSetSemantics { text = AnnotatedString(label) },
+            style = MaterialTheme.typography.labelLarge,
         )
     }
 }

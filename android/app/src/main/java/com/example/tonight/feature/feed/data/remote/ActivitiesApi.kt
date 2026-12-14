@@ -1,21 +1,36 @@
 package com.example.tonight.feature.feed.data.remote
 
+import kotlinx.serialization.json.JsonObject
 import retrofit2.Response
 import retrofit2.http.Body
 import retrofit2.http.DELETE
 import retrofit2.http.GET
 import retrofit2.http.Header
+import retrofit2.http.PATCH
 import retrofit2.http.POST
 import retrofit2.http.Path
 import retrofit2.http.Query
 
 interface ActivitiesApi {
 
+    @DELETE("activities/{activity_id}")
+    suspend fun cancelActivity(
+        @Header("Authorization") authorization: String,
+        @Path("activity_id") activityId: Long,
+    ): Response<Unit>
+
+    @PATCH("activities/{activity_id}")
+    suspend fun updateActivity(
+        @Header("Authorization") authorization: String,
+        @Path("activity_id") activityId: Long,
+        @Body request: JsonObject,
+    ): Response<ActivityIdResponseDto>
+
     @POST("activities")
     suspend fun createActivity(
         @Header("Authorization") authorization: String,
         @Body request: CreateActivityRequestDto,
-    ): Response<CreatedActivityResponseDto>
+    ): Response<ActivityIdResponseDto>
 
     @GET("activities")
     suspend fun getActivities(

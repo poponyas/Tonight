@@ -2,6 +2,7 @@ package com.example.tonight.feature.feed.data.mapper
 
 import com.example.tonight.feature.feed.data.remote.ActivityDetailsResponseDto
 import com.example.tonight.feature.feed.domain.model.ActivityDetails
+import com.example.tonight.feature.feed.domain.model.ActivityInterest
 import com.example.tonight.feature.feed.domain.model.ActivityParticipation
 import java.time.OffsetDateTime
 import java.util.UUID
@@ -24,6 +25,7 @@ fun ActivityDetailsResponseDto.toEntity(): ActivityDetails {
         confirmedCount = this.confirmedCount,
         availablePlaces = this.availablePlaces,
         participationState = this.participationState?.toActivityParticipation(),
+        interests = this.interests.map { ActivityInterest(it.id, it.name) },
     )
 }
 

@@ -13,6 +13,7 @@ internal const val SEARCH_DELAY_MS = 350L
 internal data class ActivityFilters(
     val date: ActivityDate = ActivityDate.All,
     val interest: Interest? = null,
+    val interestCategoryId: Long? = null,
     val sort: ActivitySort = ActivitySort.Upcoming,
 ) {
     val narrowsResults: Boolean
@@ -35,7 +36,7 @@ internal data class ActivityFilters(
                 }
                 saturday..saturday.plusDays(1)
             }
-            is ActivityDate.Period -> date.first..date.last
+            is ActivityDate.Exact -> date.day..date.day
         }
         return ActivityCatalogQuery(
             cityId = cityId,
@@ -52,7 +53,7 @@ internal sealed interface ActivityDate {
     data object All : ActivityDate
     data object Today : ActivityDate
     data object Weekend : ActivityDate
-    data class Period(val first: LocalDate, val last: LocalDate) : ActivityDate
+    data class Exact(val day: LocalDate) : ActivityDate
 }
 
 internal enum class ActivitySort(val queryValue: String) {

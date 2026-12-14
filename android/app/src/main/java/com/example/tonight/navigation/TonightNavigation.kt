@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material3.CircularProgressIndicator
@@ -21,6 +22,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -42,6 +44,9 @@ import com.example.tonight.feature.auth.presentation.session.RestoreSessionScree
 import com.example.tonight.feature.auth.presentation.session.messageRes
 import com.example.tonight.feature.feed.presentation.activity_form.ActivityFormScreen
 import com.example.tonight.feature.feed.presentation.activity_form.CreateActivityViewModel
+import com.example.tonight.feature.feed.presentation.activity_form.EditActivityScreen
+import com.example.tonight.feature.feed.presentation.activity_form.EditActivityUiState
+import com.example.tonight.feature.feed.presentation.activity_form.EditActivityViewModel
 import com.example.tonight.feature.feed.presentation.category.CategoryRoute
 import com.example.tonight.feature.feed.presentation.category.CategoryScreen
 import com.example.tonight.feature.feed.presentation.category.CategoryViewModel
@@ -88,6 +93,14 @@ private data object FeedCityRoute
 data class ActivityDetailsRoute(val activityId: Long)
 
 @Serializable
+internal data class EditActivityRoute(val activityId: Long)
+
+@Serializable
+private data object EditActivityCityRoute
+
+private const val ACTIVITY_EDIT_SAVED = "activityEditSaved"
+
+@Serializable
 private data object ProfileRoute
 
 @Serializable
@@ -95,9 +108,6 @@ private data object EditProfileInterestsRoute
 
 @Serializable
 private data object EditProfileCityRoute
-
-@Serializable
-private data object SettingsRoute
 
 @Composable
 fun TonightNavigation(authSessionViewModel: AuthSessionViewModel = hiltViewModel()) {
@@ -123,14 +133,14 @@ fun TonightNavigation(authSessionViewModel: AuthSessionViewModel = hiltViewModel
         currentDestination?.hasRoute<Feed>() == true -> MainTab.Feed
         currentDestination?.hasRoute<MyActivitiesRoute>() == true -> MainTab.MyActivities
         currentDestination?.hasRoute<ProfileRoute>() == true -> MainTab.Profile
-        currentDestination?.hasRoute<SettingsRoute>() == true -> MainTab.Settings
         else -> null
     }
 
+    val keyboardVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
     Scaffold(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         bottomBar = {
-            if (account?.onboardingComplete == true && currentTab != null) {
+            if (account?.onboardingComplete == true && currentTab != null && !keyboardVisible) {
                 TonightBottomBar(
                     selectedTab = currentTab,
                     onTabSelected = { tab ->
@@ -142,10 +152,6 @@ fun TonightNavigation(authSessionViewModel: AuthSessionViewModel = hiltViewModel
                                     launchSingleTop = true
                                 }
                                 MainTab.Profile -> navController.navigate(ProfileRoute) {
-                                    popUpTo<Feed>()
-                                    launchSingleTop = true
-                                }
-                                MainTab.Settings -> navController.navigate(SettingsRoute) {
                                     popUpTo<Feed>()
                                     launchSingleTop = true
                                 }
@@ -187,6 +193,9 @@ fun TonightNavigation(authSessionViewModel: AuthSessionViewModel = hiltViewModel
                             uiState = feedState,
                             onRetry = feedViewModel::retry,
                             onRetrySection = feedViewModel::retrySection,
+                            onCreateActivity = {
+                                navController.navigate(CreateActivityRoute) { launchSingleTop = true }
+                            },
                             onSearchChanged = feedViewModel::changeSearch,
                             onApplyFilters = feedViewModel::applyFilters,
                             onSelectCity = {
@@ -222,9 +231,6 @@ fun TonightNavigation(authSessionViewModel: AuthSessionViewModel = hiltViewModel
                                     launchSingleTop = true
                                 }
                             },
-                            isLoggingOut = sessionState.value.isWorking,
-                            errorMessage = sessionState.value.actionError?.let { stringResource(it.messageRes()) },
-                            onLogout = authSessionViewModel::logout,
                         )
                     }
                 }
@@ -264,6 +270,7 @@ fun TonightNavigation(authSessionViewModel: AuthSessionViewModel = hiltViewModel
                             onLoadMore = viewModel::loadMore,
                             onSearchChanged = viewModel::changeSearch,
                             onApplyFilters = viewModel::applyFilters,
+                            onResetSearchAndFilters = viewModel::resetSearchAndFilters,
                             onActivityClick = { activityId ->
                                 navController.navigate(ActivityDetailsRoute(activityId)) {
                                     launchSingleTop = true
@@ -285,12 +292,8 @@ fun TonightNavigation(authSessionViewModel: AuthSessionViewModel = hiltViewModel
                                 }
                             },
                             onLoadMore = viewModel::loadMore,
-                            onRefresh = viewModel::refresh,
                             onRetry = viewModel::retry,
                             onOpenFeed = { navController.popBackStack<Feed>(inclusive = false) },
-                            onCreateActivity = {
-                                navController.navigate(CreateActivityRoute) { launchSingleTop = true }
-                            },
                         )
                     }
                 }
@@ -350,6 +353,14 @@ fun TonightNavigation(authSessionViewModel: AuthSessionViewModel = hiltViewModel
                 composable<ActivityDetailsRoute> { entry ->
                     val viewModel = hiltViewModel<ActivityDetailsViewModel>(entry)
                     val state = viewModel.uiState.collectAsStateWithLifecycle().value
+                    val editSaved = entry.savedStateHandle.getStateFlow(ACTIVITY_EDIT_SAVED, false)
+                        .collectAsStateWithLifecycle().value
+                    LaunchedEffect(editSaved) {
+                        if (editSaved) {
+                            viewModel.refreshDetails()
+                            entry.savedStateHandle[ACTIVITY_EDIT_SAVED] = false
+                        }
+                    }
 
                     val participants = viewModel.participants.collectAsStateWithLifecycle().value
                     ActivityDetailsScreen(
@@ -363,17 +374,73 @@ fun TonightNavigation(authSessionViewModel: AuthSessionViewModel = hiltViewModel
                         },
                         onRetry = viewModel::retryDetails,
                         onRefresh = viewModel::refreshDetails,
+                        onEdit = { activityId ->
+                            if (navController.currentBackStackEntry == entry) {
+                                navController.navigate(EditActivityRoute(activityId)) { launchSingleTop = true }
+                            }
+                        },
                         onLoadParticipants = viewModel::loadParticipants,
                         onParticipationClick = { viewModel.onParticipationClick(accountState.value?.userId) },
                         onConfirmParticipationChange = {
                             viewModel.confirmParticipationChange(accountState.value?.userId)
                         },
                         onDismissParticipationDialog = viewModel::dismissParticipationDialog,
+                        onRequestCancellation = { viewModel.requestCancellation(accountState.value?.userId) },
+                        onConfirmCancellation = { viewModel.confirmCancellation(accountState.value?.userId) },
+                        onDismissCancellation = viewModel::dismissCancellation,
+                    )
+                }
+                composable<EditActivityRoute> { entry ->
+                    val viewModel = hiltViewModel<EditActivityViewModel>(entry)
+                    val state = viewModel.uiState.collectAsStateWithLifecycle().value
+                    val savedActivityId = (state as? EditActivityUiState.Content)?.form?.savedActivityId
+                    LaunchedEffect(savedActivityId) {
+                        if (savedActivityId != null && navController.currentBackStackEntry == entry) {
+                            navController.previousBackStackEntry?.savedStateHandle?.set(ACTIVITY_EDIT_SAVED, true)
+                            navController.popBackStack()
+                        }
+                    }
+                    EditActivityScreen(
+                        state = state,
+                        onDraftChange = viewModel::updateDraft,
+                        onSelectCity = {
+                            if (navController.currentBackStackEntry == entry) {
+                                navController.navigate(EditActivityCityRoute) { launchSingleTop = true }
+                            }
+                        },
+                        onRetryActivity = viewModel::retryActivity,
+                        onRetryInterests = viewModel::retryInterests,
+                        onSubmit = viewModel::submit,
+                        onBack = {
+                            if (navController.currentBackStackEntry == entry) navController.popBackStack()
+                        },
+                    )
+                }
+                composable<EditActivityCityRoute> { entry ->
+                    val formEntry = remember(entry) { navController.getBackStackEntry<EditActivityRoute>() }
+                    val viewModel = hiltViewModel<EditActivityViewModel>(formEntry)
+                    val state = viewModel.uiState.collectAsStateWithLifecycle().value as? EditActivityUiState.Content
+                    CitySelectionScreen(
+                        selectedCityId = state?.form?.draft?.city?.id,
+                        onBack = {
+                            if (navController.currentBackStackEntry == entry) navController.popBackStack()
+                        },
+                        onCitySelected = { city ->
+                            if (navController.currentBackStackEntry == entry) {
+                                viewModel.updateDraft { draft ->
+                                    if (draft.city?.id == city.id) draft else draft.copy(city = city)
+                                }
+                                navController.popBackStack()
+                            }
+                        },
                     )
                 }
                 composable<ProfileRoute> {
                     if (accountState.value?.onboardingComplete == true) {
                         ProfileScreen(
+                            isLoggingOut = sessionState.value.isWorking,
+                            logoutError = sessionState.value.actionError?.let { stringResource(it.messageRes()) },
+                            onLogout = authSessionViewModel::logout,
                             onEditProfile = { profile ->
                                 navController.navigate(
                                     EditProfileRoute(
@@ -532,19 +599,6 @@ fun TonightNavigation(authSessionViewModel: AuthSessionViewModel = hiltViewModel
                                         navController.popBackStack()
                                     }
                                 },
-                            )
-                        }
-                    }
-                }
-                composable<SettingsRoute> {
-                    if (accountState.value?.onboardingComplete == true) {
-                        Box(
-                            modifier = Modifier.fillMaxSize().safeDrawingPadding(),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text(
-                                text = stringResource(R.string.main_tab_settings),
-                                style = MaterialTheme.typography.titleLarge,
                             )
                         }
                     }

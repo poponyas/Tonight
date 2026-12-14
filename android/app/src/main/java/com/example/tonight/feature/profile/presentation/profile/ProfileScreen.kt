@@ -54,16 +54,32 @@ import java.util.UUID
 fun ProfileScreen(
     onEditProfile: (Profile) -> Unit,
     onEditInterests: () -> Unit,
+    isLoggingOut: Boolean,
+    logoutError: String?,
+    onLogout: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: ProfileViewModel = hiltViewModel(),
 ) {
     val uiState = viewModel.uiState.collectAsStateWithLifecycle()
-    ProfileContent(
-        state = uiState.value,
-        onEditProfile = onEditProfile,
-        onEditInterests = onEditInterests,
-        modifier = modifier,
-    )
+    Column(modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+        ProfileContent(
+            state = uiState.value,
+            onEditProfile = onEditProfile,
+            onEditInterests = onEditInterests,
+            modifier = Modifier.weight(1f),
+        )
+        logoutError?.let {
+            Text(
+                text = it,
+                modifier = Modifier.padding(horizontal = 16.dp),
+                color = MaterialTheme.colorScheme.error,
+                textAlign = TextAlign.Center,
+            )
+        }
+        TextButton(onClick = onLogout, enabled = !isLoggingOut) {
+            Text(stringResource(if (isLoggingOut) R.string.auth_logout_wait else R.string.auth_logout_action))
+        }
+    }
 }
 
 @Composable
