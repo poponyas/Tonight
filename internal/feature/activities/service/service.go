@@ -18,6 +18,36 @@ type AvatarURLProvider interface {
 }
 
 type ActivitiesRepository interface {
+	WaitlistStatistics(
+		ctx context.Context,
+		dateFrom time.Time,
+		dateTo time.Time,
+		cityID *int64,
+	) ([]domain.WaitlistWeekStatistics, error)
+
+	AppStatistics(
+		ctx context.Context,
+		dateFrom time.Time,
+		dateTo time.Time,
+	) (domain.AppStatistics, error)
+
+	MyStatistics(
+		ctx context.Context,
+		userID uuid.UUID,
+		year int64,
+		month int64,
+	) (domain.MyActivityStatistics, error)
+
+	RefreshActivityStatistics(ctx context.Context) error
+
+	RelevanceOfCategoriesByCity(
+		ctx context.Context,
+		dateFrom time.Time,
+		dateTo time.Time,
+		cityID *int64,
+		minActivities int64,
+	) ([]domain.CategoryCityStatistics, error)
+
 	GetParticipants(
 		ctx context.Context,
 		activityID int64,
@@ -40,6 +70,12 @@ type ActivitiesRepository interface {
 	GetActivities(
 		ctx context.Context,
 		query domain.ActivitiesQuery,
+	) ([]domain.ActivityListItem, error)
+
+	GetFutureActivities(
+		ctx context.Context,
+		userID uuid.UUID,
+		query domain.FutureActivitiesQuery,
 	) ([]domain.ActivityListItem, error)
 
 	GetMyActivities(

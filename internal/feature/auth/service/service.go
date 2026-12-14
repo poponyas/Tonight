@@ -63,7 +63,7 @@ type AuthRepository interface {
 		params auth_repository.CompleteRegistrationParams,
 	) error
 	GetCredentials(ctx context.Context, email string) (domain.User, error)
-	IsSessionActive(ctx context.Context, userID, sessionID uuid.UUID) (bool, error)
+	GetActiveSession(ctx context.Context, userID, sessionID uuid.UUID) (domain.AuthSession, error)
 	SaveSession(ctx context.Context, sessionID, userID uuid.UUID, refreshTokenHash, expectedPasswordHash string, createdAt, expiresAt time.Time) error
 	RefreshCodeHash(ctx context.Context, tokenHash string, update func(*auth_repository.RegistrationAttemptModel) error) error
 	RotateRefreshToken(

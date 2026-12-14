@@ -2,6 +2,7 @@ package auth_service
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"github.com/google/uuid"
@@ -18,12 +19,12 @@ func (s *AuthService) Authenticate(ctx context.Context, accessToken string) (dom
 	if err != nil {
 		return domain.AuthSession{}, core_errors.ErrUnauthorized
 	}
-	active, err := s.authRepository.IsSessionActive(ctx, userID, claims.SessionID)
+	session, err := s.authRepository.GetActiveSession(ctx, userID, claims.SessionID)
+	if errors.Is(err, core_errors.ErrUnauthorized) {
+		return domain.AuthSession{}, core_errors.ErrUnauthorized
+	}
 	if err != nil {
 		return domain.AuthSession{}, fmt.Errorf("check auth session: %w", err)
 	}
-	if !active {
-		return domain.AuthSession{}, core_errors.ErrUnauthorized
-	}
-	return domain.AuthSession{UserID: userID, SessionID: claims.SessionID}, nil
+	return session, nil
 }
