@@ -4,12 +4,24 @@ import com.example.tonight.feature.feed.domain.model.ActivityCatalogQuery
 import com.example.tonight.feature.feed.domain.model.ActivityDetails
 import com.example.tonight.feature.feed.domain.model.ActivityPage
 import com.example.tonight.feature.feed.domain.model.ActivityParticipantsPage
+import com.example.tonight.feature.feed.domain.model.ActivityPatch
 import com.example.tonight.feature.feed.domain.model.ActivityParticipation
 import com.example.tonight.feature.feed.domain.model.MyActivitiesScope
 import com.example.tonight.feature.feed.domain.model.NewActivity
 import com.example.tonight.feature.feed.domain.result.ActivityResult
 
 interface ActivitiesRepository {
+
+    suspend fun cancelActivity(
+        accessToken: String,
+        activityId: Long,
+    ): ActivityResult<Unit>
+
+    suspend fun updateActivity(
+        accessToken: String,
+        activityId: Long,
+        patch: ActivityPatch,
+    ): ActivityResult<Unit>
 
     suspend fun createActivity(
         accessToken: String,

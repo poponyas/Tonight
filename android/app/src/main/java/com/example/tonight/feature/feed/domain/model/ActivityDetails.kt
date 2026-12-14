@@ -20,4 +20,7 @@ data class ActivityDetails(
     val confirmedCount: Long,
     val availablePlaces: Long,
     val participationState: ActivityParticipation?,
+    val interests: List<ActivityInterest> = emptyList(),
 )
+
+data class ActivityInterest(val id: Long, val name: String)

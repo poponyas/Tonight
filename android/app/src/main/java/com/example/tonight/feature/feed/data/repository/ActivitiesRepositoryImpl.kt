@@ -3,6 +3,7 @@ package com.example.tonight.feature.feed.data.repository
 import com.example.tonight.core.network.parseErrorCode
 import com.example.tonight.feature.feed.data.mapper.toActivityParticipation
 import com.example.tonight.feature.feed.data.mapper.toEntity
+import com.example.tonight.feature.feed.data.mapper.toJson
 import com.example.tonight.feature.feed.data.remote.ActivitiesApi
 import com.example.tonight.feature.feed.data.remote.ActivitiesPageResponseDto
 import com.example.tonight.feature.feed.data.remote.CreateActivityRequestDto
@@ -11,6 +12,7 @@ import com.example.tonight.feature.feed.domain.model.ActivityCatalogQuery
 import com.example.tonight.feature.feed.domain.model.ActivityDetails
 import com.example.tonight.feature.feed.domain.model.ActivityPage
 import com.example.tonight.feature.feed.domain.model.ActivityParticipantsPage
+import com.example.tonight.feature.feed.domain.model.ActivityPatch
 import com.example.tonight.feature.feed.domain.model.ActivityParticipation
 import com.example.tonight.feature.feed.domain.model.MyActivitiesScope
 import com.example.tonight.feature.feed.domain.model.NewActivity
@@ -26,6 +28,35 @@ import javax.inject.Inject
 class ActivitiesRepositoryImpl @Inject constructor(
     private val activitiesApi: ActivitiesApi,
 ) : ActivitiesRepository {
+
+    override suspend fun cancelActivity(
+        accessToken: String,
+        activityId: Long,
+    ): ActivityResult<Unit> = activityRequest(
+        successCode = 204,
+        call = {
+            activitiesApi.cancelActivity(
+                authorization = "Bearer $accessToken",
+                activityId = activityId,
+            )
+        },
+        map = {},
+    )
+
+    override suspend fun updateActivity(
+        accessToken: String,
+        activityId: Long,
+        patch: ActivityPatch,
+    ): ActivityResult<Unit> = activityRequest(
+        call = {
+            activitiesApi.updateActivity(
+                authorization = "Bearer $accessToken",
+                activityId = activityId,
+                request = patch.toJson(),
+            )
+        },
+        map = { require(it.body()?.id == activityId) },
+    )
 
     override suspend fun createActivity(
         accessToken: String,
@@ -202,6 +233,7 @@ class ActivitiesRepositoryImpl @Inject constructor(
                     when (response.code()) {
                         400 -> ActivityResult.Error.InvalidRequest
                         401 -> ActivityResult.Error.Unauthorized
+                        403 -> ActivityResult.Error.ActivityForbidden
                         404 -> ActivityResult.Error.NotFound
                         409 -> when (parseErrorCode(body?.string())) {
                             "waitlist_required" -> ActivityResult.Error.WaitlistRequired
@@ -209,6 +241,7 @@ class ActivitiesRepositoryImpl @Inject constructor(
                             "already_registered" -> ActivityResult.Error.AlreadyRegistered
                             "activity_started" -> ActivityResult.Error.ActivityStarted
                             "activity_cancelled" -> ActivityResult.Error.ActivityCancelled
+                            "activity_has_participants" -> ActivityResult.Error.ActivityHasParticipants
                             else -> ActivityResult.Error.Conflict
                         }
                         422 -> when (parseErrorCode(body?.string())) {

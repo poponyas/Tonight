@@ -17,7 +17,7 @@ class CreateActivityRequestDto(
 )
 
 @Serializable
-class CreatedActivityResponseDto(
+class ActivityIdResponseDto(
     @SerialName("id") val id: Long,
 )
 

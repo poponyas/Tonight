@@ -23,16 +23,14 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForwardIos
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.outlined.CalendarToday
 import androidx.compose.material.icons.outlined.Groups
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedCard
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -49,9 +47,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.example.tonight.ui.theme.FieldBackground
 import com.example.tonight.R
 import com.example.tonight.feature.feed.domain.model.MyActivitiesScope
 import com.example.tonight.feature.feed.domain.model.MyActivity
+import com.example.tonight.feature.feed.presentation.ActivityListEmpty
 import com.example.tonight.feature.feed.presentation.feed.ActivityPlaces
 import com.example.tonight.feature.feed.presentation.feed.activityStartLabel
 import com.example.tonight.ui.components.CategoryIllustration
@@ -65,15 +65,13 @@ internal fun MyActivitiesScreen(
     onScopeSelected: (MyActivitiesScope) -> Unit,
     onActivityClick: (Long) -> Unit,
     onLoadMore: () -> Unit,
-    onRefresh: () -> Unit,
     onRetry: () -> Unit,
     onOpenFeed: () -> Unit,
-    onCreateActivity: () -> Unit,
 ) {
     Surface(color = MaterialTheme.colorScheme.background) {
         Column(modifier = Modifier.fillMaxSize().safeDrawingPadding()) {
             Row(
-                modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 8.dp),
+                modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 12.dp).heightIn(min = 48.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
@@ -81,16 +79,7 @@ internal fun MyActivitiesScreen(
                     modifier = Modifier.weight(1f),
                     style = MaterialTheme.typography.headlineSmall,
                 )
-                IconButton(onClick = onRefresh, enabled = !state.isLoading) {
-                    if (state.isRefreshing) {
-                        CircularProgressIndicator(modifier = Modifier.size(24.dp))
-                    } else {
-                        Icon(Icons.Filled.Refresh, stringResource(R.string.my_activities_refresh))
-                    }
-                }
-                IconButton(onClick = onCreateActivity) {
-                    Icon(Icons.Filled.Add, stringResource(R.string.activity_create))
-                }
+
             }
             MyActivitiesSections(state.scope, onScopeSelected)
 
@@ -104,7 +93,6 @@ internal fun MyActivitiesScreen(
                     onLoadMore = onLoadMore,
                     onRetry = onRetry,
                     onOpenFeed = onOpenFeed,
-                    onCreateActivity = onCreateActivity,
                     modifier = Modifier.weight(1f),
                 )
             }
@@ -122,9 +110,9 @@ private fun MyActivitiesSections(
     Row(
         modifier = Modifier.fillMaxWidth()
             .horizontalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp)
+            .padding(start = 16.dp, end = 16.dp, top = 8.dp)
             .selectableGroup(),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         MyActivitiesScope.entries.forEach { scope ->
             val label = when (scope) {
@@ -145,7 +133,7 @@ private fun MyActivitiesSections(
                 border = BorderStroke(1.dp, if (selected) colors.primary.copy(alpha = 0.24f) else colors.outlineVariant),
             ) {
                 Box(
-                    modifier = Modifier.heightIn(min = 48.dp).padding(horizontal = 8.dp, vertical = 6.dp),
+                    modifier = Modifier.heightIn(min = 40.dp).padding(horizontal = 10.dp, vertical = 4.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
@@ -167,7 +155,6 @@ private fun MyActivitiesContent(
     onLoadMore: () -> Unit,
     onRetry: () -> Unit,
     onOpenFeed: () -> Unit,
-    onCreateActivity: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val listState = rememberLazyListState()
@@ -186,7 +173,7 @@ private fun MyActivitiesContent(
 
     if (state.items.isEmpty()) {
         Box(
-            modifier = modifier.fillMaxWidth().padding(horizontal = 24.dp),
+            modifier = modifier.fillMaxWidth(),
             contentAlignment = Alignment.Center,
         ) {
             when {
@@ -194,7 +181,7 @@ private fun MyActivitiesContent(
                 state.error == MyActivitiesLoadError.Refresh ->
                     MyActivitiesErrorMessage(R.string.my_activities_refresh_error, onRetry)
                 state.error != null -> MyActivitiesErrorMessage(R.string.my_activities_load_error, onRetry)
-                else -> EmptyMyActivities(state.scope, onOpenFeed, onCreateActivity)
+                else -> EmptyMyActivities(state.scope, onOpenFeed)
             }
         }
     } else {
@@ -229,7 +216,8 @@ private fun MyActivitiesContent(
 @Composable
 private fun MyActivityCard(item: MyActivity, scope: MyActivitiesScope, onClick: () -> Unit) {
     val activity = item.activity
-    OutlinedCard(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
+    OutlinedCard(onClick = onClick, modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.outlinedCardColors(containerColor = FieldBackground.copy(alpha = 0.55f))) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(12.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -243,6 +231,7 @@ private fun MyActivityCard(item: MyActivity, scope: MyActivitiesScope, onClick: 
                 Text(
                     text = activity.title,
                     style = MaterialTheme.typography.titleMedium,
+                    minLines = 2,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -278,7 +267,6 @@ private fun MyActivityCard(item: MyActivity, scope: MyActivitiesScope, onClick: 
 private fun EmptyMyActivities(
     scope: MyActivitiesScope,
     onOpenFeed: () -> Unit,
-    onCreateActivity: () -> Unit,
 ) {
     val message = when (scope) {
         MyActivitiesScope.Confirmed -> R.string.my_activities_confirmed_empty
@@ -291,18 +279,10 @@ private fun EmptyMyActivities(
         MyActivitiesScope.History -> Icons.Outlined.History
         else -> Icons.Outlined.CalendarToday
     }
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Icon(icon, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(40.dp))
-        Text(stringResource(message), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
+    ActivityListEmpty(icon, stringResource(message)) {
         when (scope) {
             MyActivitiesScope.Confirmed -> TextButton(onClick = onOpenFeed) {
                 Text(stringResource(R.string.my_activities_open_feed))
-            }
-            MyActivitiesScope.Organized -> TextButton(onClick = onCreateActivity) {
-                Text(stringResource(R.string.activity_create))
             }
             else -> Unit
         }
@@ -315,7 +295,7 @@ private fun MyActivitiesErrorMessage(@StringRes message: Int, onRetry: () -> Uni
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text(stringResource(message), textAlign = TextAlign.Center)
+        Text(stringResource(message), textAlign = TextAlign.Center, style = MaterialTheme.typography.titleMedium)
         TextButton(onClick = onRetry) { Text(stringResource(R.string.feed_retry)) }
     }
 }

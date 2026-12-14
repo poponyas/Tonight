@@ -1,14 +1,17 @@
 package com.example.tonight.feature.feed.presentation.activity_form
 
 import androidx.annotation.StringRes
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
@@ -19,16 +22,21 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBackIos
 import androidx.compose.material.icons.automirrored.filled.ArrowForwardIos
+import androidx.compose.material.icons.outlined.CalendarToday
+import androidx.compose.material.icons.outlined.LocationOn
+import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -41,11 +49,25 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.example.tonight.ui.theme.FieldBackground
+import com.example.tonight.ui.theme.BorderColor
+import com.example.tonight.ui.theme.PrimaryText
+import com.example.tonight.ui.theme.ScreenBackground
+import com.example.tonight.ui.theme.SoftGreen
+import com.example.tonight.ui.theme.DarkGreen
+import androidx.compose.foundation.shape.RoundedCornerShape
 import com.example.tonight.R
 import com.example.tonight.feature.auth.domain.model.Category
 import com.example.tonight.feature.feed.domain.result.ActivityResult
@@ -59,11 +81,12 @@ internal fun ActivityFormScreen(
     state: ActivityFormState,
     onDraftChange: ((ActivityFormDraft) -> ActivityFormDraft) -> Unit,
     onSelectCity: () -> Unit,
-    onRetryCity: () -> Unit,
-    onRetryCategories: () -> Unit,
     onRetryInterests: () -> Unit,
     onSubmit: () -> Unit,
     onBack: () -> Unit,
+    onRetryCity: (() -> Unit)? = null,
+    onRetryCategories: (() -> Unit)? = null,
+    canSubmit: Boolean = true,
 ) {
     val draft = state.draft
     val enabled = !state.isLocked
@@ -72,13 +95,10 @@ internal fun ActivityFormScreen(
     var invalidLocalTime by rememberSaveable { mutableStateOf(false) }
 
     Surface(color = MaterialTheme.colorScheme.background) {
-        Column(modifier = Modifier.fillMaxSize().safeDrawingPadding().imePadding()) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onBack, enabled = enabled) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBackIos, stringResource(R.string.auth_code_back))
-                }
-                Text(stringResource(title), style = MaterialTheme.typography.headlineSmall)
-            }
+        Column(modifier = Modifier.fillMaxSize().pointerInput(focus) {
+            detectTapGestures(onTap = { focus.clearFocus() })
+        }.safeDrawingPadding().imePadding()) {
+            ActivityFormHeader(title, onBack, enabled)
 
             Column(
                 modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),
@@ -91,17 +111,25 @@ internal fun ActivityFormScreen(
                     enabled = enabled,
                     error = R.string.activity_form_title_error.takeIf { ActivityFormField.Title in state.fieldErrors },
                 )
-                ActivityCategoryField(
-                    options = state.categories,
-                    selected = draft.category,
-                    enabled = enabled,
-                    hasError = ActivityFormField.Category in state.fieldErrors,
-                    onSelect = { category -> onDraftChange { it.copy(category = category) } },
-                    onRetry = onRetryCategories,
-                )
+                if (onRetryCategories == null) {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(stringResource(R.string.activity_form_category), style = MaterialTheme.typography.labelLarge)
+                        Text(draft.category?.name.orEmpty(), style = MaterialTheme.typography.bodyLarge)
+                    }
+                } else {
+                    ActivityCategoryField(
+                        options = state.categories,
+                        selected = draft.category,
+                        enabled = enabled,
+                        hasError = ActivityFormField.Category in state.fieldErrors,
+                        onSelect = { category -> onDraftChange { it.copy(category = category) } },
+                        onRetry = onRetryCategories,
+                    )
+                }
                 Column {
                     ActivityFormChoice(
                         label = R.string.activity_form_city,
+                        leadingIcon = Icons.Outlined.LocationOn,
                         value = draft.city?.name ?: stringResource(
                             if (state.isLoadingCity) R.string.activity_form_city_loading else R.string.activity_form_city_choose,
                         ),
@@ -111,7 +139,7 @@ internal fun ActivityFormScreen(
                             onSelectCity()
                         },
                     )
-                    if (state.hasCityError) {
+                    if (state.hasCityError && onRetryCity != null) {
                         ActivityFormRetry(R.string.activity_form_city_load_error, enabled, onRetryCity)
                     }
                     if (ActivityFormField.City in state.fieldErrors) {
@@ -128,6 +156,7 @@ internal fun ActivityFormScreen(
                 Column {
                     ActivityFormChoice(
                         label = R.string.activity_form_start,
+                        leadingIcon = Icons.Outlined.CalendarToday,
                         value = draft.startsAt?.let { activityStartLabel(it) }
                             ?: stringResource(R.string.activity_form_choose_date_time),
                         enabled = enabled,
@@ -144,6 +173,7 @@ internal fun ActivityFormScreen(
                 Column {
                     ActivityFormChoice(
                         label = R.string.activity_form_end,
+                        leadingIcon = Icons.Outlined.CalendarToday,
                         value = draft.endsAt?.let { activityStartLabel(it) }
                             ?: stringResource(R.string.activity_form_default_end),
                         enabled = enabled,
@@ -157,7 +187,7 @@ internal fun ActivityFormScreen(
                         ActivityFormError(R.string.activity_form_end_error)
                     }
                     if (draft.endsAt != null) {
-                        TextButton(onClick = { onDraftChange { it.copy(endsAt = null) } }, enabled = enabled) {
+                        TextButton(onClick = { focus.clearFocus(); onDraftChange { it.copy(endsAt = null) } }, enabled = enabled) {
                             Text(stringResource(R.string.activity_form_reset_end))
                         }
                     }
@@ -174,7 +204,8 @@ internal fun ActivityFormScreen(
                 )
                 ActivityInterestFields(state, enabled, onDraftChange, onRetryInterests)
                 ActivityInput(
-                    label = R.string.activity_form_description_optional,
+                    label = R.string.activity_form_description,
+                    optional = true,
                     value = draft.description,
                     onValueChange = { value -> onDraftChange { it.copy(description = value) } },
                     enabled = enabled,
@@ -184,20 +215,49 @@ internal fun ActivityFormScreen(
             }
 
             Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
-                if (state.fieldErrors.isNotEmpty()) ActivityFormError(R.string.activity_form_fields_error)
-                state.submitError?.let { ActivityFormError(activityFormErrorMessage(it)) }
+                state.submitError?.let { error ->
+                    if (error == ActivityResult.Error.ActivityHasParticipants) {
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            color = MaterialTheme.colorScheme.errorContainer,
+                            shape = MaterialTheme.shapes.small,
+                        ) {
+                            Column(Modifier.fillMaxWidth().padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text(
+                                    stringResource(R.string.activity_edit_not_saved),
+                                    textAlign = TextAlign.Center,
+                                    style = MaterialTheme.typography.labelMedium,
+                                )
+                                Text(
+                                    stringResource(R.string.activity_edit_has_participants),
+                                    textAlign = TextAlign.Center,
+                                    style = MaterialTheme.typography.bodySmall,
+                                )
+                            }
+                        }
+                    } else {
+                        Text(
+                            text = stringResource(activityFormErrorMessage(error)),
+                            modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                            textAlign = TextAlign.Center,
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                    }
+                }
                 Button(
                     onClick = {
                         focus.clearFocus()
                         onSubmit()
                     },
-                    enabled = enabled && !invalidLocalTime,
-                    modifier = Modifier.fillMaxWidth(),
+                    enabled = enabled && canSubmit && !invalidLocalTime,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp),
+                    shape = RoundedCornerShape(12.dp),
                 ) {
                     if (state.isSaving) {
                         CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
                     } else {
-                        Text(stringResource(submitLabel))
+                        Text(stringResource(submitLabel), style = MaterialTheme.typography.labelLarge)
                     }
                 }
             }
@@ -231,6 +291,16 @@ internal fun ActivityFormScreen(
 }
 
 @Composable
+internal fun ActivityFormHeader(@StringRes title: Int, onBack: () -> Unit, enabled: Boolean = true) {
+    Row(modifier = Modifier.padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+        IconButton(onClick = onBack, enabled = enabled) {
+            Icon(Icons.AutoMirrored.Filled.ArrowBackIos, stringResource(R.string.auth_code_back))
+        }
+        Text(stringResource(title), style = MaterialTheme.typography.headlineSmall)
+    }
+}
+
+@Composable
 private fun ActivityInput(
     @StringRes label: Int,
     value: String,
@@ -240,27 +310,66 @@ private fun ActivityInput(
     @StringRes hint: Int? = null,
     keyboardType: KeyboardType = KeyboardType.Text,
     singleLine: Boolean = true,
+    optional: Boolean = false,
 ) {
     val message = error ?: hint
-    OutlinedTextField(
-        value = value,
-        onValueChange = onValueChange,
-        modifier = Modifier.fillMaxWidth(),
-        enabled = enabled,
-        label = { Text(stringResource(label)) },
-        singleLine = singleLine,
-        minLines = if (singleLine) 1 else 3,
-        maxLines = if (singleLine) 1 else 6,
-        isError = error != null,
-        supportingText = if (message == null) null else {
-            { Text(stringResource(message)) }
-        },
-        keyboardOptions = KeyboardOptions(
-            capitalization = KeyboardCapitalization.Sentences,
-            keyboardType = keyboardType,
-            imeAction = if (singleLine) ImeAction.Next else ImeAction.Default,
-        ),
-    )
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        ActivityFormLabel(label, optional)
+        OutlinedTextField(
+            value = value,
+            onValueChange = onValueChange,
+            modifier = Modifier.fillMaxWidth(),
+            enabled = enabled,
+            shape = RoundedCornerShape(12.dp),
+            textStyle = MaterialTheme.typography.bodyLarge,
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedContainerColor = FieldBackground,
+                unfocusedContainerColor = FieldBackground,
+                disabledContainerColor = FieldBackground,
+                errorContainerColor = MaterialTheme.colorScheme.errorContainer,
+                focusedBorderColor = MaterialTheme.colorScheme.secondary,
+                cursorColor = MaterialTheme.colorScheme.secondary,
+                unfocusedBorderColor = BorderColor,
+                disabledBorderColor = BorderColor,
+            ),
+            singleLine = singleLine,
+            minLines = if (singleLine) 1 else 3,
+            maxLines = if (singleLine) 1 else 6,
+            isError = error != null,
+            keyboardOptions = KeyboardOptions(
+                capitalization = KeyboardCapitalization.Sentences,
+                keyboardType = keyboardType,
+                imeAction = if (singleLine) ImeAction.Next else ImeAction.Default,
+            ),
+        )
+        if (message != null) {
+            Text(
+                text = stringResource(message),
+                style = MaterialTheme.typography.bodySmall,
+                color = if (error != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+@Composable
+private fun ActivityFormLabel(@StringRes label: Int, optional: Boolean = false) {
+    if (optional) {
+        val labelText = stringResource(label)
+        val optionalText = stringResource(R.string.activity_form_optional_suffix)
+        val secondaryColor = MaterialTheme.colorScheme.onSurfaceVariant
+        Text(
+            text = buildAnnotatedString {
+                append(labelText)
+                withStyle(SpanStyle(fontWeight = FontWeight.Normal, color = secondaryColor)) {
+                    append(optionalText)
+                }
+            },
+            style = MaterialTheme.typography.labelLarge,
+        )
+    } else {
+        Text(stringResource(label), style = MaterialTheme.typography.labelLarge)
+    }
 }
 
 @Composable
@@ -276,7 +385,7 @@ private fun ActivityCategoryField(
     val categories = (options as? ActivityFormOptions.Ready)?.items.orEmpty()
     var expanded by rememberSaveable { mutableStateOf(false) }
     Column {
-        Box {
+        Column {
             ActivityFormChoice(
                 label = R.string.activity_form_category,
                 value = selected?.name ?: stringResource(
@@ -284,20 +393,30 @@ private fun ActivityCategoryField(
                     else R.string.activity_form_category_choose,
                 ),
                 enabled = enabled && categories.isNotEmpty(),
+                dropdown = true,
                 onClick = {
                     focus.clearFocus()
-                    expanded = true
+                    expanded = !expanded
                 },
             )
-            DropdownMenu(expanded = expanded && enabled, onDismissRequest = { expanded = false }) {
-                categories.forEach { category ->
-                    DropdownMenuItem(
-                        text = { Text(category.name) },
-                        onClick = {
-                            expanded = false
-                            onSelect(category)
-                        },
-                    )
+            if (expanded && enabled) {
+                Surface(
+                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    color = ScreenBackground,
+                    border = BorderStroke(1.dp, BorderColor),
+                ) {
+                    Column(Modifier.heightIn(max = 240.dp).verticalScroll(rememberScrollState())) {
+                        categories.forEach { category ->
+                            DropdownMenuItem(
+                                text = { Text(category.name, style = MaterialTheme.typography.bodyLarge) },
+                                onClick = {
+                                    expanded = false
+                                    onSelect(category)
+                                },
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -318,19 +437,21 @@ private fun ActivityInterestFields(
     onDraftChange: ((ActivityFormDraft) -> ActivityFormDraft) -> Unit,
     onRetry: () -> Unit,
 ) {
+    val focus = LocalFocusManager.current
     val options = state.interests ?: return
     if (options is ActivityFormOptions.Ready && options.items.isEmpty()) return
     Column {
-        Text(stringResource(R.string.activity_form_interests_optional), style = MaterialTheme.typography.titleSmall)
+        ActivityFormLabel(R.string.activity_form_interests, optional = true)
         when (options) {
             ActivityFormOptions.Loading -> CircularProgressIndicator(modifier = Modifier.size(20.dp))
             ActivityFormOptions.Error -> ActivityFormRetry(R.string.activity_form_interests_error, enabled, onRetry)
-            is ActivityFormOptions.Ready -> FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            is ActivityFormOptions.Ready -> FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(0.dp)) {
                 options.items.forEach { interest ->
                     FilterChip(
                         selected = interest.id in state.draft.interestIds,
                         enabled = enabled,
                         onClick = {
+                            focus.clearFocus()
                             onDraftChange { draft ->
                                 if (draft.category?.id != interest.categoryId) {
                                     draft
@@ -340,7 +461,18 @@ private fun ActivityInterestFields(
                                 }
                             }
                         },
-                        label = { Text(interest.name) },
+                        label = { Text(interest.name, modifier = Modifier.padding(horizontal = 4.dp), style = MaterialTheme.typography.bodyLarge) },
+                        shape = RoundedCornerShape(50),
+                        colors = FilterChipDefaults.filterChipColors(
+                            containerColor = FieldBackground,
+                            labelColor = PrimaryText,
+                            selectedContainerColor = SoftGreen,
+                            selectedLabelColor = DarkGreen,
+                        ),
+                        border = FilterChipDefaults.filterChipBorder(
+                            enabled = enabled, selected = interest.id in state.draft.interestIds,
+                            borderColor = BorderColor, selectedBorderColor = SoftGreen,
+                        ),
                     )
                 }
             }
@@ -349,26 +481,55 @@ private fun ActivityInterestFields(
 }
 
 @Composable
-private fun ActivityFormChoice(@StringRes label: Int, value: String, enabled: Boolean, onClick: () -> Unit) {
-    Column {
-        Text(stringResource(label), style = MaterialTheme.typography.titleSmall)
-        OutlinedButton(onClick = onClick, enabled = enabled, modifier = Modifier.fillMaxWidth()) {
-            Text(value, modifier = Modifier.weight(1f))
-            Icon(Icons.AutoMirrored.Filled.ArrowForwardIos, null, modifier = Modifier.size(16.dp))
+private fun ActivityFormChoice(
+    @StringRes label: Int,
+    value: String,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    leadingIcon: ImageVector? = null,
+    dropdown: Boolean = false,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(stringResource(label), style = MaterialTheme.typography.labelLarge)
+        OutlinedButton(
+            onClick = onClick,
+            enabled = enabled,
+            modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+            shape = RoundedCornerShape(12.dp),
+            colors = ButtonDefaults.outlinedButtonColors(
+                containerColor = FieldBackground,
+                contentColor = PrimaryText,
+                disabledContainerColor = FieldBackground,
+            ),
+            border = BorderStroke(1.dp, BorderColor),
+            contentPadding = PaddingValues(horizontal = 16.dp),
+        ) {
+            if (leadingIcon != null) {
+                Icon(leadingIcon, null, modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                androidx.compose.foundation.layout.Spacer(Modifier.size(12.dp))
+            }
+            Text(value, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+            Icon(
+                if (dropdown) Icons.Default.KeyboardArrowDown else Icons.AutoMirrored.Filled.ArrowForwardIos,
+                null,
+                modifier = Modifier.size(18.dp),
+            )
         }
     }
 }
 
 @Composable
 private fun ActivityFormRetry(@StringRes message: Int, enabled: Boolean, onRetry: () -> Unit) {
+    val focus = LocalFocusManager.current
     ActivityFormError(message)
-    TextButton(onClick = onRetry, enabled = enabled) { Text(stringResource(R.string.feed_retry)) }
+    TextButton(onClick = { focus.clearFocus(); onRetry() }, enabled = enabled) { Text(stringResource(R.string.feed_retry)) }
 }
 
 @Composable
 private fun ActivityFormError(@StringRes message: Int) {
     Text(
         text = stringResource(message),
+        modifier = Modifier.padding(top = 4.dp),
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.error,
     )
@@ -376,6 +537,10 @@ private fun ActivityFormError(@StringRes message: Int) {
 
 @StringRes
 private fun activityFormErrorMessage(error: ActivityResult.Error): Int = when (error) {
+    ActivityResult.Error.ActivityForbidden -> R.string.activity_edit_forbidden
+    ActivityResult.Error.ActivityCancelled -> R.string.activity_edit_cancelled
+    ActivityResult.Error.ActivityStarted -> R.string.activity_participation_started
+    ActivityResult.Error.NotFound -> R.string.activity_details_not_found
     ActivityResult.Error.ScheduleConflict -> R.string.activity_participation_schedule_conflict
     ActivityResult.Error.InvalidCategory -> R.string.activity_form_category_unavailable
     ActivityResult.Error.InvalidCity -> R.string.activity_form_city_unavailable

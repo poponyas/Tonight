@@ -71,5 +71,17 @@ val Typography = Typography(
         fontWeight = FontWeight.Bold,
         fontSize = 13.sp,
         lineHeight = 18.sp
+    ),
+    titleSmall = TextStyle(
+        fontFamily = Manrope,
+        fontSize = 10.sp,
+        lineHeight = 16.sp,
+        fontWeight = FontWeight.Medium
+    ),
+    titleLarge = TextStyle(
+        fontFamily = Manrope,
+        fontWeight = FontWeight.Bold,
+        fontSize = 20.sp,
+        lineHeight = 34.sp
     )
 )

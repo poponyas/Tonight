@@ -17,6 +17,8 @@ sealed interface ActivityResult<out T> {
         AlreadyRegistered,
         ActivityStarted,
         ActivityCancelled,
+        ActivityForbidden,
+        ActivityHasParticipants,
         Conflict,
         Connection,
         Server,

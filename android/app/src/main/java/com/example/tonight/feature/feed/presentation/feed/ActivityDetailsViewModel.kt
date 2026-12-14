@@ -8,6 +8,7 @@ import com.example.tonight.feature.feed.domain.model.ActivityDetails
 import com.example.tonight.feature.feed.domain.model.ActivityParticipant
 import com.example.tonight.feature.feed.domain.model.ActivityParticipation
 import com.example.tonight.feature.feed.domain.result.ActivityResult
+import com.example.tonight.feature.feed.domain.usecase.CancelActivityUseCase
 import com.example.tonight.feature.feed.domain.usecase.GetActivityDetailsUseCase
 import com.example.tonight.feature.feed.domain.usecase.GetActivityParticipantsUseCase
 import com.example.tonight.feature.feed.domain.usecase.JoinActivityUseCase
@@ -32,6 +33,7 @@ class ActivityDetailsViewModel @Inject constructor(
     private val getActivityParticipantsUseCase: GetActivityParticipantsUseCase,
     private val joinActivityUseCase: JoinActivityUseCase,
     private val leaveActivityUseCase: LeaveActivityUseCase,
+    private val cancelActivityUseCase: CancelActivityUseCase,
     private val catalogUpdates: ActivityCatalogUpdates,
     savedStateHandle: SavedStateHandle,
 ) : ViewModel() {
@@ -55,10 +57,46 @@ class ActivityDetailsViewModel @Inject constructor(
 
     fun refreshDetails() {
         val state = _uiState.value as? ActivityDetailsUiState.Content ?: return
-        if (state.isBusy || state.participationDialog != null) return
+        if (state.isBusy || state.participationDialog != null || state.showCancellationDialog) return
 
         viewModelScope.launch {
-            reloadContent(state.copy(participationError = null))
+            reloadContent(state.copy(participationError = null, cancellationError = null))
+        }
+    }
+
+    fun requestCancellation(userId: UUID?) {
+        val state = _uiState.value as? ActivityDetailsUiState.Content ?: return
+        if (state.isBusy || state.hasRefreshError) return
+        if (state.statusFor(userId, Instant.now()) != ActivityDetailsStatus.Organizer) return
+
+        _uiState.value = state.copy(showCancellationDialog = true, cancellationError = null)
+    }
+
+    fun dismissCancellation() {
+        val state = _uiState.value as? ActivityDetailsUiState.Content ?: return
+        if (state.showCancellationDialog) _uiState.value = state.copy(showCancellationDialog = false)
+    }
+
+    fun confirmCancellation(userId: UUID?) {
+        val state = _uiState.value as? ActivityDetailsUiState.Content ?: return
+        if (!state.showCancellationDialog || state.isBusy) return
+        if (userId != state.details.organizerId) {
+            dismissCancellation()
+            return
+        }
+
+        val pending = state.copy(showCancellationDialog = false, isCancelling = true)
+        _uiState.value = pending
+        viewModelScope.launch {
+            val result = cancelActivityUseCase(activityId)
+            ensureActive()
+            when (result) {
+                is ActivityResult.Success -> reloadContent(
+                    state = pending.copy(cancellationConfirmed = true),
+                    catalogChanged = true,
+                )
+                is ActivityResult.Error -> reloadContent(pending.copy(cancellationError = result))
+            }
         }
     }
 
@@ -66,7 +104,7 @@ class ActivityDetailsViewModel @Inject constructor(
         val state = _uiState.value as? ActivityDetailsUiState.Content ?: return
         if (userId == null || state.isBusy || state.hasRefreshError || state.participationDialog != null) return
 
-        when (state.details.statusFor(userId, Instant.now())) {
+        when (state.statusFor(userId, Instant.now())) {
             ActivityDetailsStatus.Guest -> updateParticipation(state, offerWaitlist = true) {
                 joinActivityUseCase(activityId, allowWaitlist = false)
             }
@@ -83,7 +121,7 @@ class ActivityDetailsViewModel @Inject constructor(
     fun confirmParticipationChange(userId: UUID?) {
         val state = _uiState.value as? ActivityDetailsUiState.Content ?: return
         if (state.isBusy) return
-        if (userId == null || !state.details.statusFor(userId, Instant.now()).allowsParticipation) {
+        if (userId == null || !state.statusFor(userId, Instant.now()).allowsParticipation) {
             dismissParticipationDialog()
             return
         }
@@ -148,9 +186,6 @@ class ActivityDetailsViewModel @Inject constructor(
 
     private suspend fun reloadContent(state: ActivityDetailsUiState.Content, catalogChanged: Boolean = false) {
         _uiState.value = state.copy(isRefreshing = true, hasRefreshError = false)
-        participantsJob?.cancel()
-        _participants.value = ActivityParticipantsUiState()
-        loadParticipants()
 
         if (catalogChanged) {
             catalogUpdates.notifyChanged(state.details.cityId, state.details.categoryId)
@@ -161,18 +196,23 @@ class ActivityDetailsViewModel @Inject constructor(
             is ActivityResult.Success -> state.copy(
                 details = result.data,
                 isRefreshing = false,
+                isCancelling = false,
                 hasRefreshError = false,
             )
             ActivityResult.Error.NotFound -> ActivityDetailsUiState.NotFound
-            is ActivityResult.Error -> state.copy(isRefreshing = false, hasRefreshError = true)
+            is ActivityResult.Error -> state.copy(isRefreshing = false, isCancelling = false, hasRefreshError = true)
         }
-        if (result is ActivityResult.Success && !catalogChanged) {
+        if (result is ActivityResult.Success) {
             val details = result.data
-            if (
+            participantsJob?.cancel()
+            _participants.value = ActivityParticipantsUiState()
+            if (!state.cancellationConfirmed && details.cancelledAt == null) loadParticipants()
+
+            val catalogNeedsRefresh =
                 details.availablePlaces != state.details.availablePlaces ||
-                details.cancelledAt != state.details.cancelledAt ||
-                details.participationState != state.details.participationState
-            ) {
+                    details.cancelledAt != state.details.cancelledAt ||
+                    details.participationState != state.details.participationState
+            if (!catalogChanged && catalogNeedsRefresh) {
                 catalogUpdates.notifyChanged(details.cityId, details.categoryId)
             }
         }
@@ -188,7 +228,7 @@ class ActivityDetailsViewModel @Inject constructor(
                 ActivityResult.Error.NotFound -> ActivityDetailsUiState.NotFound
                 is ActivityResult.Error -> ActivityDetailsUiState.Error
             }
-            if (result is ActivityResult.Success) loadParticipants()
+            if (result is ActivityResult.Success && result.data.cancelledAt == null) loadParticipants()
         }
     }
 
@@ -226,8 +266,12 @@ sealed interface ActivityDetailsUiState {
         val isRefreshing: Boolean = false,
         val hasRefreshError: Boolean = false,
         val participationError: ActivityResult.Error? = null,
+        val showCancellationDialog: Boolean = false,
+        val isCancelling: Boolean = false,
+        val cancellationConfirmed: Boolean = false,
+        val cancellationError: ActivityResult.Error? = null,
     ) : ActivityDetailsUiState {
-        val isBusy: Boolean get() = isUpdatingParticipation || isRefreshing
+        val isBusy: Boolean get() = isUpdatingParticipation || isRefreshing || isCancelling
     }
 }
 

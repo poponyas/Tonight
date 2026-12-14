@@ -21,7 +21,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.outlined.CalendarToday
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -47,7 +46,6 @@ enum class MainTab(
     Feed(R.string.feed_title, Icons.Filled.Home),
     MyActivities(R.string.my_activities_title, Icons.Outlined.CalendarToday),
     Profile(R.string.main_tab_profile, Icons.Filled.Person),
-    Settings(R.string.main_tab_settings, Icons.Filled.Settings),
 }
 
 @Composable
