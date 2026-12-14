@@ -108,6 +108,7 @@ type ActivitiesRepository interface {
 		activityID int64,
 		userID uuid.UUID,
 		decide func(domain.PatchActivityData) (domain.Activity, error),
+		checkSchedule func(bool) error,
 	) (domain.Activity, error)
 
 	DeleteActivity(

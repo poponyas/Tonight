@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/poponyas/Tonight/internal/core/domain"
 	core_errors "github.com/poponyas/Tonight/internal/core/errors"
+	core_postgres_pool "github.com/poponyas/Tonight/internal/core/repository/postgres"
 )
 
 func (r *ActivitiesRepository) JoinActivity(
@@ -34,6 +35,9 @@ func (r *ActivitiesRepository) JoinActivity(
 		defer rollbackCancel()
 		_ = tx.Rollback(rollbackCtx)
 	}()
+	if err := core_postgres_pool.SetAuditActor(ctx, tx, userID); err != nil {
+		return domain.Registration{}, err
+	}
 
 	const lockUserQuery = `
 		SELECT id FROM users
@@ -82,24 +86,11 @@ func (r *ActivitiesRepository) JoinActivity(
 	}
 
 	const scheduleQuery = `
-		SELECT a.starts_at, a.ends_at
-		FROM registrations AS r
-		JOIN activities AS a ON a.id = r.activity_id
-		WHERE r.user_id = $1
-		  AND r.state IN ('confirmed', 'waitlisted')
-		  AND a.cancelled_at IS NULL
+		SELECT has_user_schedule_conflict($1, $2, $3, NULL)
 	`
-	rows, err := tx.Query(ctx, scheduleQuery, userID)
-	if err != nil {
-		return domain.Registration{}, fmt.Errorf("query joining user schedule: %w", err)
-	}
-	intervals, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (domain.ActivityInterval, error) {
-		var interval domain.ActivityInterval
-		err := row.Scan(&interval.StartsAt, &interval.EndsAt)
-		return interval, err
-	})
-	if err != nil {
-		return domain.Registration{}, fmt.Errorf("collect joining user schedule: %w", err)
+	data := domain.JoinActivityData{Activity: activity}
+	if err := tx.QueryRow(ctx, scheduleQuery, userID, activity.StartsAt, activity.EndsAt).Scan(&data.HasScheduleConflict); err != nil {
+		return domain.Registration{}, fmt.Errorf("check joining user schedule: %w", err)
 	}
 
 	const participationQuery = `
@@ -115,10 +106,6 @@ func (r *ActivitiesRepository) JoinActivity(
 			WHERE activity_id = $1 AND state = 'waitlisted'
 		)
 	`
-	data := domain.JoinActivityData{
-		Activity: activity,
-		Schedule: intervals,
-	}
 	if err := tx.QueryRow(ctx, participationQuery, activityID, userID).Scan(
 		&data.HasActiveRegistration,
 		&data.ConfirmedCount,

@@ -20,5 +20,4 @@ type ActivityPatch struct {
 type PatchActivityData struct {
 	Activity             Activity
 	HasOtherParticipants bool
-	Schedule             []ActivityInterval
 }

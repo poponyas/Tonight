@@ -96,16 +96,13 @@ func (s *ActivitiesService) PatchActivity(
 			if err := updated.Validate(); err != nil {
 				return domain.Activity{}, fmt.Errorf("validate patched activity: %w", err)
 			}
-			for _, interval := range data.Schedule {
-				endsAt := interval.StartsAt.Add(2 * time.Hour)
-				if interval.EndsAt != nil {
-					endsAt = *interval.EndsAt
-				}
-				if !updated.StartsAt.After(endsAt) && !interval.StartsAt.After(*updated.EndsAt) {
-					return domain.Activity{}, core_errors.ErrScheduleConflict
-				}
-			}
 			return updated, nil
+		},
+		func(hasConflict bool) error {
+			if hasConflict {
+				return core_errors.ErrScheduleConflict
+			}
+			return nil
 		})
 	if err != nil {
 		return domain.Activity{}, fmt.Errorf("patch activity: %w", err)
