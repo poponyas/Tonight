@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Tonight — авторизация, справочники, профиль, встречи и чат
-  version: 0.15.0
+  version: 0.21.0
   description: |-
     Контракт для Android-разработчика: регистрация, вход, сессии, справочники, профили, удаление аккаунта, встречи, участие и чат.
     Все маршруты профиля, включая GET /profiles/{user_id} и DELETE /profile/account, требуют Authorization: Bearer <access_token>.
@@ -12,7 +12,7 @@ info:
     При 204 не пытайтесь разобрать тело как JSON. Подтверждение кода само по себе не создаёт аккаунт и сессию.
 
     В запросах с JSON-телом неизвестные поля запрещены. Лимит JSON-тела — 1 048 576 байт, кроме вступления во встречу (1024 байта); для загрузки аватарки используется отдельный multipart-лимит. GET-запросы справочников используют query-параметры.
-    Даты HTTP API передаются как RFC 3339 с часовым поясом, кроме created_at сообщений чата (строка PostgreSQL); ориентируйтесь на значения ответа, а не на фиксированные интервалы в UI.
+    Временные метки HTTP API передаются как RFC 3339 с часовым поясом, кроме created_at сообщений чата (строка PostgreSQL). Фильтры date_from/date_to статистики категорий, приложения и очереди используют даты YYYY-MM-DD в UTC; ориентируйтесь на значения ответа, а не на фиксированные интервалы в UI.
     Сервер использует переданный X-Request-ID или создаёт новый, возвращает его в заголовке; сохраняйте его для диагностики ошибок.
     Для POST-операций регистрации, входа и refresh Authorization не требуется. Регистрационный токен передаётся в JSON.
     GET /auth/session и POST /auth/logout требуют Authorization: Bearer <access_token>; refresh-токен для них не подходит.
@@ -27,6 +27,9 @@ info:
     Каталог показывает будущие неотменённые встречи; карточка по ID сохраняется после отмены.
     Отмена встречи и выход из участия возвращают 204 без JSON-тела.
     GET /activities/me возвращает личные встречи; GET /activities/{activity_id}/participants — страницу подтверждённых участников с именами и аватарками.
+
+    GET /admin/statistics возвращает статистику приложения за период и требует действующую сессию пользователя с ролью admin. Обычный пользователь получает 403.
+    GET /admin/statistics/waitlist возвращает эффективность очереди по неделям; также требует роль admin.
 
     Восстановление пароля: POST /auth/password-reset/start → код из письма → POST /auth/password-reset/complete → обычный login. Authorization не требуется.
 
@@ -61,7 +64,180 @@ tags:
   description: Собственное участие, добровольная очередь ожидания и выход.
 - name: Чат
   description: История сообщений и WebSocket через Go API к C++ gRPC-сервису.
+- name: Администрирование
+  description: Статистика приложения, доступная только пользователям с ролью admin.
 paths:
+  /admin/statistics/waitlist:
+    get:
+      tags:
+      - Администрирование
+      summary: Получить эффективность очереди по неделям
+      operationId: waitlistStatistics
+      description: >-
+        Доступно только admin. Период date_from включительно, date_to не включается;
+        границы задаются датами YYYY-MM-DD в UTC. Необязательный city_id фильтрует город встречи.
+        Отбираются эпизоды, у которых waitlisted_at попал в период, включая повторные
+        вступления одного пользователя в очередь одной встречи. Прямая запись без ожидания
+        не учитывается. Отменённые встречи и удалённые аккаунты не исключаются из истории.
+        Каждый эпизод относится к неделе начала ожидания, даже если подтверждение произошло позже.
+        Результат эпизода определяется по текущим данным на момент запроса.
+        promoted_count включает все эпизоды с confirmed_at, в том числе отменённые после подтверждения.
+        cancelled_before_confirmation_count включает отменённые эпизоды без confirmed_at.
+        still_waiting_count включает state=waitlisted; сумма трёх исходов равна waitlisted_count.
+        Недели начинаются в понедельник в UTC, сортируются по возрастанию и включают пустые недели.
+        Крайние недели могут быть неполными; записи за пределами периода не учитываются.
+        conversion_percent — процент эпизодов, получивших место, округлённый до двух знаков;
+        avg_wait_seconds — среднее время до подтверждения только среди получивших место,
+        в секундах с округлением до двух знаков.
+        conversion_change_pp — разница процентов текущей и предыдущей календарной недели
+        в процентных пунктах. У первой недели и при отсутствии процента у любой из двух недель
+        изменение равно null. Для пустой недели количества равны 0, процент и среднее — null.
+        При ненулевом ожидании без продвижений процент равен 0, среднее — null.
+        Неизвестный положительный city_id возвращает календарь с нулевыми количествами.
+        Тело запроса не требуется. Данные читаются напрямую, без материализованного снимка.
+      x-implementation-status: implemented
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: date_from
+        in: query
+        required: true
+        description: Начало периода ожидания, включительно, в UTC.
+        schema:
+          type: string
+          format: date
+        example: '2026-12-01'
+      - name: date_to
+        in: query
+        required: true
+        description: Конец периода, не включается; должен быть позже date_from.
+        schema:
+          type: string
+          format: date
+        example: '2027-01-01'
+      - name: city_id
+        in: query
+        description: Город встречи; при отсутствии учитываются все города.
+        schema:
+          type: integer
+          format: int64
+          minimum: 1
+        example: 1
+      responses:
+        '200':
+          description: Непрерывный календарь недель с показателями эффективности очереди.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WaitlistStatisticsResponse'
+              example:
+                items:
+                - week_start: '2026-11-30'
+                  waitlisted_count: 4
+                  promoted_count: 2
+                  cancelled_before_confirmation_count: 1
+                  still_waiting_count: 1
+                  conversion_percent: 50
+                  avg_wait_seconds: 3600
+                  conversion_change_pp: null
+                - week_start: '2026-12-07'
+                  waitlisted_count: 0
+                  promoted_count: 0
+                  cancelled_before_confirmation_count: 0
+                  still_waiting_count: 0
+                  conversion_percent: null
+                  avg_wait_seconds: null
+                  conversion_change_pp: null
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          description: city_id должен быть положительным.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorMessage'
+              example:
+                error: invalid_city
+                message: selected city does not exist
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /admin/statistics:
+    get:
+      tags:
+      - Администрирование
+      summary: Получить статистику приложения за период
+      operationId: appStatistics
+      description: >-
+        Требует Bearer-токен и актуальную роль admin, которая читается из users при авторизации.
+        date_from включается, date_to не включается; обе границы — даты YYYY-MM-DD в UTC.
+        new_users_count учитывает пользователей по created_at, включая впоследствии удалённых.
+        deleted_users_count независимо учитывает удаления аккаунтов по deleted_at;
+        один пользователь может попасть в оба счётчика.
+        created_activities_count — число встреч, созданных за период по activities.created_at.
+        Остальные четыре счётчика описывают текущее состояние именно этих встреч
+        на начало SQL-запроса, а не события, произошедшие за период:
+        completed_count — неотменённая встреча закончилась;
+        cancelled_count — встреча отменена;
+        planned_count — неотменённая встреча ещё не началась;
+        ongoing_count — неотменённая встреча началась, но ещё не закончилась.
+        Для отсутствующего ends_at используется starts_at + 2 часа.
+        Четыре состояния не пересекаются и в сумме дают created_activities_count.
+        Фактическое посещение системой не фиксируется. Данные читаются напрямую
+        из таблиц, без материализованного снимка. Пустой период возвращает семь нулей.
+        Тело запроса не требуется.
+      x-implementation-status: implemented
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: date_from
+        in: query
+        required: true
+        description: Начало периода, включительно, в UTC.
+        schema:
+          type: string
+          format: date
+        example: '2026-12-01'
+      - name: date_to
+        in: query
+        required: true
+        description: Конец периода, не включается; должен быть позже date_from.
+        schema:
+          type: string
+          format: date
+        example: '2027-01-01'
+      responses:
+        '200':
+          description: Статистика пользователей за период и текущее состояние созданных за период встреч.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AppStatisticsResponse'
+              example:
+                new_users_count: 10
+                deleted_users_count: 1
+                created_activities_count: 7
+                completed_count: 3
+                cancelled_count: 1
+                planned_count: 1
+                ongoing_count: 2
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
   /auth/registration/start:
     post:
       tags:
@@ -570,8 +746,13 @@ paths:
       summary: Получить текущего пользователя и сессию
       operationId: currentSession
       x-implementation-status: implemented
-      description: Проверяет access-токен и актуальное состояние сессии в PostgreSQL. Возвращает идентификаторы
-        пользователя и сессии, полученные из контекста после авторизации. Тело запроса не требуется.
+      description: >-
+        Проверяет access-токен и актуальное состояние сессии в PostgreSQL. Возвращает идентификаторы
+        пользователя и сессии и текущую роль пользователя (user или admin). Роль читается из users
+        при каждом авторизованном запросе и не хранится в JWT; её изменение действует со следующего
+        запроса без повторного входа. Android может использовать role для отображения административных
+        элементов интерфейса; право доступа проверяет сервер. При регистрации всегда назначается user,
+        передавать role в регистрационных запросах нельзя. Тело запроса не требуется.
       security:
       - bearerAuth: []
       responses:
@@ -587,6 +768,7 @@ paths:
               example:
                 user_id: 459a02fa-58b8-4b6a-9830-d141c46a02fc
                 session_id: e25e6f99-9d36-462d-8f20-2f86c3ee5639
+                role: user
         '401':
           $ref: '#/components/responses/Unauthorized'
         '500':
@@ -1360,6 +1542,252 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '500':
           $ref: '#/components/responses/InternalError'
+  /activities/available:
+    get:
+      tags:
+      - Встречи
+      summary: Найти доступные встречи без конфликтов расписания
+      operationId: getFutureActivities
+      description: |-
+        Город и период передаются в query; тело запроса не требуется. Пользователь определяется по access-токену.
+        Возвращаются будущие неотменённые встречи выбранного города со свободными местами и без очереди ожидания.
+        Исключаются встречи с действующим confirmed/waitlisted-эпизодом пользователя и встречи, пересекающиеся с его confirmed/waitlisted-расписанием. Отменённые встречи и отменённые эпизоды не блокируют расписание.
+        Проверка пересечений совпадает с правилами вступления: соприкасающиеся границы интервалов также считаются конфликтом. Для ends_at = null используется starts_at + 2 часа.
+        Период применяется ко времени начала встречи: time_from включительно, time_to не включается. time_to можно не передавать. Порядок — starts_at ASC, затем id ASC.
+        Неизвестный положительный city_id возвращает пустую страницу. Результат отражает состояние при чтении; при вступлении места, очередь и расписание проверяются повторно.
+      x-implementation-status: implemented
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: city_id
+        in: query
+        required: true
+        schema:
+          type: integer
+          format: int64
+          minimum: 1
+        example: 1
+      - name: time_from
+        in: query
+        required: true
+        description: Ненулевое время начала периода в RFC 3339 с часовым поясом.
+        schema:
+          type: string
+          format: date-time
+        example: '2030-01-15T00:00:00Z'
+      - name: time_to
+        in: query
+        description: Исключающая верхняя граница; должна быть позже time_from.
+        schema:
+          type: string
+          format: date-time
+        example: '2030-01-16T00:00:00Z'
+      - $ref: '#/components/parameters/ActivitiesLimit'
+      - $ref: '#/components/parameters/ActivitiesOffset'
+      responses:
+        '200':
+          description: Страница доступных встреч. Если подходящих встреч нет, items равен [].
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ActivitiesPageResponse'
+              example:
+                items: []
+                limit: 20
+                offset: 0
+                has_more: false
+        '400':
+          $ref: '#/components/responses/ActivityBadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          description: city_id не является положительным числом.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorMessage'
+              example:
+                error: invalid_city
+                message: selected city does not exist
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /activities/statistics/categories:
+    get:
+      tags:
+      - Встречи
+      summary: Получить статистику востребованности категорий по городам
+      operationId: relevanceOfCategoriesByCity
+      description: 'Период задаётся датами YYYY-MM-DD в UTC по времени начала встречи: date_from включительно, date_to
+        не включается. Доступно авторизованным пользователям. Тело запроса не требуется.
+
+
+        Отчёт читает дневной снимок daily_activity_stats, поэтому изменения встреч и участия отражаются после REFRESH
+        MATERIALIZED VIEW. При создании представления снимок заполняется автоматически. Go вызывает процедуру
+        refresh_daily_activity_stats() при запуске сервера и затем ежедневно в 00:00 UTC. При ошибке обновления
+        повторная попытка выполняется через 5 минут; ошибка записывается в лог. При остановленном Go расписание
+        не выполняется, но при следующем запуске снимок обновляется сразу. Для ручного вызова той же процедуры
+        остаётся команда make refresh-activity-stats. Сам GET не обновляет снимок. Названия городов и категорий
+        присоединяются при чтении.
+
+
+        Учитываются неотменённые встречи на момент обновления снимка, включая будущие и прошедшие. Организатор входит
+        в подтверждённых участников и занимает место. Вместимость каждой встречи учитывается один раз. Подсчёт подтверждённых
+        и ожидающих учитывает только действующие confirmed/waitlisted-эпизоды.
+
+
+        Результат — одна строка на город и категорию. Заполнение равно confirmed_count / total_capacity * 100, округляется
+        до двух знаков. min_activities отбирает группы по суммарному числу встреч за период, а не по числу дней. DENSE_RANK
+        строит рейтинг по округлённому заполнению внутри каждого города: одинаковые значения получают одинаковое место
+        без пропусков. Порядок: название города, ID города, место, ID категории. total и пагинация не предусмотрены.
+        При отсутствии данных items=[]. Неизвестный положительный city_id также даёт пустой результат.'
+      x-implementation-status: implemented
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: date_from
+        in: query
+        required: true
+        description: Первый день периода, включительно.
+        schema:
+          type: string
+          format: date
+        example: '2026-12-01'
+      - name: date_to
+        in: query
+        required: true
+        description: Конец периода, не включается; должен быть позже date_from.
+        schema:
+          type: string
+          format: date
+        example: '2027-01-01'
+      - name: city_id
+        in: query
+        description: Город; при отсутствии параметра учитываются все города.
+        schema:
+          type: integer
+          format: int64
+          minimum: 1
+        example: 1
+      - name: min_activities
+        in: query
+        description: Минимальное число встреч в группе город + категория.
+        schema:
+          type: integer
+          format: int64
+          minimum: 1
+          default: 1
+      responses:
+        '200':
+          description: Статистика по выбранному периоду на основе последнего обновления снимка.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CategoryCityStatisticsResponse'
+              examples:
+                statistics:
+                  value:
+                    items:
+                    - city_id: 1
+                      city_name: Москва
+                      category_id: 1
+                      category_name: Спорт
+                      activities_count: 2
+                      total_capacity: 30
+                      confirmed_count: 18
+                      waitlisted_count: 5
+                      occupancy_percent: 60
+                      rank: 1
+                empty:
+                  value:
+                    items: []
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          description: city_id должен быть положительным.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorMessage'
+              example:
+                error: invalid_city
+                message: selected city does not exist
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /activities/me/statistics:
+    get:
+      tags:
+      - Встречи
+      summary: Получить личную статистику участия за месяц
+      operationId: myActivityStatistics
+      description: >-
+        Возвращает три счётчика для текущего пользователя за указанные год и месяц.
+        Пользователь определяется по Bearer-токену; тело запроса не требуется.
+        Месяц определяется по starts_at встречи в UTC, а не по дате записи.
+        Для каждой встречи учитывается только последний эпизод участия по максимальному ID.
+        completed_count — неотменённая встреча закончилась и последний эпизод confirmed;
+        фактическое посещение системой не фиксируется.
+        cancelled_count — встреча отменена либо последний эпизод отменён после подтверждения.
+        not_admitted_count — встреча не отменена, подтверждения не было и пользователь
+        вышел из очереди либо встреча началась, пока он оставался в очереди.
+        Отмена встречи имеет приоритет над исходом ожидания. Показатели не пересекаются.
+        Будущие подтверждённые участия и продолжающееся ожидание до начала встречи
+        не учитываются до появления результата; уже отменённые будущие участия учитываются.
+        Организатор учитывается как участник. Данные читаются напрямую из таблиц,
+        без материализованного снимка. При отсутствии данных все счётчики равны нулю.
+      x-implementation-status: implemented
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: year
+        in: query
+        required: true
+        description: Год начала встречи в UTC.
+        schema:
+          type: integer
+          format: int64
+          minimum: 1
+          maximum: 9999
+        example: 2026
+      - name: month
+        in: query
+        required: true
+        description: Месяц начала встречи в UTC.
+        schema:
+          type: integer
+          format: int64
+          minimum: 1
+          maximum: 12
+        example: 12
+      responses:
+        '200':
+          description: Личная статистика за выбранный месяц на момент запроса.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MyActivityStatisticsResponse'
+              example:
+                year: 2026
+                month: 12
+                completed_count: 3
+                cancelled_count: 2
+                not_admitted_count: 1
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
   /activities/recommended:
     get:
       tags:
@@ -2003,6 +2431,215 @@ paths:
                 message: service temporarily unavailable
 components:
   schemas:
+    WaitlistWeekStatisticsItem:
+      type: object
+      additionalProperties: false
+      required:
+      - week_start
+      - waitlisted_count
+      - promoted_count
+      - cancelled_before_confirmation_count
+      - still_waiting_count
+      - conversion_percent
+      - avg_wait_seconds
+      - conversion_change_pp
+      properties:
+        week_start:
+          type: string
+          format: date
+          description: Понедельник недели начала ожидания в UTC; может быть раньше date_from.
+        waitlisted_count:
+          type: integer
+          format: int64
+          minimum: 0
+        promoted_count:
+          type: integer
+          format: int64
+          minimum: 0
+        cancelled_before_confirmation_count:
+          type: integer
+          format: int64
+          minimum: 0
+        still_waiting_count:
+          type: integer
+          format: int64
+          minimum: 0
+        conversion_percent:
+          type: number
+          format: double
+          nullable: true
+          minimum: 0
+          maximum: 100
+          description: Процент продвижений, округлённый до двух знаков; null при отсутствии ожиданий.
+        avg_wait_seconds:
+          type: number
+          format: double
+          nullable: true
+          minimum: 0
+          description: Среднее время до подтверждения в секундах; null при отсутствии продвижений.
+        conversion_change_pp:
+          type: number
+          format: double
+          nullable: true
+          minimum: -100
+          maximum: 100
+          description: Изменение процента относительно предыдущей календарной недели в процентных пунктах.
+    WaitlistStatisticsResponse:
+      type: object
+      additionalProperties: false
+      required:
+      - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/WaitlistWeekStatisticsItem'
+    AppStatisticsResponse:
+      type: object
+      additionalProperties: false
+      required:
+      - new_users_count
+      - deleted_users_count
+      - created_activities_count
+      - completed_count
+      - cancelled_count
+      - planned_count
+      - ongoing_count
+      properties:
+        new_users_count:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Число пользователей, зарегистрированных за период, включая впоследствии удалённых.
+        deleted_users_count:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Число аккаунтов, удалённых за период, независимо от даты регистрации.
+        created_activities_count:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Число встреч, созданных за период.
+        completed_count:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Созданные за период встречи, которые сейчас закончились и не отменены.
+        cancelled_count:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Созданные за период встречи, которые сейчас отменены.
+        planned_count:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Созданные за период встречи, которые сейчас не отменены и ещё не начались.
+        ongoing_count:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Созданные за период встречи, которые сейчас не отменены и идут.
+    MyActivityStatisticsResponse:
+      type: object
+      additionalProperties: false
+      required:
+      - year
+      - month
+      - completed_count
+      - cancelled_count
+      - not_admitted_count
+      properties:
+        year:
+          type: integer
+          format: int64
+          minimum: 1
+          maximum: 9999
+        month:
+          type: integer
+          format: int64
+          minimum: 1
+          maximum: 12
+        completed_count:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Завершённые неотменённые встречи с подтверждённым участием; фактическое посещение не проверяется.
+        cancelled_count:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Отменённые встречи либо отменённые участия после подтверждения.
+        not_admitted_count:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Выход из очереди до подтверждения либо отсутствие места к началу неотменённой встречи.
+    CategoryCityStatisticsItem:
+      type: object
+      additionalProperties: false
+      required:
+      - city_id
+      - city_name
+      - category_id
+      - category_name
+      - activities_count
+      - total_capacity
+      - confirmed_count
+      - waitlisted_count
+      - occupancy_percent
+      - rank
+      properties:
+        city_id:
+          type: integer
+          format: int64
+          minimum: 1
+        city_name:
+          type: string
+        category_id:
+          type: integer
+          format: int64
+          minimum: 1
+        category_name:
+          type: string
+        activities_count:
+          type: integer
+          format: int64
+          minimum: 1
+        total_capacity:
+          type: integer
+          format: int64
+          minimum: 1
+          description: Сумма вместимостей всех учитываемых встреч группы.
+        confirmed_count:
+          type: integer
+          format: int64
+          minimum: 0
+        waitlisted_count:
+          type: integer
+          format: int64
+          minimum: 0
+        occupancy_percent:
+          type: number
+          format: double
+          minimum: 0
+          description: Процент заполнения, округлённый до двух знаков.
+        rank:
+          type: integer
+          format: int64
+          minimum: 1
+          description: DENSE_RANK по заполнению внутри города.
+    CategoryCityStatisticsResponse:
+      type: object
+      additionalProperties: false
+      required:
+      - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/CategoryCityStatisticsItem'
     ChatMessage:
       type: object
       additionalProperties: false
@@ -2348,6 +2985,7 @@ components:
       required:
       - user_id
       - session_id
+      - role
       properties:
         user_id:
           type: string
@@ -2355,6 +2993,12 @@ components:
         session_id:
           type: string
           format: uuid
+        role:
+          type: string
+          enum:
+          - user
+          - admin
+          description: Текущая роль приложения из users; организатор встречи остаётся обычным пользователем.
     ResendCodeRequest:
       type: object
       additionalProperties: false
@@ -3407,6 +4051,18 @@ components:
           example:
             error: unauthorized
             message: Authentication required
+    Forbidden:
+      description: Сессия действительна, но для операции требуется роль admin. Проверка выполняется сервером.
+      headers:
+        X-Request-ID:
+          $ref: '#/components/headers/RequestID'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorMessage'
+          example:
+            error: forbidden
+            message: access denied
     ActivityBadRequest:
       description: Некорректный JSON или query-параметры, неизвестные или повторяющиеся JSON-поля, несовместимые типы,
         корневой null, пустой PATCH, недопустимые или повторяющиеся interest_ids. Некорректный числовой ID пути возвращает

@@ -3,6 +3,7 @@ package core_errors
 import "errors"
 
 var (
+	ErrForbidden                   = errors.New("access denied")
 	ErrChatForbidden               = errors.New("chat is available only to confirmed participants")
 	ErrServiceUnavailable          = errors.New("service temporarily unavailable")
 	ErrInvalidPasswordReset        = errors.New("invalid or expired password reset code")

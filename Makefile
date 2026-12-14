@@ -36,3 +36,9 @@ generate-chat:
 
 run: env-up
 	go run ./cmd/tonight
+
+.PHONY: refresh-activity-stats
+
+refresh-activity-stats:
+	@docker compose exec -T tonight-postgres \
+		sh -c 'psql -U "$$POSTGRES_USER" -d "$$POSTGRES_DB" -v ON_ERROR_STOP=1 -c "CALL refresh_daily_activity_stats();"'

@@ -52,6 +52,9 @@ func (rw *ResponseHandler) ErrorResponse(err error) {
 	var maxBytesError *http.MaxBytesError
 
 	switch {
+	case errors.Is(err, core_errors.ErrForbidden):
+		statusCode = http.StatusForbidden
+		body = ErrMessage{Error: "forbidden", Message: core_errors.ErrForbidden.Error()}
 	case errors.Is(err, core_errors.ErrChatForbidden):
 		statusCode = http.StatusForbidden
 		body = ErrMessage{Error: "chat_forbidden", Message: core_errors.ErrChatForbidden.Error()}

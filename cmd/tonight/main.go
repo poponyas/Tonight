@@ -217,16 +217,28 @@ func run() error {
 	)
 	apiRouter.Handle("GET /activities/recommended", core_middlewares.Auth(authService)(activities_transport.RecommendationsHandler(recommendations)))
 
-	activitesTransport := activities_transport.NewHTTPActivitiesTransport(
-		activities_service.NewActivitiesService(
-			activitiesRepo,
-			s3Client,
-		),
-	)
+	activitiesService := activities_service.NewActivitiesService(activitiesRepo, s3Client)
+	statisticsCtx, stopStatistics := context.WithCancel(ctx)
+	statisticsDone := make(chan struct{})
+	go func() {
+		defer close(statisticsDone)
+		activitiesService.RunStatisticsRefresh(statisticsCtx, logger)
+	}()
+	defer func() {
+		stopStatistics()
+		<-statisticsDone
+	}()
+	activitesTransport := activities_transport.NewHTTPActivitiesTransport(activitiesService)
+
+	apiRouter.Handle("GET /admin/statistics", core_middlewares.Auth(authService)(core_middlewares.RequireAdmin(http.HandlerFunc(activitesTransport.AppStatistics))))
+	apiRouter.Handle("GET /admin/statistics/waitlist", core_middlewares.Auth(authService)(core_middlewares.RequireAdmin(http.HandlerFunc(activitesTransport.WaitlistStatistics))))
 
 	apiRouter.Handle("POST /activities", core_middlewares.Auth(authService)(http.HandlerFunc(activitesTransport.CreateActivity)))
 	apiRouter.Handle("GET /activities", core_middlewares.Auth(authService)(http.HandlerFunc(activitesTransport.GetActivities)))
+	apiRouter.Handle("GET /activities/available", core_middlewares.Auth(authService)(http.HandlerFunc(activitesTransport.GetFutureActivities)))
+	apiRouter.Handle("GET /activities/statistics/categories", core_middlewares.Auth(authService)(http.HandlerFunc(activitesTransport.RelevanceOfCategoriesByCity)))
 	apiRouter.Handle("GET /activities/me", core_middlewares.Auth(authService)(http.HandlerFunc(activitesTransport.GetMyActivities)))
+	apiRouter.Handle("GET /activities/me/statistics", core_middlewares.Auth(authService)(http.HandlerFunc(activitesTransport.MyStatistics)))
 	apiRouter.Handle("GET /activities/{activity_id}", core_middlewares.Auth(authService)(http.HandlerFunc(activitesTransport.GetActivity)))
 	apiRouter.Handle("GET /activities/{activity_id}/participants", core_middlewares.Auth(authService)(http.HandlerFunc(activitesTransport.GetParticipants)))
 	apiRouter.Handle("PATCH /activities/{activity_id}", core_middlewares.Auth(authService)(http.HandlerFunc(activitesTransport.PatchActivity)))

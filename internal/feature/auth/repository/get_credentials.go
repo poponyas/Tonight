@@ -15,7 +15,7 @@ func (r *AuthRepository) GetCredentials(ctx context.Context, email string) (doma
 	defer cancel()
 
 	const query = `
-	SELECT id, email, password_hash, created_at, deleted_at
+	SELECT id, email, password_hash, role, created_at, deleted_at
 	FROM users
 	WHERE email=$1 AND deleted_at IS NULL;
 	`

@@ -48,6 +48,7 @@ type UserModel struct {
 	UserID       uuid.UUID `db:"id"`
 	Email        string
 	PasswordHash string
+	Role         domain.UserRole
 	CreatedAt    time.Time
 	DeletedAt    *time.Time
 }
@@ -66,6 +67,7 @@ func userModelToDomainUser(userModel UserModel) domain.User {
 		ID:           userModel.UserID,
 		Email:        userModel.Email,
 		PasswordHash: userModel.PasswordHash,
+		Role:         userModel.Role,
 		CreatedAt:    userModel.CreatedAt,
 		DeletedAt:    userModel.DeletedAt,
 	}
