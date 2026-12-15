@@ -1,6 +1,7 @@
 package com.example.tonight.feature.feed.presentation.feed
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,6 +25,8 @@ import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -72,6 +75,7 @@ internal fun ActivityDetailsScreen(
     onRetry: () -> Unit,
     onRefresh: () -> Unit,
     onEdit: (Long) -> Unit,
+    onOpenProfile: (UUID) -> Unit,
     onLoadParticipants: () -> Unit,
     onParticipationClick: () -> Unit,
     onConfirmParticipationChange: () -> Unit,
@@ -122,6 +126,7 @@ internal fun ActivityDetailsScreen(
                         participants = participants,
                         currentUserId = currentUserId,
                         onEdit = { onEdit(state.details.id) },
+                        onOpenProfile = onOpenProfile,
                         onLoadParticipants = onLoadParticipants,
                         onRefresh = onRefresh,
                         onParticipationClick = onParticipationClick,
@@ -175,6 +180,7 @@ private fun ActivityDetailsContent(
     participants: ActivityParticipantsUiState,
     currentUserId: UUID?,
     onEdit: () -> Unit,
+    onOpenProfile: (UUID) -> Unit,
     onLoadParticipants: () -> Unit,
     onRefresh: () -> Unit,
     onParticipationClick: () -> Unit,
@@ -262,7 +268,7 @@ private fun ActivityDetailsContent(
                 } else {
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         participants.items.take(3).forEach { participant ->
-                            ParticipantAvatar(participant, Modifier.size(56.dp))
+                            ParticipantAvatar(participant, Modifier.size(56.dp).clip(CircleShape).clickable(enabled = currentUserId != null && participant.userId != currentUserId) { onOpenProfile(participant.userId) })
                         }
                     }
                 }
@@ -300,7 +306,7 @@ private fun ActivityDetailsContent(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 items(participants.items, key = { it.userId.toString() }) {
-                    ParticipantRow(it, details.organizerId, currentUserId)
+                    ParticipantRow(it, details.organizerId, currentUserId) { onOpenProfile(it.userId) }
                     HorizontalDivider(modifier = Modifier.padding(start = 72.dp, top = 12.dp), color = MaterialTheme.colorScheme.outline)
                 }
                 item {
@@ -316,12 +322,14 @@ private fun ParticipantRow(
     participant: ActivityParticipant,
     organizerId: UUID,
     currentUserId: UUID?,
+    onClick: () -> Unit,
 ) {
     Row(
+        modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        ParticipantAvatar(participant, Modifier.size(56.dp))
+        ParticipantAvatar(participant, Modifier.size(56.dp).clip(CircleShape).clickable(enabled = currentUserId != null && participant.userId != currentUserId, onClick = onClick))
         Text(participant.displayName, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
         Column(verticalArrangement = Arrangement.spacedBy(4.dp), horizontalAlignment = Alignment.End) {
             if (participant.userId == organizerId) {

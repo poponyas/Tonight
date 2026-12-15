@@ -2,6 +2,7 @@ package com.example.tonight.feature.feed.presentation.feed
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -33,6 +34,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -48,6 +50,7 @@ internal fun FeedScreen(
     uiState: FeedUiState,
     onRetry: () -> Unit,
     onRetrySection: (Long) -> Unit,
+    onRetryRecommendations: () -> Unit,
     onSelectCity: () -> Unit,
     onCreateActivity: () -> Unit,
     onSearchChanged: (String) -> Unit,
@@ -96,52 +99,50 @@ internal fun FeedScreen(
                 val loaded = section.content as? FeedSectionContent.Loaded
                 loaded == null || loaded.activities.isNotEmpty() || loaded.refreshFailed
             }
-            Box(
-                modifier = Modifier.weight(1f).fillMaxWidth(),
-                contentAlignment = Alignment.Center,
-            ) {
-                when {
-                    uiState.isLoading -> CircularProgressIndicator()
-                    uiState.hasLoadError -> ActivityListEmpty(
-                        Icons.Outlined.Refresh, stringResource(R.string.feed_load_error),
-                    ) {
-                        TextButton(onClick = onRetry) { Text(stringResource(R.string.feed_retry)) }
-                    }
-                    visibleSections.isEmpty() -> when {
-                        uiState.searchText.isNotBlank() -> ActivityListEmpty(
-                            Icons.Outlined.Search,
-                            stringResource(R.string.feed_search_empty, uiState.searchText.trim()),
-                        ) {
-                            TextButton(onClick = {
-                                focusManager.clearFocus()
-                                onSearchChanged("")
-                            }) { Text(stringResource(R.string.activity_search_clear)) }
+            key(uiState.query) {
+                LazyColumn(
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                    contentPadding = PaddingValues(vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(20.dp),
+                ) {
+                    item { RecommendationSection(uiState.recommendations, onRetryRecommendations, onActivityClick) }
+                    when {
+                        uiState.isLoading -> item {
+                            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
                         }
-                        uiState.filters.narrowsResults -> ActivityListEmpty(
-                            Icons.Outlined.Tune, stringResource(R.string.feed_filters_empty),
-                        ) {
-                            TextButton(onClick = { onApplyFilters(ActivityFilters()) }) {
-                                Text(stringResource(R.string.category_reset_filters))
+                        uiState.hasLoadError -> item {
+                            ActivityListEmpty(Icons.Outlined.Refresh, stringResource(R.string.feed_load_error)) {
+                                TextButton(onClick = onRetry) { Text(stringResource(R.string.feed_retry)) }
                             }
                         }
-                        else -> ActivityListEmpty(Icons.Outlined.CalendarToday, stringResource(R.string.feed_empty)) {
-                            TextButton(onClick = onSelectCity) { Text(stringResource(R.string.feed_choose_another_city)) }
-                        }
-                    }
-                    else -> key(uiState.query) {
-                        LazyColumn(
-                            modifier = Modifier.fillMaxSize(),
-                            contentPadding = PaddingValues(vertical = 12.dp),
-                            verticalArrangement = Arrangement.spacedBy(20.dp),
-                        ) {
-                            items(visibleSections, key = { it.category.id }) { section ->
-                                FeedCategorySection(
-                                    section = section,
-                                    onRetry = { onRetrySection(section.category.id) },
-                                    onActivityClick = onActivityClick,
-                                    onOpenCategory = { onOpenCategory(section.category) },
-                                )
+                        visibleSections.isEmpty() -> item {
+                            when {
+                                uiState.searchText.isNotBlank() -> ActivityListEmpty(
+                                    Icons.Outlined.Search, stringResource(R.string.feed_search_empty, uiState.searchText.trim()),
+                                ) {
+                                    TextButton(onClick = { focusManager.clearFocus(); onSearchChanged("") }) {
+                                        Text(stringResource(R.string.activity_search_clear))
+                                    }
+                                }
+                                uiState.filters.narrowsResults -> ActivityListEmpty(
+                                    Icons.Outlined.Tune, stringResource(R.string.feed_filters_empty),
+                                ) {
+                                    TextButton(onClick = { onApplyFilters(ActivityFilters()) }) {
+                                        Text(stringResource(R.string.category_reset_filters))
+                                    }
+                                }
+                                else -> ActivityListEmpty(Icons.Outlined.CalendarToday, stringResource(R.string.feed_empty)) {
+                                    TextButton(onClick = onSelectCity) { Text(stringResource(R.string.feed_choose_another_city)) }
+                                }
                             }
+                        }
+                        else -> items(visibleSections, key = { it.category.id }) { section ->
+                            FeedCategorySection(
+                                section = section,
+                                onRetry = { onRetrySection(section.category.id) },
+                                onActivityClick = onActivityClick,
+                                onOpenCategory = { onOpenCategory(section.category) },
+                            )
                         }
                     }
                 }
@@ -216,6 +217,35 @@ private fun FeedLoadError(
         Text(stringResource(message), textAlign = TextAlign.Center, style = MaterialTheme.typography.titleMedium)
         TextButton(onClick = onRetry) {
             Text(stringResource(R.string.feed_retry))
+        }
+    }
+}
+
+@Composable
+private fun RecommendationSection(
+    content: FeedSectionContent,
+    onRetry: () -> Unit,
+    onActivityClick: (Long) -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(vertical = 12.dp)) {
+        Text(stringResource(R.string.feed_recommendations), modifier = Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.titleLarge)
+        when (content) {
+            FeedSectionContent.Loading -> CircularProgressIndicator(modifier = Modifier.padding(horizontal = 16.dp))
+            FeedSectionContent.Error -> FeedLoadError(onRetry, Modifier.padding(horizontal = 16.dp), R.string.feed_recommendations_error)
+            is FeedSectionContent.Loaded -> if (content.activities.isEmpty()) {
+                Text(stringResource(R.string.feed_recommendations_empty), modifier = Modifier.padding(horizontal = 16.dp))
+            } else {
+                LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    items(content.activities, key = { it.id }) { activity ->
+                        ActivityCard(
+                            activity = activity,
+                            onClick = { onActivityClick(activity.id) },
+                            modifier = Modifier.width(216.dp).aspectRatio(1f),
+                            containerColor = Color(0xFFFFEFE5),
+                        )
+                    }
+                }
+            }
         }
     }
 }

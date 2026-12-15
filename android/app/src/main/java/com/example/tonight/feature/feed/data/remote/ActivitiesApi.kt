@@ -46,6 +46,11 @@ interface ActivitiesApi {
         @Query("offset") offset: Int? = null
     ): Response<ActivitiesPageResponseDto>
 
+    @GET("activities/recommended")
+    suspend fun getRecommendations(
+        @Header("Authorization") authorization: String
+    ): Response<RecommendedActivitiesResponseDto>
+
     @GET("activities/me")
     suspend fun getMyActivities(
         @Header("Authorization") authorization: String,

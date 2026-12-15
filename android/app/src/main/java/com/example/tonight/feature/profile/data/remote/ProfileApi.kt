@@ -9,6 +9,7 @@ import retrofit2.http.Header
 import retrofit2.http.Multipart
 import retrofit2.http.PATCH
 import retrofit2.http.PUT
+import retrofit2.http.Path
 import retrofit2.http.Part
 
 interface ProfileApi {
@@ -16,6 +17,12 @@ interface ProfileApi {
     @GET("profile")
     suspend fun getProfile(
         @Header("Authorization") authorization: String
+    ): Response<ProfileDto>
+
+    @GET("profiles/{user_id}")
+    suspend fun getOtherProfile(
+        @Header("Authorization") authorization: String,
+        @Path("user_id") userId: String,
     ): Response<ProfileDto>
 
     @PATCH("profile")

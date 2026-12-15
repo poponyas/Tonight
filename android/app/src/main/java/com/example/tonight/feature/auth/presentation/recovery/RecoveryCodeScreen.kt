@@ -1,75 +1,137 @@
 package com.example.tonight.feature.auth.presentation.recovery
 
-import android.widget.Toast
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.tooling.preview.Preview
-import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.tonight.R
+import com.example.tonight.feature.auth.domain.repository.ResetResult
 import com.example.tonight.feature.auth.presentation.components.AuthCodeContent
-import com.example.tonight.feature.auth.presentation.components.AuthTextAction
-import com.example.tonight.ui.theme.TonightTheme
+import com.example.tonight.feature.auth.presentation.components.AuthPasswordField
 
 @Composable
-fun RecoveryCodeScreen(
+internal fun RecoveryCodeScreen(
     email: String,
     onBack: () -> Unit,
-    modifier: Modifier = Modifier,
-    viewModel: RecoveryCodeViewModel = hiltViewModel(),
+    onSuccess: () -> Unit,
+    viewModel: PasswordRecoveryViewModel,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val context = LocalContext.current
-    LaunchedEffect(viewModel, context) {
-        viewModel.effects.collect { effect ->
-            val message = when (effect) {
-                RecoveryCodeUiEffect.ConfirmUnavailable -> R.string.auth_code_confirm_unavailable
-                RecoveryCodeUiEffect.ResendUnavailable -> R.string.auth_code_resend_unavailable
-            }
-            Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+    val focusManager = LocalFocusManager.current
+    val back = {
+        if (!viewModel.uiState.value.isBusy) {
+            viewModel.leaveResetForm()
+            onBack()
         }
     }
 
-    RecoveryCodeContent(
-        email = email,
-        state = state,
-        onCommand = viewModel::processCommand,
-        onBack = onBack,
-        modifier = modifier,
+    BackHandler(onBack = back)
+    LaunchedEffect(viewModel, email) {
+        viewModel.showResetForm(email)
+        viewModel.passwordSaved.collect { onSuccess() }
+    }
+
+    val save = {
+        focusManager.clearFocus()
+        viewModel.savePassword(email)
+    }
+    val codeError = when (state.codeError) {
+        RecoveryFieldError.Required -> stringResource(R.string.auth_recovery_code_required)
+        RecoveryFieldError.Invalid -> stringResource(R.string.auth_recovery_code_rejected)
+        else -> null
+    }
+
+    AuthCodeContent(
+        title = stringResource(R.string.auth_recovery_reset_title),
+        description = stringResource(R.string.auth_recovery_code_description, email),
+        code = state.code,
+        resendSeconds = state.resendSeconds,
+        errorMessage = codeError,
+        isCodeInvalid = codeError != null,
+        revealCodeError = true,
+        canConfirm = !state.isBusy,
+        onCodeChanged = viewModel::onCodeChanged,
+        onConfirm = save,
+        onResend = { viewModel.resendCode(email) },
+        onBack = back,
+        codeLength = RECOVERY_CODE_LENGTH,
+        canResend = !state.isBusy,
+        confirmLabel = stringResource(R.string.auth_new_password_save),
+        progressMessage = when {
+            state.isSending -> stringResource(R.string.auth_registration_sending)
+            state.isSaving -> stringResource(R.string.auth_recovery_saving)
+            else -> null
+        },
+        beforeConfirm = {
+            if (state.codeRequestedAgain) {
+                Text(
+                    text = stringResource(R.string.auth_recovery_requested_again),
+                    modifier = Modifier.fillMaxWidth(),
+                    style = MaterialTheme.typography.bodySmall,
+                    textAlign = TextAlign.Center,
+                )
+                Spacer(Modifier.height(12.dp))
+            }
+            AuthPasswordField(
+                value = state.password,
+                onValueChange = viewModel::onPasswordChanged,
+                label = stringResource(R.string.auth_new_password_title),
+                errorMessage = passwordErrorText(state.passwordError),
+                imeAction = ImeAction.Next,
+            )
+            Spacer(Modifier.height(14.dp))
+            AuthPasswordField(
+                value = state.confirmation,
+                onValueChange = viewModel::onConfirmationChanged,
+                label = stringResource(R.string.auth_new_password_confirm_label),
+                errorMessage = passwordErrorText(state.confirmationError),
+                keyboardActions = KeyboardActions(onDone = { save() }),
+            )
+            RecoveryRequestError(state.requestError)
+            Spacer(Modifier.height(18.dp))
+        },
     )
 }
 
 @Composable
-private fun RecoveryCodeContent(
-    email: String,
-    state: RecoveryCodeUiState,
-    onCommand: (RecoveryCodeUiCommand) -> Unit,
-    onBack: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val errorMessage = when (state.codeError) {
-        RecoveryCodeError.EXPIRED -> stringResource(R.string.auth_code_expired)
-        RecoveryCodeError.INVALID -> stringResource(R.string.auth_code_invalid)
-        null -> null
-    }
+private fun passwordErrorText(error: RecoveryFieldError?): String? = when (error) {
+    RecoveryFieldError.Required -> stringResource(R.string.empty_input)
+    RecoveryFieldError.TooShort -> stringResource(R.string.auth_password_min_length, MIN_NEW_PASSWORD_LENGTH)
+    RecoveryFieldError.Mismatch -> stringResource(R.string.auth_password_mismatch)
+    RecoveryFieldError.Invalid -> stringResource(R.string.auth_recovery_password_invalid)
+    null -> null
+}
 
-    AuthCodeContent(
-        title = stringResource(R.string.auth_recovery_code_title),
-        description = stringResource(R.string.auth_recovery_code_description, email),
-        code = state.code,
-        resendSeconds = state.resendSeconds,
-        errorMessage = errorMessage,
-        isCodeInvalid = state.codeError == RecoveryCodeError.INVALID,
-        canConfirm = state.canConfirm,
-        onCodeChanged = { onCommand(RecoveryCodeUiCommand.InputCode(it)) },
-        onConfirm = { onCommand(RecoveryCodeUiCommand.Confirm) },
-        onResend = { onCommand(RecoveryCodeUiCommand.Resend) },
-        onBack = onBack,
-        modifier = modifier,
-        codeLength = 6
-    )
+@Composable
+internal fun RecoveryRequestError(error: ResetResult?, sendingCode: Boolean = false) {
+    val message = when (error) {
+        ResetResult.Connection -> R.string.auth_registration_connection_error
+        ResetResult.Server -> if (sendingCode) R.string.auth_registration_send_error else R.string.auth_recovery_server_error
+        ResetResult.InvalidEmail -> if (sendingCode) null else R.string.auth_recovery_email_invalid
+        ResetResult.InvalidRequest, ResetResult.InvalidCode, ResetResult.InvalidPassword -> R.string.auth_code_request_error
+        ResetResult.Success, null -> null
+    }
+    if (message != null) {
+        Spacer(Modifier.height(12.dp))
+        Text(
+            text = stringResource(message),
+            modifier = Modifier.fillMaxWidth(),
+            color = MaterialTheme.colorScheme.error,
+            style = MaterialTheme.typography.bodySmall,
+            textAlign = TextAlign.Center,
+        )
+    }
 }

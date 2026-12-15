@@ -3,6 +3,8 @@ package com.example.tonight.feature.auth.presentation.components
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -20,6 +22,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -62,6 +65,9 @@ internal fun AuthCodeContent(
     showResend: Boolean = true,
     canResend: Boolean = true,
     progressMessage: String? = null,
+    confirmLabel: String = stringResource(R.string.auth_code_confirm),
+    beforeConfirm: @Composable () -> Unit = {},
+    revealCodeError: Boolean = false,
 ) {
     val focusManager = LocalFocusManager.current
     val confirm = {
@@ -96,11 +102,16 @@ internal fun AuthCodeContent(
                     modifier = Modifier.align(Alignment.CenterHorizontally)
                 )
                 if (errorMessage != null) {
+                    val errorRequester = remember { BringIntoViewRequester() }
+                    LaunchedEffect(errorMessage, revealCodeError) {
+                        if (revealCodeError) errorRequester.bringIntoView()
+                    }
                     Text(
                         text = errorMessage,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(top = 8.dp),
+                            .padding(top = 8.dp)
+                            .bringIntoViewRequester(errorRequester),
                         color = MaterialTheme.colorScheme.error,
                         style = MaterialTheme.typography.bodySmall,
                         textAlign = TextAlign.Center
@@ -131,6 +142,8 @@ internal fun AuthCodeContent(
                     )
                 }
 
+                beforeConfirm()
+
                 if (progressMessage != null) {
                     Text(
                         text = progressMessage,
@@ -143,7 +156,7 @@ internal fun AuthCodeContent(
                 }
 
                 AuthPrimaryButton(
-                    text = stringResource(R.string.auth_code_confirm),
+                    text = confirmLabel,
                     onClick = confirm,
                     enabled = canConfirm
                 )

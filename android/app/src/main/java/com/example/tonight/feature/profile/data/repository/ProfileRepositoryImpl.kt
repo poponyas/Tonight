@@ -25,6 +25,7 @@ import retrofit2.Response
 import java.io.IOException
 import javax.inject.Inject
 import androidx.core.net.toUri
+import java.util.UUID
 
 class ProfileRepositoryImpl @Inject constructor(
     private val profileApi: ProfileApi,
@@ -33,6 +34,10 @@ class ProfileRepositoryImpl @Inject constructor(
 
     override suspend fun getProfile(accessToken: String): ProfileResult = requestProfile {
         profileApi.getProfile(authorization = "Bearer $accessToken")
+    }
+
+    override suspend fun getOtherProfile(accessToken: String, userId: UUID): ProfileResult = requestProfile {
+        profileApi.getOtherProfile("Bearer $accessToken", userId.toString())
     }
 
     override suspend fun patchProfile(
@@ -133,6 +138,7 @@ class ProfileRepositoryImpl @Inject constructor(
             val response = request()
             when {
                 response.code() == 401 -> ProfileResult.Error.Unauthorized
+                response.code() == 404 -> ProfileResult.Error.NotFound
                 response.code() == 422 -> ProfileResult.Error.InvalidInput
                 response.code() in 500..599 -> ProfileResult.Error.Server
                 !response.isSuccessful -> ProfileResult.Error.InvalidResponse

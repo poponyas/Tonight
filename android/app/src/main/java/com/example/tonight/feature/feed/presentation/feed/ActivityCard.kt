@@ -34,11 +34,12 @@ internal fun ActivityCard(
     activity: ActivityListItem,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    containerColor: Color = FieldBackground.copy(alpha = 0.55f),
 ) {
     OutlinedCard(
         onClick = onClick,
         modifier = modifier,
-        colors = CardDefaults.outlinedCardColors(containerColor = FieldBackground.copy(alpha = 0.55f)),
+        colors = CardDefaults.outlinedCardColors(containerColor = containerColor),
     ) {
         Column(
             modifier = Modifier.fillMaxWidth().padding(10.dp),

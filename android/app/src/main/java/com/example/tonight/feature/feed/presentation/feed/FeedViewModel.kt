@@ -10,6 +10,7 @@ import com.example.tonight.feature.feed.domain.model.ActivityCatalogQuery
 import com.example.tonight.feature.feed.domain.model.ActivityListItem
 import com.example.tonight.feature.feed.domain.result.ActivityResult
 import com.example.tonight.feature.feed.domain.usecase.GetActivitiesUseCase
+import com.example.tonight.feature.feed.domain.usecase.GetRecommendationsUseCase
 import com.example.tonight.feature.feed.presentation.ActivityCatalogUpdates
 import com.example.tonight.feature.feed.presentation.filters.ActivityFilters
 import com.example.tonight.feature.feed.presentation.filters.SEARCH_DELAY_MS
@@ -31,6 +32,7 @@ private const val SECTION_LIMIT = 5
 @HiltViewModel
 class FeedViewModel @Inject constructor(
     private val getActivitiesUseCase: GetActivitiesUseCase,
+    private val getRecommendationsUseCase: GetRecommendationsUseCase,
     private val getProfileUseCase: GetProfileUseCase,
     private val getCategoriesUseCase: GetCategoriesUseCase,
     catalogUpdates: ActivityCatalogUpdates,
@@ -39,6 +41,7 @@ class FeedViewModel @Inject constructor(
     private val _uiState = MutableStateFlow(FeedUiState())
     internal val uiState = _uiState.asStateFlow()
 
+    private var recommendationsJob: Job? = null
     private var catalogJob: Job? = null
     private val sectionJobs = mutableMapOf<Long, Job>()
     private var categories: List<Category>? = null
@@ -56,6 +59,20 @@ class FeedViewModel @Inject constructor(
                     ?: return@collect
                 loadSection(query, section.category, cached = section.content as? FeedSectionContent.Loaded)
             }
+        }
+    }
+
+    fun loadRecommendations() {
+        recommendationsJob?.cancel()
+        _uiState.update { it.copy(recommendations = FeedSectionContent.Loading) }
+        recommendationsJob = viewModelScope.launch {
+            val result = getRecommendationsUseCase()
+            ensureActive()
+            val content = when (result) {
+                is ActivityResult.Success -> FeedSectionContent.Loaded(result.data)
+                is ActivityResult.Error -> FeedSectionContent.Error
+            }
+            _uiState.update { it.copy(recommendations = content) }
         }
     }
 
@@ -178,6 +195,7 @@ class FeedViewModel @Inject constructor(
 }
 
 internal data class FeedUiState(
+    val recommendations: FeedSectionContent = FeedSectionContent.Loading,
     val city: City? = null,
     val isLoading: Boolean = true,
     val hasCatalogError: Boolean = false,

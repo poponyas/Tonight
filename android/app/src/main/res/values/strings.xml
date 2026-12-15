@@ -183,4 +183,10 @@
     <string name="activity_leave_waitlist_question">Выйти из очереди?</string>
     <string name="activity_dialog_stay">Остаться</string>
     <string name="activity_dialog_back">Назад</string>
+    <string name="other_profile_not_found">Профиль недоступен или удалён</string>
+    <string name="feed_recommendations">Рекомендуем вам</string>
+    <string name="feed_recommendations_empty">Пока нет подходящих встреч</string>
+    <string name="feed_recommendations_error">Не удалось загрузить рекомендации</string>
+    <string name="auth_recovery_sent_generic">Если аккаунт существует, инструкция отправлена на почту</string>
+    <string name="auth_recovery_error">Не удалось выполнить запрос. Попробуйте ещё раз</string>
 </resources>
