@@ -1,6 +1,6 @@
 package com.example.tonight.feature.auth.presentation.recovery
 
-import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
@@ -18,13 +18,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.tonight.R
 import com.example.tonight.feature.auth.presentation.components.AuthBackButton
@@ -32,51 +29,48 @@ import com.example.tonight.feature.auth.presentation.components.AuthCard
 import com.example.tonight.feature.auth.presentation.components.AuthEmailField
 import com.example.tonight.feature.auth.presentation.components.AuthLayout
 import com.example.tonight.feature.auth.presentation.components.AuthPrimaryButton
-import com.example.tonight.ui.theme.TonightTheme
 
 @Composable
-fun ForgotPasswordScreen(
+internal fun ForgotPasswordScreen(
     onBack: () -> Unit,
+    onCodeSent: (String) -> Unit,
     modifier: Modifier = Modifier,
-    viewModel: ForgotPasswordViewModel = hiltViewModel(),
+    viewModel: PasswordRecoveryViewModel,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val context = LocalContext.current
+    val back = { if (!viewModel.uiState.value.isBusy) onBack() }
+    BackHandler(onBack = back)
 
-    LaunchedEffect(viewModel, context) {
-        viewModel.effects.collect { effect ->
-            when (effect) {
-                ForgotPasswordUiEffect.SendCodeUnavailable -> {
-                    Toast.makeText(context, R.string.auth_recovery_unavailable, Toast.LENGTH_SHORT).show()
-                }
-            }
-        }
+    LaunchedEffect(viewModel) {
+        viewModel.openForm.collect { onCodeSent(it) }
     }
 
     ForgotPasswordContent(
         state = state,
-        onCommand = viewModel::processCommand,
-        onBack = onBack,
+        onEmailChanged = viewModel::onEmailChanged,
+        onSubmit = viewModel::requestCode,
+        onBack = back,
         modifier = modifier
     )
 }
 
 @Composable
 private fun ForgotPasswordContent(
-    state: ForgotPasswordUiState,
-    onCommand: (ForgotPasswordUiCommand) -> Unit,
+    state: PasswordRecoveryUiState,
+    onEmailChanged: (String) -> Unit,
+    onSubmit: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val focusManager = LocalFocusManager.current
     val errorMessage = when (state.emailError) {
-        ForgotPasswordEmailError.REQUIRED -> stringResource(R.string.empty_input)
-        ForgotPasswordEmailError.INVALID_FORMAT -> stringResource(R.string.auth_email_invalid)
-        null -> null
+        RecoveryFieldError.Required -> stringResource(R.string.empty_input)
+        RecoveryFieldError.Invalid -> stringResource(R.string.auth_email_invalid)
+        else -> null
     }
     val submit = {
         focusManager.clearFocus()
-        onCommand(ForgotPasswordUiCommand.Submit)
+        onSubmit()
     }
 
     Box(modifier) {
@@ -97,16 +91,20 @@ private fun ForgotPasswordContent(
 
                 AuthEmailField(
                     value = state.email,
-                    onValueChange = { onCommand(ForgotPasswordUiCommand.InputEmail(it)) },
+                    onValueChange = onEmailChanged,
                     errorMessage = errorMessage,
                     keyboardActions = KeyboardActions(onDone = { submit() })
                 )
 
+                RecoveryRequestError(state.requestError, sendingCode = true)
                 Spacer(Modifier.height(18.dp))
 
                 AuthPrimaryButton(
-                    text = stringResource(R.string.auth_recovery_get_code),
-                    onClick = submit
+                    text = stringResource(
+                        if (state.isSending) R.string.auth_registration_sending else R.string.auth_recovery_get_code,
+                    ),
+                    onClick = submit,
+                    enabled = !state.isBusy
                 )
             }
         }

@@ -8,6 +8,8 @@ import com.example.tonight.feature.auth.data.local.StoredSession
 import com.example.tonight.feature.auth.data.local.createSessionDataStore
 import com.example.tonight.feature.auth.data.remote.AuthApi
 import com.example.tonight.feature.auth.data.remote.CatalogApi
+import com.example.tonight.feature.auth.data.repository.PasswordResetRepositoryImpl
+import com.example.tonight.feature.auth.domain.repository.PasswordResetRepository
 import com.example.tonight.feature.auth.data.repository.CatalogRepositoryImpl
 import com.example.tonight.feature.auth.data.repository.RegistrationRepositoryImpl
 import com.example.tonight.feature.auth.data.repository.SessionRepositoryImpl
@@ -29,6 +31,9 @@ import javax.inject.Singleton
 @Module
 @InstallIn(SingletonComponent::class)
 abstract class AuthModule {
+
+    @Binds
+    abstract fun bindPasswordResetRepository(implementation: PasswordResetRepositoryImpl): PasswordResetRepository
 
     @Binds
     abstract fun bindRegistrationRepository(

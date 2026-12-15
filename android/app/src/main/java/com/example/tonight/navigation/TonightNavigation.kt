@@ -27,6 +27,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.compose.NavHost
@@ -63,6 +64,7 @@ import com.example.tonight.feature.profile.presentation.edit_profile.EditProfile
 import com.example.tonight.feature.profile.presentation.edit_profile.EditProfileRoute
 import com.example.tonight.feature.profile.presentation.edit_profile.EditProfileScreen
 import com.example.tonight.feature.profile.presentation.edit_profile.EditProfileViewModel
+import com.example.tonight.feature.profile.presentation.profile.OtherProfileScreen
 import com.example.tonight.feature.profile.presentation.profile.ProfileScreen
 import com.example.tonight.feature.profile.presentation.profile.ProfileUiState
 import com.example.tonight.feature.profile.presentation.profile.ProfileViewModel
@@ -102,6 +104,9 @@ private const val ACTIVITY_EDIT_SAVED = "activityEditSaved"
 
 @Serializable
 private data object ProfileRoute
+
+@Serializable
+private data class OtherProfileRoute(val userId: String)
 
 @Serializable
 private data object EditProfileInterestsRoute
@@ -189,10 +194,15 @@ fun TonightNavigation(authSessionViewModel: AuthSessionViewModel = hiltViewModel
                     if (accountState.value?.onboardingComplete == true) {
                         val feedViewModel = hiltViewModel<FeedViewModel>()
                         val feedState = feedViewModel.uiState.collectAsStateWithLifecycle().value
+                        LifecycleResumeEffect(feedViewModel) {
+                            feedViewModel.loadRecommendations()
+                            onPauseOrDispose { }
+                        }
                         FeedScreen(
                             uiState = feedState,
                             onRetry = feedViewModel::retry,
                             onRetrySection = feedViewModel::retrySection,
+                            onRetryRecommendations = feedViewModel::loadRecommendations,
                             onCreateActivity = {
                                 navController.navigate(CreateActivityRoute) { launchSingleTop = true }
                             },
@@ -350,6 +360,9 @@ fun TonightNavigation(authSessionViewModel: AuthSessionViewModel = hiltViewModel
                         },
                     )
                 }
+                composable<OtherProfileRoute> {
+                    OtherProfileScreen(onBack = { navController.popBackStack() })
+                }
                 composable<ActivityDetailsRoute> { entry ->
                     val viewModel = hiltViewModel<ActivityDetailsViewModel>(entry)
                     val state = viewModel.uiState.collectAsStateWithLifecycle().value
@@ -377,6 +390,11 @@ fun TonightNavigation(authSessionViewModel: AuthSessionViewModel = hiltViewModel
                         onEdit = { activityId ->
                             if (navController.currentBackStackEntry == entry) {
                                 navController.navigate(EditActivityRoute(activityId)) { launchSingleTop = true }
+                            }
+                        },
+                        onOpenProfile = { userId ->
+                            if (accountState.value?.userId != null && userId != accountState.value?.userId && navController.currentBackStackEntry == entry) {
+                                navController.navigate(OtherProfileRoute(userId.toString())) { launchSingleTop = true }
                             }
                         },
                         onLoadParticipants = viewModel::loadParticipants,

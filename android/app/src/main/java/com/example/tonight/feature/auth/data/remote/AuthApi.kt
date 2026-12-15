@@ -8,6 +8,12 @@ import retrofit2.http.POST
 
 interface AuthApi {
 
+    @POST("auth/password-reset/start")
+    suspend fun startPasswordReset(@Body request: PasswordResetStartDto): Response<PasswordResetStartResponseDto>
+
+    @POST("auth/password-reset/complete")
+    suspend fun completePasswordReset(@Body request: PasswordResetCompleteDto): Response<Unit>
+
     @POST("auth/registration/start")
     suspend fun startRegistration(
         @Body request: StartRegistrationRequestDto,

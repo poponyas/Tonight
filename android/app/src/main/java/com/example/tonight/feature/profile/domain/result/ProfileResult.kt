@@ -9,6 +9,7 @@ sealed interface ProfileResult {
 
     enum class Error : ProfileResult {
         Unauthorized,
+        NotFound,
         Connection,
         Server,
         InvalidResponse,

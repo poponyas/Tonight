@@ -37,6 +37,11 @@ class ActivityListItemResponseDto(
 )
 
 @Serializable
+class RecommendedActivitiesResponseDto(
+    @SerialName("items") val items: List<ActivityListItemResponseDto>,
+)
+
+@Serializable
 class ActivitiesPageResponseDto(
     @SerialName("items") val items: List<ActivityListItemResponseDto>,
     @SerialName("limit") val limit: Int,

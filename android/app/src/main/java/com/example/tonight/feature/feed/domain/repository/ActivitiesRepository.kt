@@ -2,6 +2,7 @@ package com.example.tonight.feature.feed.domain.repository
 
 import com.example.tonight.feature.feed.domain.model.ActivityCatalogQuery
 import com.example.tonight.feature.feed.domain.model.ActivityDetails
+import com.example.tonight.feature.feed.domain.model.ActivityListItem
 import com.example.tonight.feature.feed.domain.model.ActivityPage
 import com.example.tonight.feature.feed.domain.model.ActivityParticipantsPage
 import com.example.tonight.feature.feed.domain.model.ActivityPatch
@@ -35,6 +36,8 @@ interface ActivitiesRepository {
         limit: Int,
         offset: Int,
     ): ActivityResult<ActivityPage>
+
+    suspend fun getRecommendations(accessToken: String): ActivityResult<List<ActivityListItem>>
 
     suspend fun getMyActivities(
         accessToken: String,

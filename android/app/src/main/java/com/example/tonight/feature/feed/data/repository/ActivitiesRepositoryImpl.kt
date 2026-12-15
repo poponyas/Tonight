@@ -10,6 +10,7 @@ import com.example.tonight.feature.feed.data.remote.CreateActivityRequestDto
 import com.example.tonight.feature.feed.data.remote.JoinActivityRequestDto
 import com.example.tonight.feature.feed.domain.model.ActivityCatalogQuery
 import com.example.tonight.feature.feed.domain.model.ActivityDetails
+import com.example.tonight.feature.feed.domain.model.ActivityListItem
 import com.example.tonight.feature.feed.domain.model.ActivityPage
 import com.example.tonight.feature.feed.domain.model.ActivityParticipantsPage
 import com.example.tonight.feature.feed.domain.model.ActivityPatch
@@ -104,6 +105,11 @@ class ActivitiesRepositoryImpl @Inject constructor(
             )
         },
         map = { requireNotNull(it.body()).toPage(limit, offset) },
+    )
+
+    override suspend fun getRecommendations(accessToken: String): ActivityResult<List<ActivityListItem>> = activityRequest(
+        call = { activitiesApi.getRecommendations("Bearer $accessToken") },
+        map = { requireNotNull(it.body()).items.map { item -> item.toEntity() } },
     )
 
     override suspend fun getMyActivities(

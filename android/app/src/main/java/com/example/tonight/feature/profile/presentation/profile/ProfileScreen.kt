@@ -137,6 +137,7 @@ fun ProfileInfo(
     bio: String?,
     modifier: Modifier = Modifier,
     avatarUrl: String? = null,
+    showEmptyBio: Boolean = true,
 ) {
     val colors = MaterialTheme.colorScheme
     val typography = MaterialTheme.typography
@@ -181,7 +182,7 @@ fun ProfileInfo(
                 )
             }
         }
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (showEmptyBio || !bio.isNullOrBlank()) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
                 text = stringResource(R.string.profile_about_title),
                 style = typography.headlineSmall.copy(
@@ -206,7 +207,7 @@ fun ProfileInfo(
 @Composable
 fun ProfileInterests(
     interests: List<Interest>,
-    onEditInterests: () -> Unit,
+    onEditInterests: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     val colors = MaterialTheme.colorScheme
@@ -228,7 +229,7 @@ fun ProfileInterests(
                     lineHeight = 24.sp,
                 ),
             )
-            TextButton(onClick = onEditInterests) {
+            if (onEditInterests != null) TextButton(onClick = onEditInterests) {
                 Text(
                     text = stringResource(R.string.profile_interests_edit),
                     style = typography.labelMedium,
