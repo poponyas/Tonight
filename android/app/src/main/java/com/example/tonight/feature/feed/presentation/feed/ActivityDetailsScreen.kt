@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.fillMaxSize
@@ -20,6 +21,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBackIos
+import androidx.compose.material.icons.automirrored.outlined.Chat
 import androidx.compose.material.icons.outlined.CalendarToday
 import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.filled.Close
@@ -28,6 +30,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -75,6 +78,7 @@ internal fun ActivityDetailsScreen(
     onRetry: () -> Unit,
     onRefresh: () -> Unit,
     onEdit: (Long) -> Unit,
+    onOpenChat: (Long, String) -> Unit,
     onOpenProfile: (UUID) -> Unit,
     onLoadParticipants: () -> Unit,
     onParticipationClick: () -> Unit,
@@ -98,7 +102,23 @@ internal fun ActivityDetailsScreen(
                 )
             }
             if (content != null) {
-                Row {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (!content.cancellationConfirmed && content.details.canOpenChat(currentUserId)) {
+                        TextButton(
+                            onClick = { onOpenChat(content.details.id, content.details.title) },
+                            enabled = !content.isBusy,
+                            colors = ButtonDefaults.textButtonColors(containerColor = SoftGreen, contentColor = DarkGreen),
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+                        ) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.AutoMirrored.Outlined.Chat, contentDescription = null, modifier = Modifier.size(19.dp))
+                                Text(stringResource(R.string.activity_chat_title), style = MaterialTheme.typography.labelLarge)
+                            }
+                        }
+                    }
                     if (status == ActivityDetailsStatus.Organizer) {
                         ActivityOrganizerMenu(
                             enabled = !content.isBusy && !content.hasRefreshError,

@@ -43,6 +43,9 @@ import com.example.tonight.feature.auth.presentation.registration.profile.CitySe
 import com.example.tonight.feature.auth.presentation.session.AuthSessionViewModel
 import com.example.tonight.feature.auth.presentation.session.RestoreSessionScreen
 import com.example.tonight.feature.auth.presentation.session.messageRes
+import com.example.tonight.feature.chat.presentation.ActivityChatRoute
+import com.example.tonight.feature.chat.presentation.ActivityChatScreen
+import com.example.tonight.feature.chat.presentation.ActivityChatViewModel
 import com.example.tonight.feature.feed.presentation.activity_form.ActivityFormScreen
 import com.example.tonight.feature.feed.presentation.activity_form.CreateActivityViewModel
 import com.example.tonight.feature.feed.presentation.activity_form.EditActivityScreen
@@ -387,6 +390,11 @@ fun TonightNavigation(authSessionViewModel: AuthSessionViewModel = hiltViewModel
                         },
                         onRetry = viewModel::retryDetails,
                         onRefresh = viewModel::refreshDetails,
+                        onOpenChat = { activityId, title ->
+                            if (navController.currentBackStackEntry == entry) {
+                                navController.navigate(ActivityChatRoute(activityId, title)) { launchSingleTop = true }
+                            }
+                        },
                         onEdit = { activityId ->
                             if (navController.currentBackStackEntry == entry) {
                                 navController.navigate(EditActivityRoute(activityId)) { launchSingleTop = true }
@@ -407,6 +415,27 @@ fun TonightNavigation(authSessionViewModel: AuthSessionViewModel = hiltViewModel
                         onConfirmCancellation = { viewModel.confirmCancellation(accountState.value?.userId) },
                         onDismissCancellation = viewModel::dismissCancellation,
                     )
+                }
+                composable<ActivityChatRoute> { entry ->
+                    if (accountState.value != null) {
+                        val viewModel = hiltViewModel<ActivityChatViewModel>(entry)
+                        val state = viewModel.uiState.collectAsStateWithLifecycle().value
+                        LifecycleResumeEffect(viewModel) {
+                            viewModel.start()
+                            onPauseOrDispose { viewModel.stop() }
+                        }
+                        ActivityChatScreen(
+                            title = viewModel.activityTitle,
+                            state = state,
+                            currentUserId = viewModel.currentUserId,
+                            onBack = { if (navController.currentBackStackEntry == entry) navController.popBackStack() },
+                            onReconnect = viewModel::reconnect,
+                            onLoadOlder = viewModel::loadOlder,
+                            onLoadAuthor = viewModel::loadAuthor,
+                            onEditDraft = viewModel::editDraft,
+                            onSend = viewModel::send,
+                        )
+                    }
                 }
                 composable<EditActivityRoute> { entry ->
                     val viewModel = hiltViewModel<EditActivityViewModel>(entry)
