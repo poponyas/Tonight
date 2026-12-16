@@ -117,6 +117,21 @@ class ProfileRepositoryImpl @Inject constructor(
         }
     }
 
+    override suspend fun deleteAccount(accessToken: String): ProfileResult.Error? {
+        return try {
+            when (profileApi.deleteAccount("Bearer $accessToken").code()) {
+                409 -> ProfileResult.Error.ActiveOrganizedActivity
+                204 -> null
+                401 -> ProfileResult.Error.Unauthorized
+                in 500..599 -> ProfileResult.Error.Server
+                else -> ProfileResult.Error.InvalidResponse
+            }
+        } catch (_: IOException) {
+            currentCoroutineContext().ensureActive()
+            ProfileResult.Error.Connection
+        }
+    }
+
     override suspend fun deleteAvatar(accessToken: String): ProfileResult.Error? {
         return try {
             when (profileApi.deleteAvatar(authorization = "Bearer $accessToken").code()) {

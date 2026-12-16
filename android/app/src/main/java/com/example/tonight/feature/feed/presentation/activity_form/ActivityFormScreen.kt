@@ -93,6 +93,18 @@ internal fun ActivityFormScreen(
     val focus = LocalFocusManager.current
     var dateField by rememberSaveable { mutableStateOf<ActivityFormField?>(null) }
     var invalidLocalTime by rememberSaveable { mutableStateOf(false) }
+    var participantsWarningDismissed by rememberSaveable(state.submitError) { mutableStateOf(false) }
+    if (state.submitError == ActivityResult.Error.ActivityHasParticipants && !participantsWarningDismissed) {
+        com.example.tonight.ui.components.ConfirmationDialog(
+            title = stringResource(R.string.activity_edit_not_saved),
+            message = stringResource(R.string.activity_edit_has_participants),
+            confirmText = stringResource(R.string.activity_dialog_back),
+            dismissText = null,
+            onConfirm = { participantsWarningDismissed = true },
+            onDismiss = { participantsWarningDismissed = true },
+        )
+    }
+
 
     Surface(color = MaterialTheme.colorScheme.background) {
         Column(modifier = Modifier.fillMaxSize().pointerInput(focus) {
@@ -216,26 +228,7 @@ internal fun ActivityFormScreen(
 
             Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
                 state.submitError?.let { error ->
-                    if (error == ActivityResult.Error.ActivityHasParticipants) {
-                        Surface(
-                            modifier = Modifier.fillMaxWidth(),
-                            color = MaterialTheme.colorScheme.errorContainer,
-                            shape = MaterialTheme.shapes.small,
-                        ) {
-                            Column(Modifier.fillMaxWidth().padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text(
-                                    stringResource(R.string.activity_edit_not_saved),
-                                    textAlign = TextAlign.Center,
-                                    style = MaterialTheme.typography.labelMedium,
-                                )
-                                Text(
-                                    stringResource(R.string.activity_edit_has_participants),
-                                    textAlign = TextAlign.Center,
-                                    style = MaterialTheme.typography.bodySmall,
-                                )
-                            }
-                        }
-                    } else {
+                    if (error != ActivityResult.Error.ActivityHasParticipants) {
                         Text(
                             text = stringResource(activityFormErrorMessage(error)),
                             modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),

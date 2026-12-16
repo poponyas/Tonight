@@ -23,6 +23,8 @@ interface ProfileRepository {
         interestIds: List<Long>,
     ): UpdateProfileInterestsResult
 
+    suspend fun deleteAccount(accessToken: String): ProfileResult.Error?
+
     suspend fun deleteAvatar(accessToken: String): ProfileResult.Error?
 
     suspend fun uploadAvatar(

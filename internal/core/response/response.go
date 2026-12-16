@@ -127,6 +127,9 @@ func (rw *ResponseHandler) ErrorResponse(err error) {
 	case errors.Is(err, core_errors.ErrInvalidCategory):
 		statusCode = http.StatusUnprocessableEntity
 		body = ErrMessage{Error: "invalid_category", Message: core_errors.ErrInvalidCategory.Error()}
+	case errors.Is(err, core_errors.ErrActiveOrganizedActivity):
+		statusCode = http.StatusConflict
+		body = ErrMessage{Error: "active_organized_activity", Message: core_errors.ErrActiveOrganizedActivity.Error()}
 	case errors.Is(err, core_errors.ErrScheduleConflict):
 		statusCode = http.StatusConflict
 		body = ErrMessage{Error: "schedule_conflict", Message: core_errors.ErrScheduleConflict.Error()}

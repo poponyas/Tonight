@@ -50,7 +50,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -67,6 +66,7 @@ import kotlinx.coroutines.delay
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.util.Locale
 import java.util.UUID
 
 @Composable
@@ -207,7 +207,7 @@ private fun ActivityDetailsContent(
 ) {
     val details = state.details
     var showParticipants by rememberSaveable { mutableStateOf(false) }
-    val locale = LocalConfiguration.current.locales[0]
+    val locale = Locale.forLanguageTag("ru-RU")
     val zone = ZoneId.systemDefault()
     val formatter = DateTimeFormatter.ofPattern(
         stringResource(R.string.activity_card_start_format),

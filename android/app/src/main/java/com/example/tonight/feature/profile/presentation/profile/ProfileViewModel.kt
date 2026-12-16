@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.example.tonight.feature.auth.domain.model.Interest
 import com.example.tonight.feature.profile.domain.model.Profile
 import com.example.tonight.feature.profile.domain.result.ProfileResult
+import com.example.tonight.feature.profile.domain.usecase.DeleteAccountUseCase
 import com.example.tonight.feature.profile.domain.usecase.GetProfileUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -16,11 +17,27 @@ import javax.inject.Inject
 
 @HiltViewModel
 class ProfileViewModel @Inject constructor(
-    private val getProfileUseCase: GetProfileUseCase
-): ViewModel() {
+    private val getProfileUseCase: GetProfileUseCase,
+    private val deleteAccountUseCase: DeleteAccountUseCase,
+) : ViewModel() {
 
     private val _uiState = MutableStateFlow<ProfileUiState>(ProfileUiState.Loading)
     val uiState: StateFlow<ProfileUiState> = _uiState.asStateFlow()
+
+    private val _deleting = MutableStateFlow(false)
+    val deleting = _deleting.asStateFlow()
+    private val _deleteError = MutableStateFlow<ProfileResult.Error?>(null)
+    val deleteError = _deleteError.asStateFlow()
+
+    fun deleteAccount() {
+        if (_deleting.value) return
+        _deleting.value = true
+        _deleteError.value = null
+        viewModelScope.launch {
+            _deleteError.value = deleteAccountUseCase()
+            _deleting.value = false
+        }
+    }
 
     init {
         loadProfile()

@@ -36,7 +36,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -45,9 +44,9 @@ import com.example.tonight.R
 import com.example.tonight.feature.chat.domain.MAX_CHAT_TEXT_LENGTH
 import com.example.tonight.ui.theme.DarkGreen
 import com.example.tonight.ui.theme.SoftGreen
+import java.util.Locale
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
-import java.time.format.FormatStyle
 import java.util.UUID
 
 @Composable
@@ -65,14 +64,14 @@ internal fun ActivityChatScreen(
     val colors = MaterialTheme.colorScheme
     val listState = rememberLazyListState()
     val latest = state.messages.firstOrNull()
-    val locale = LocalConfiguration.current.locales[0]
+    val locale = Locale.forLanguageTag("ru-RU")
     val zone = ZoneId.systemDefault()
-    val dateFormatter = remember(locale) { DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale) }
-    val timeFormatter = remember(locale) { DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(locale) }
+    val dateFormatter = remember(locale) { DateTimeFormatter.ofPattern("d MMMM yyyy", locale) }
+    val timeFormatter = remember(locale) { DateTimeFormatter.ofPattern("HH:mm", locale) }
 
     LaunchedEffect(latest?.id) {
         if (latest != null &&
-            (latest.authorId == currentUserId || listState.firstVisibleItemIndex <= 1 && listState.firstVisibleItemScrollOffset < 100)
+            (latest.authorId == currentUserId || listState.firstVisibleItemIndex <= 1)
         ) {
             listState.scrollToItem(0)
         }
@@ -104,30 +103,16 @@ internal fun ActivityChatScreen(
             if (state.status == ChatStatus.Forbidden || state.status == ChatStatus.Unauthorized) {
                 val message = if (state.status == ChatStatus.Forbidden) R.string.activity_chat_forbidden else R.string.activity_chat_unauthorized
                 Box(Modifier.weight(1f).fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
-                    Text(stringResource(message), textAlign = TextAlign.Center)
+                    ChatLoadError(message)
                 }
                 return@Column
             }
-            if (state.status == ChatStatus.Reconnecting) {
-                Row(
-                    Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        stringResource(R.string.activity_chat_reconnecting),
-                        Modifier.weight(1f),
-                        color = colors.onSurfaceVariant,
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                    TextButton(onClick = onReconnect) { Text(stringResource(R.string.feed_retry)) }
-                }
-            }
-
             Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                 if (state.messages.isEmpty()) {
                     if (state.status == ChatStatus.Connecting) {
                         CircularProgressIndicator()
+                    } else if (state.status == ChatStatus.Reconnecting) {
+                        ChatLoadError(R.string.activity_chat_reconnecting, onReconnect)
                     } else if (state.status == ChatStatus.Connected) {
                         Column(
                             horizontalAlignment = Alignment.CenterHorizontally,
@@ -182,12 +167,17 @@ internal fun ActivityChatScreen(
                                 Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                                     if (state.loadingOlder) {
                                         CircularProgressIndicator(Modifier.padding(8.dp).size(22.dp), strokeWidth = 2.dp)
+                                    } else if (state.olderFailed) {
+                                        ChatLoadError(
+                                            R.string.activity_chat_earlier_failed,
+                                            onLoadOlder.takeIf { state.status == ChatStatus.Connected },
+                                        )
                                     } else {
                                         TextButton(
                                             onClick = onLoadOlder,
                                             enabled = state.status == ChatStatus.Connected,
                                         ) {
-                                            Text(stringResource(if (state.olderFailed) R.string.activity_chat_retry_earlier else R.string.activity_chat_earlier))
+                                            Text(stringResource(R.string.activity_chat_earlier))
                                         }
                                     }
                                 }
@@ -196,7 +186,24 @@ internal fun ActivityChatScreen(
                     }
                 }
             }
-            ChatComposer(state, onEditDraft, onSend)
+            ChatComposer(state, onEditDraft, onSend, onReconnect)
+        }
+    }
+}
+
+@Composable
+private fun ChatLoadError(message: Int, onRetry: (() -> Unit)? = null) {
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(
+            stringResource(message),
+            style = MaterialTheme.typography.titleMedium,
+            textAlign = TextAlign.Center,
+        )
+        if (onRetry != null) {
+            TextButton(onClick = onRetry) { Text(stringResource(R.string.feed_retry)) }
         }
     }
 }
@@ -228,7 +235,12 @@ private fun MessageBubble(message: String, author: String?, time: String, own: B
 }
 
 @Composable
-private fun ChatComposer(state: ActivityChatUiState, onEditDraft: (String) -> Unit, onSend: () -> Unit) {
+private fun ChatComposer(
+    state: ActivityChatUiState,
+    onEditDraft: (String) -> Unit,
+    onSend: () -> Unit,
+    onReconnect: () -> Unit,
+) {
     val colors = MaterialTheme.colorScheme
     val overLimit = state.draft.trim().let { it.codePointCount(0, it.length) > MAX_CHAT_TEXT_LENGTH }
     val error = when {
@@ -244,13 +256,34 @@ private fun ChatComposer(state: ActivityChatUiState, onEditDraft: (String) -> Un
     HorizontalDivider(color = colors.outline)
     Surface(color = colors.surface) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
-            if (error != null) {
-                Text(
-                    stringResource(error),
-                    modifier = Modifier.padding(bottom = 6.dp),
-                    color = colors.error,
-                    style = MaterialTheme.typography.bodySmall,
-                )
+            if (state.status == ChatStatus.Reconnecting && state.messages.isNotEmpty()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        stringResource(R.string.activity_chat_reconnecting),
+                        Modifier.weight(1f),
+                        color = colors.error,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    TextButton(onClick = onReconnect) { Text(stringResource(R.string.feed_retry)) }
+                }
+            }
+            if (error != null && !overLimit) {
+                Surface(
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                    color = colors.errorContainer,
+                    contentColor = colors.error,
+                    shape = MaterialTheme.shapes.small,
+                ) {
+                    Text(
+                        stringResource(error),
+                        modifier = Modifier.padding(12.dp),
+                        textAlign = TextAlign.Center,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
             }
             Row(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -265,6 +298,9 @@ private fun ChatComposer(state: ActivityChatUiState, onEditDraft: (String) -> Un
                     shape = RoundedCornerShape(16.dp),
                     placeholder = { Text(stringResource(R.string.activity_chat_input)) },
                     isError = overLimit,
+                    supportingText = if (overLimit) {
+                        { Text(stringResource(R.string.activity_chat_too_long)) }
+                    } else null,
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedContainerColor = colors.surfaceVariant,
                         unfocusedContainerColor = colors.surfaceVariant,
@@ -273,7 +309,7 @@ private fun ChatComposer(state: ActivityChatUiState, onEditDraft: (String) -> Un
                 FilledIconButton(
                     onClick = onSend,
                     enabled = state.canSend,
-                    modifier = Modifier.padding(bottom = 4.dp).size(48.dp),
+                    modifier = Modifier.align(Alignment.Top).padding(top = 4.dp).size(48.dp),
                 ) {
                     if (state.sending) {
                         CircularProgressIndicator(
