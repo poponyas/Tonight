@@ -1,0 +1,25 @@
+package com.example.tonight.feature.statistics.domain.usecase
+
+import com.example.tonight.feature.auth.domain.session.SessionManager
+import com.example.tonight.feature.feed.domain.result.ActivityResult
+import com.example.tonight.feature.statistics.domain.model.CategoryStatistics
+import com.example.tonight.feature.statistics.domain.model.PersonalStatistics
+import com.example.tonight.feature.statistics.domain.model.StatisticsPeriod
+import com.example.tonight.feature.statistics.domain.repository.ActivityStatisticsRepository
+import java.time.YearMonth
+import javax.inject.Inject
+
+internal class GetActivityStatisticsUseCase @Inject constructor(
+    private val repository: ActivityStatisticsRepository,
+    private val session: SessionManager,
+) {
+    suspend fun personal(month: YearMonth): ActivityResult<PersonalStatistics> =
+        session.requestWithAccessToken(ActivityResult.Error.Unauthorized) { token ->
+            repository.getPersonal(token, month)
+        }
+
+    suspend fun categories(period: StatisticsPeriod, cityId: Long?): ActivityResult<CategoryStatistics> =
+        session.requestWithAccessToken(ActivityResult.Error.Unauthorized) { token ->
+            repository.getCategories(token, period, cityId)
+        }
+}

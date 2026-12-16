@@ -56,12 +56,12 @@ func (r *ProfileRepository) DeleteProfile(
          a.title, a.description, a.location_text, a.starts_at, a.ends_at,
          a.capacity, a.cancelled_at, a.cancellation_reason, a.created_at, a.updated_at
   FROM activities AS a
-  WHERE a.cancelled_at IS NULL AND a.starts_at > clock_timestamp()
-    AND (a.organizer_id=$1 OR EXISTS (
+  WHERE a.cancelled_at IS NULL
+    AND (a.organizer_id=$1 OR (a.starts_at > clock_timestamp() AND EXISTS (
       SELECT 1 FROM registrations AS r
       WHERE r.activity_id=a.id AND r.user_id=$1
         AND r.state IN ('confirmed', 'waitlisted')
-    ))
+    )))
   ORDER BY a.id
   FOR UPDATE OF a
  `
@@ -116,6 +116,35 @@ func (r *ProfileRepository) DeleteProfile(
 		if err := activities_repository.LeaveActivityTx(ctx, tx, activity, userID, "account_deleted", decide); err != nil {
 			return nil, fmt.Errorf("cancel deleting user registration: %w", err)
 		}
+	}
+
+	const activeOrganizer = `
+		SELECT EXISTS (
+			SELECT 1 FROM activities
+			WHERE organizer_id=$1 AND cancelled_at IS NULL
+			  AND starts_at <= statement_timestamp()
+			  AND statement_timestamp() < COALESCE(ends_at, starts_at + INTERVAL '2 hours')
+		)
+	`
+	var inProgress bool
+	if err := tx.QueryRow(ctx, activeOrganizer, userID).Scan(&inProgress); err != nil {
+		return nil, fmt.Errorf("check active organized activities: %w", err)
+	}
+	if inProgress {
+		return nil, core_errors.ErrActiveOrganizedActivity
+	}
+
+	const anonymizeActivities = `
+		UPDATE activities
+		SET title='Встреча удалённого пользователя', description=NULL,
+		    location_text='Место удалено', updated_at=clock_timestamp()
+		WHERE organizer_id=$1
+	`
+	if _, err := tx.Exec(ctx, anonymizeActivities, userID); err != nil {
+		return nil, fmt.Errorf("anonymize organized activities: %w", err)
+	}
+	if _, err := tx.Exec(ctx, `DELETE FROM idempotency_requests WHERE user_id=$1`, userID); err != nil {
+		return nil, fmt.Errorf("delete account idempotency requests: %w", err)
 	}
 
 	const revokeSessions = `

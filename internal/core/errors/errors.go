@@ -23,6 +23,7 @@ var (
 	ErrCapacityInvalid             = errors.New("activity capacity must be between 1 and 2147483647")
 	ErrStartsAtInvalid             = errors.New("activity start must be in the future")
 	ErrEndsAtInvalid               = errors.New("activity end must be later than its start")
+	ErrActiveOrganizedActivity     = errors.New("account cannot be deleted while an organized activity is in progress")
 	ErrScheduleConflict            = errors.New("activity overlaps an existing confirmed or waitlisted participation")
 	ErrInvalidCategory             = errors.New("selected category does not exist or is unavailable")
 	ErrAvatarTooLarge              = errors.New("avatar must not exceed 5 MiB")

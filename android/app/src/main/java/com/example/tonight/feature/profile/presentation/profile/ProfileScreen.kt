@@ -15,7 +15,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -54,9 +54,6 @@ import java.util.UUID
 fun ProfileScreen(
     onEditProfile: (Profile) -> Unit,
     onEditInterests: () -> Unit,
-    isLoggingOut: Boolean,
-    logoutError: String?,
-    onLogout: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: ProfileViewModel = hiltViewModel(),
 ) {
@@ -68,17 +65,7 @@ fun ProfileScreen(
             onEditInterests = onEditInterests,
             modifier = Modifier.weight(1f),
         )
-        logoutError?.let {
-            Text(
-                text = it,
-                modifier = Modifier.padding(horizontal = 16.dp),
-                color = MaterialTheme.colorScheme.error,
-                textAlign = TextAlign.Center,
-            )
-        }
-        TextButton(onClick = onLogout, enabled = !isLoggingOut) {
-            Text(stringResource(if (isLoggingOut) R.string.auth_logout_wait else R.string.auth_logout_action))
-        }
+
     }
 }
 
@@ -116,8 +103,8 @@ private fun ProfileContent(
                     modifier = Modifier.align(Alignment.TopEnd).size(48.dp),
                 ) {
                     Icon(
-                        imageVector = Icons.Outlined.Edit,
-                        contentDescription = stringResource(R.string.profile_edit),
+                        imageVector = Icons.Outlined.Settings,
+                        contentDescription = stringResource(R.string.profile_settings),
                         tint = MaterialTheme.colorScheme.primary,
                     )
                 }

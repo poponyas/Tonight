@@ -18,6 +18,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -47,6 +50,7 @@ import com.example.tonight.R
 import com.example.tonight.feature.auth.presentation.components.AuthBackButton
 import com.example.tonight.feature.auth.presentation.components.AuthPrimaryButton
 import com.example.tonight.feature.profile.domain.result.ProfileResult
+import com.example.tonight.ui.components.ConfirmationDialog
 import com.example.tonight.feature.profile.domain.result.UploadAvatarResult
 import com.example.tonight.feature.profile.presentation.components.ProfileAvatar
 import com.example.tonight.ui.components.CitySelectionRow
@@ -64,6 +68,10 @@ fun EditProfileScreen(
     onSelectCity: () -> Unit,
     onSave: () -> Unit,
     modifier: Modifier = Modifier,
+    onLogout: () -> Unit = {},
+    onDeleteAccount: () -> Unit = {},
+    isAccountActionWorking: Boolean = false,
+    accountError: String? = null,
     isSaveEnabled: Boolean = true,
     isSaving: Boolean = false,
     saveError: ProfileResult.Error? = null,
@@ -76,6 +84,21 @@ fun EditProfileScreen(
     avatarDeleteError: ProfileResult.Error? = null,
 ) {
     val focusManager = LocalFocusManager.current
+    var menuExpanded by rememberSaveable { mutableStateOf(false) }
+    var confirmDelete by rememberSaveable { mutableStateOf(false) }
+    if (confirmDelete) {
+        ConfirmationDialog(
+            title = stringResource(R.string.profile_delete_title),
+            message = stringResource(R.string.profile_delete_confirmation),
+            confirmText = stringResource(R.string.profile_delete_action),
+            dismissText = stringResource(R.string.profile_delete_cancel),
+            onConfirm = {
+                confirmDelete = false
+                onDeleteAccount()
+            },
+            onDismiss = { confirmDelete = false },
+        )
+    }
 
     Scaffold(
         modifier = modifier
@@ -86,18 +109,52 @@ fun EditProfileScreen(
             .safeDrawingPadding()
             .imePadding(),
         topBar = {
-            BackInfo(
-                onBackClick = {
-                    focusManager.clearFocus()
-                    onBackClick()
-                },
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                AuthBackButton(
+                    onBack = {
+                        focusManager.clearFocus()
+                        onBackClick()
+                    },
+                    modifier = Modifier.weight(1f),
+                )
+                Box {
+                    IconButton(onClick = { menuExpanded = true }, enabled = !isSaving && !isAccountActionWorking) {
+                        Icon(Icons.Default.MoreVert, contentDescription = stringResource(R.string.profile_account_menu))
+                    }
+                    DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.auth_logout_action)) },
+                            onClick = {
+                                menuExpanded = false
+                                onLogout()
+                            },
+                        )
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.profile_delete_action)) },
+                            onClick = {
+                                menuExpanded = false
+                                confirmDelete = true
+                            },
+                        )
+                    }
+                }
+            }
         },
         bottomBar = {
             Column(
                 modifier = Modifier.fillMaxWidth().padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
+                if (accountError != null) {
+                    Text(
+                        text = accountError,
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
                 val message = when {
                     avatarError != null -> when (avatarError) {
                         UploadAvatarResult.Error.TooLarge -> R.string.edit_profile_avatar_too_large
@@ -246,13 +303,6 @@ private fun EditProfileField(
     }
 }
 
-@Composable
-private fun BackInfo(
-    onBackClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    AuthBackButton(onBack = onBackClick, modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp))
-}
 
 @Composable
 private fun AvatarEdit(

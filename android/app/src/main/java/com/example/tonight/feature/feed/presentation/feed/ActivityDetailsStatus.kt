@@ -18,6 +18,10 @@ internal enum class ActivityDetailsStatus(val allowsParticipation: Boolean = fal
 internal val ActivityDetails.endInstant: Instant
     get() = (endsAt ?: startsAt.plusHours(2)).toInstant()
 
+internal fun ActivityDetails.canOpenChat(userId: UUID?): Boolean =
+    userId != null && cancelledAt == null &&
+        (organizerId == userId || participationState == ActivityParticipation.Confirmed)
+
 internal fun ActivityDetailsUiState.Content.statusFor(userId: UUID?, now: Instant): ActivityDetailsStatus {
     return if (cancellationConfirmed) ActivityDetailsStatus.Cancelled else details.statusFor(userId, now)
 }

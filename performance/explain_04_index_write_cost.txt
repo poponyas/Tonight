@@ -1,0 +1,426 @@
+BEGIN
+SELECT 10000
+CREATE TABLE
+ rows_per_batch 
+----------------
+          10000
+(1 row)
+
+PREPARE
+PREPARE
+=== ВСТАВКА С ТЕКУЩИМИ ИНДЕКСАМИ ===
+SAVEPOINT
+                                                                 QUERY PLAN                                                                 
+--------------------------------------------------------------------------------------------------------------------------------------------
+ Insert on bench_inserted_activities  (cost=519.68..867.84 rows=0 width=0) (actual time=16.653..16.653 rows=0.00 loops=1)
+   Buffers: shared hit=40491 dirtied=249 written=241, local hit=10272 dirtied=74 written=77
+   WAL: records=20335 fpi=7 bytes=2730821
+   CTE inserted
+     ->  Insert on activities  (cost=0.00..519.68 rows=17408 width=1466) (actual time=0.140..13.975 rows=10000.00 loops=1)
+           Buffers: shared hit=40491 dirtied=249 written=241, local hit=128
+           WAL: records=20335 fpi=7 bytes=2730821
+           ->  Seq Scan on bench_activity_input  (cost=0.00..519.68 rows=17408 width=1466) (actual time=0.034..2.482 rows=10000.00 loops=1)
+                 Buffers: shared hit=10011 dirtied=1, local hit=128
+                 WAL: records=304 bytes=30096
+   ->  CTE Scan on inserted  (cost=0.00..348.16 rows=17408 width=32) (actual time=0.141..15.208 rows=10000.00 loops=1)
+         Storage: Memory  Maximum Storage: 675kB
+         Buffers: shared hit=40491 dirtied=249 written=241, local hit=128
+         WAL: records=20335 fpi=7 bytes=2730821
+ Planning:
+   Buffers: shared hit=5
+ Planning Time: 0.051 ms
+ Trigger for constraint activities_organizer_id_fkey on activities: time=19.977 calls=10000
+ Trigger for constraint activities_category_id_fkey on activities: time=14.776 calls=10000
+ Trigger for constraint activities_city_id_fkey on activities: time=16.178 calls=10000
+ Execution Time: 68.499 ms
+(21 rows)
+
+                                                               QUERY PLAN                                                               
+----------------------------------------------------------------------------------------------------------------------------------------
+ Insert on registrations  (cost=0.00..199.80 rows=0 width=0) (actual time=10.986..10.986 rows=0.00 loops=1)
+   Buffers: shared hit=40760 dirtied=209 written=199, local hit=74
+   WAL: records=30383 fpi=9 bytes=2851471 buffers full=350
+   ->  Seq Scan on bench_inserted_activities  (cost=0.00..199.80 rows=10064 width=128) (actual time=0.016..1.368 rows=10000.00 loops=1)
+         Buffers: shared hit=10010 dirtied=1, local hit=74
+         WAL: records=304 bytes=30096 buffers full=3
+ Planning:
+   Buffers: shared hit=10
+ Planning Time: 0.019 ms
+ Trigger for constraint registrations_activity_id_fkey: time=16.117 calls=10000
+ Trigger for constraint registrations_user_id_fkey: time=16.633 calls=10000
+ Execution Time: 44.225 ms
+(12 rows)
+
+ROLLBACK
+RELEASE
+SAVEPOINT
+                                                                 QUERY PLAN                                                                 
+--------------------------------------------------------------------------------------------------------------------------------------------
+ Insert on bench_inserted_activities  (cost=519.68..867.84 rows=0 width=0) (actual time=13.811..13.812 rows=0.00 loops=1)
+   Buffers: shared hit=40451 dirtied=239 written=239, local hit=10276 dirtied=74 written=74
+   WAL: records=20330 bytes=2680517 buffers full=329
+   CTE inserted
+     ->  Insert on activities  (cost=0.00..519.68 rows=17408 width=1466) (actual time=0.030..11.691 rows=10000.00 loops=1)
+           Buffers: shared hit=40451 dirtied=239 written=239, local hit=128
+           WAL: records=20330 bytes=2680517 buffers full=329
+           ->  Seq Scan on bench_activity_input  (cost=0.00..519.68 rows=17408 width=1466) (actual time=0.005..1.953 rows=10000.00 loops=1)
+                 Buffers: shared hit=10000, local hit=128
+                 WAL: records=303 bytes=29997 buffers full=4
+   ->  CTE Scan on inserted  (cost=0.00..348.16 rows=17408 width=32) (actual time=0.030..12.671 rows=10000.00 loops=1)
+         Storage: Memory  Maximum Storage: 675kB
+         Buffers: shared hit=40451 dirtied=239 written=239, local hit=128
+         WAL: records=20330 bytes=2680517 buffers full=329
+ Planning Time: 0.002 ms
+ Trigger for constraint activities_organizer_id_fkey on activities: time=18.603 calls=10000
+ Trigger for constraint activities_category_id_fkey on activities: time=13.824 calls=10000
+ Trigger for constraint activities_city_id_fkey on activities: time=14.937 calls=10000
+ Execution Time: 61.952 ms
+(19 rows)
+
+                                                               QUERY PLAN                                                               
+----------------------------------------------------------------------------------------------------------------------------------------
+ Insert on registrations  (cost=0.00..199.80 rows=0 width=0) (actual time=11.006..11.006 rows=0.00 loops=1)
+   Buffers: shared hit=40702 dirtied=199 written=199, local hit=148
+   WAL: records=30379 bytes=2801677 buffers full=344
+   ->  Seq Scan on bench_inserted_activities  (cost=0.00..199.80 rows=10064 width=128) (actual time=0.125..1.468 rows=10000.00 loops=1)
+         Buffers: shared hit=10000, local hit=148
+         WAL: records=303 bytes=29997 buffers full=4
+ Planning Time: 0.001 ms
+ Trigger for constraint registrations_activity_id_fkey: time=22.156 calls=10000
+ Trigger for constraint registrations_user_id_fkey: time=16.437 calls=10000
+ Execution Time: 50.076 ms
+(10 rows)
+
+ROLLBACK
+RELEASE
+SAVEPOINT
+                                                                 QUERY PLAN                                                                 
+--------------------------------------------------------------------------------------------------------------------------------------------
+ Insert on bench_inserted_activities  (cost=519.68..867.84 rows=0 width=0) (actual time=12.713..12.713 rows=0.00 loops=1)
+   Buffers: shared hit=40453 dirtied=240 written=240, local hit=10274 dirtied=73 written=73
+   WAL: records=20330 bytes=2680517
+   CTE inserted
+     ->  Insert on activities  (cost=0.00..519.68 rows=17408 width=1466) (actual time=0.038..10.676 rows=10000.00 loops=1)
+           Buffers: shared hit=40453 dirtied=240 written=240, local hit=128
+           WAL: records=20330 bytes=2680517
+           ->  Seq Scan on bench_activity_input  (cost=0.00..519.68 rows=17408 width=1466) (actual time=0.008..1.933 rows=10000.00 loops=1)
+                 Buffers: shared hit=10000, local hit=128
+                 WAL: records=303 bytes=29997
+   ->  CTE Scan on inserted  (cost=0.00..348.16 rows=17408 width=32) (actual time=0.038..11.601 rows=10000.00 loops=1)
+         Storage: Memory  Maximum Storage: 675kB
+         Buffers: shared hit=40453 dirtied=240 written=240, local hit=128
+         WAL: records=20330 bytes=2680517
+ Planning Time: 0.002 ms
+ Trigger for constraint activities_organizer_id_fkey on activities: time=18.521 calls=10000
+ Trigger for constraint activities_category_id_fkey on activities: time=13.930 calls=10000
+ Trigger for constraint activities_city_id_fkey on activities: time=15.088 calls=10000
+ Execution Time: 61.103 ms
+(19 rows)
+
+                                                               QUERY PLAN                                                               
+----------------------------------------------------------------------------------------------------------------------------------------
+ Insert on registrations  (cost=0.00..199.80 rows=0 width=0) (actual time=10.645..10.645 rows=0.00 loops=1)
+   Buffers: shared hit=40711 dirtied=203 written=202, local hit=221
+   WAL: records=30381 fpi=1 bytes=2804642 buffers full=345
+   ->  Seq Scan on bench_inserted_activities  (cost=0.00..199.80 rows=10064 width=128) (actual time=0.137..1.440 rows=10000.00 loops=1)
+         Buffers: shared hit=10000, local hit=221
+         WAL: records=303 bytes=29997 buffers full=6
+ Planning Time: 0.001 ms
+ Trigger for constraint registrations_activity_id_fkey: time=16.198 calls=10000
+ Trigger for constraint registrations_user_id_fkey: time=16.218 calls=10000
+ Execution Time: 43.536 ms
+(10 rows)
+
+ROLLBACK
+RELEASE
+SAVEPOINT
+                                                                 QUERY PLAN                                                                 
+--------------------------------------------------------------------------------------------------------------------------------------------
+ Insert on bench_inserted_activities  (cost=519.68..867.84 rows=0 width=0) (actual time=14.620..14.620 rows=0.00 loops=1)
+   Buffers: shared hit=40454 dirtied=241 written=241, local hit=10276 dirtied=74 written=74
+   WAL: records=20331 bytes=2681277 buffers full=329
+   CTE inserted
+     ->  Insert on activities  (cost=0.00..519.68 rows=17408 width=1466) (actual time=0.031..12.314 rows=10000.00 loops=1)
+           Buffers: shared hit=40454 dirtied=241 written=241, local hit=128
+           WAL: records=20331 bytes=2681277 buffers full=329
+           ->  Seq Scan on bench_activity_input  (cost=0.00..519.68 rows=17408 width=1466) (actual time=0.006..1.972 rows=10000.00 loops=1)
+                 Buffers: shared hit=10000, local hit=128
+                 WAL: records=303 bytes=29997 buffers full=4
+   ->  CTE Scan on inserted  (cost=0.00..348.16 rows=17408 width=32) (actual time=0.031..13.327 rows=10000.00 loops=1)
+         Storage: Memory  Maximum Storage: 675kB
+         Buffers: shared hit=40454 dirtied=241 written=241, local hit=128
+         WAL: records=20331 bytes=2681277 buffers full=329
+ Planning Time: 0.004 ms
+ Trigger for constraint activities_organizer_id_fkey on activities: time=18.611 calls=10000
+ Trigger for constraint activities_category_id_fkey on activities: time=14.155 calls=10000
+ Trigger for constraint activities_city_id_fkey on activities: time=15.455 calls=10000
+ Execution Time: 63.629 ms
+(19 rows)
+
+                                                               QUERY PLAN                                                               
+----------------------------------------------------------------------------------------------------------------------------------------
+ Insert on registrations  (cost=0.00..199.80 rows=0 width=0) (actual time=11.385..11.385 rows=0.00 loops=1)
+   Buffers: shared hit=40708 dirtied=200 written=200, local hit=295
+   WAL: records=30380 bytes=2802517 buffers full=345
+   ->  Seq Scan on bench_inserted_activities  (cost=0.00..199.80 rows=10064 width=128) (actual time=0.147..1.509 rows=10000.00 loops=1)
+         Buffers: shared hit=10000, local hit=295
+         WAL: records=303 bytes=29997 buffers full=5
+ Planning Time: 0.005 ms
+ Trigger for constraint registrations_activity_id_fkey: time=18.828 calls=10000
+ Trigger for constraint registrations_user_id_fkey: time=16.704 calls=10000
+ Execution Time: 47.441 ms
+(10 rows)
+
+ROLLBACK
+RELEASE
+SAVEPOINT
+                                                                 QUERY PLAN                                                                 
+--------------------------------------------------------------------------------------------------------------------------------------------
+ Insert on bench_inserted_activities  (cost=519.68..867.84 rows=0 width=0) (actual time=13.927..13.927 rows=0.00 loops=1)
+   Buffers: shared hit=38837 dirtied=243 written=242, local hit=10274 dirtied=73 written=73
+   WAL: records=20331 bytes=2682631 buffers full=61
+   CTE inserted
+     ->  Insert on activities  (cost=0.00..519.68 rows=17408 width=1466) (actual time=0.034..11.559 rows=10000.00 loops=1)
+           Buffers: shared hit=38837 dirtied=243 written=242, local hit=128
+           WAL: records=20331 bytes=2682631 buffers full=61
+           ->  Seq Scan on bench_activity_input  (cost=0.00..519.68 rows=17408 width=1466) (actual time=0.007..1.973 rows=10000.00 loops=1)
+                 Buffers: shared hit=10000, local hit=128
+                 WAL: records=303 bytes=29997
+   ->  CTE Scan on inserted  (cost=0.00..348.16 rows=17408 width=32) (actual time=0.035..12.589 rows=10000.00 loops=1)
+         Storage: Memory  Maximum Storage: 675kB
+         Buffers: shared hit=38837 dirtied=243 written=242, local hit=128
+         WAL: records=20331 bytes=2682631 buffers full=61
+ Planning Time: 0.003 ms
+ Trigger for constraint activities_organizer_id_fkey on activities: time=18.602 calls=10000
+ Trigger for constraint activities_category_id_fkey on activities: time=14.127 calls=10000
+ Trigger for constraint activities_city_id_fkey on activities: time=15.495 calls=10000
+ Execution Time: 62.938 ms
+(19 rows)
+
+                                                               QUERY PLAN                                                               
+----------------------------------------------------------------------------------------------------------------------------------------
+ Insert on registrations  (cost=0.00..199.80 rows=0 width=0) (actual time=11.870..11.870 rows=0.00 loops=1)
+   Buffers: shared hit=40705 dirtied=202 written=201, local hit=368
+   WAL: records=30380 fpi=1 bytes=2803822 buffers full=344
+   ->  Seq Scan on bench_inserted_activities  (cost=0.00..199.80 rows=10064 width=128) (actual time=0.194..1.575 rows=10000.00 loops=1)
+         Buffers: shared hit=10000, local hit=368
+         WAL: records=303 bytes=29997 buffers full=3
+ Planning Time: 0.001 ms
+ Trigger for constraint registrations_activity_id_fkey: time=20.132 calls=10000
+ Trigger for constraint registrations_user_id_fkey: time=18.442 calls=10000
+ Execution Time: 50.920 ms
+(10 rows)
+
+ROLLBACK
+RELEASE
+CREATE INDEX
+CREATE INDEX
+CREATE INDEX
+=== ВСТАВКА С ДОПОЛНИТЕЛЬНЫМИ ИНДЕКСАМИ ===
+SAVEPOINT
+                                                                 QUERY PLAN                                                                 
+--------------------------------------------------------------------------------------------------------------------------------------------
+ Insert on bench_inserted_activities  (cost=519.68..867.84 rows=0 width=0) (actual time=20.565..20.566 rows=0.00 loops=1)
+   Buffers: shared hit=61237 read=32 dirtied=361 written=331, local hit=10276 dirtied=74 written=74
+   WAL: records=30421 bytes=3817005 buffers full=469
+   CTE inserted
+     ->  Insert on activities  (cost=0.00..519.68 rows=17408 width=1466) (actual time=0.084..18.352 rows=10000.00 loops=1)
+           Buffers: shared hit=61237 read=32 dirtied=361 written=331, local hit=128
+           WAL: records=30421 bytes=3817005 buffers full=469
+           ->  Seq Scan on bench_activity_input  (cost=0.00..519.68 rows=17408 width=1466) (actual time=0.009..2.137 rows=10000.00 loops=1)
+                 Buffers: shared hit=10000, local hit=128
+                 WAL: records=303 bytes=29997 buffers full=4
+   ->  CTE Scan on inserted  (cost=0.00..348.16 rows=17408 width=32) (actual time=0.084..19.305 rows=10000.00 loops=1)
+         Storage: Memory  Maximum Storage: 675kB
+         Buffers: shared hit=61237 read=32 dirtied=361 written=331, local hit=128
+         WAL: records=30421 bytes=3817005 buffers full=469
+ Planning:
+   Buffers: shared hit=15
+ Planning Time: 0.085 ms
+ Trigger for constraint activities_organizer_id_fkey on activities: time=18.998 calls=10000
+ Trigger for constraint activities_category_id_fkey on activities: time=14.304 calls=10000
+ Trigger for constraint activities_city_id_fkey on activities: time=15.479 calls=10000
+ Execution Time: 70.126 ms
+(21 rows)
+
+                                                               QUERY PLAN                                                                
+-----------------------------------------------------------------------------------------------------------------------------------------
+ Insert on registrations  (cost=0.00..1193.40 rows=0 width=0) (actual time=28.238..28.239 rows=0.00 loops=1)
+   Buffers: shared hit=79908 read=1107 dirtied=1344 written=249, local hit=442
+   WAL: records=50429 bytes=4523597 buffers full=555
+   ->  Seq Scan on bench_inserted_activities  (cost=0.00..1193.40 rows=60112 width=128) (actual time=0.233..1.909 rows=10000.00 loops=1)
+         Buffers: shared hit=10000, local hit=442
+         WAL: records=303 bytes=29997 buffers full=11
+ Planning:
+   Buffers: shared hit=11
+ Planning Time: 0.048 ms
+ Trigger for constraint registrations_activity_id_fkey: time=18.177 calls=10000
+ Trigger for constraint registrations_user_id_fkey: time=17.358 calls=10000
+ Execution Time: 64.237 ms
+(12 rows)
+
+ROLLBACK
+RELEASE
+SAVEPOINT
+                                                                 QUERY PLAN                                                                 
+--------------------------------------------------------------------------------------------------------------------------------------------
+ Insert on bench_inserted_activities  (cost=519.68..867.84 rows=0 width=0) (actual time=20.830..20.831 rows=0.00 loops=1)
+   Buffers: shared hit=61251 dirtied=324 written=323, local hit=10274 dirtied=73 written=73
+   WAL: records=30414 bytes=3784213 buffers full=465
+   CTE inserted
+     ->  Insert on activities  (cost=0.00..519.68 rows=17408 width=1466) (actual time=0.034..18.549 rows=10000.00 loops=1)
+           Buffers: shared hit=61251 dirtied=324 written=323, local hit=128
+           WAL: records=30414 bytes=3784213 buffers full=465
+           ->  Seq Scan on bench_activity_input  (cost=0.00..519.68 rows=17408 width=1466) (actual time=0.007..2.115 rows=10000.00 loops=1)
+                 Buffers: shared hit=10000, local hit=128
+                 WAL: records=303 bytes=29997 buffers full=2
+   ->  CTE Scan on inserted  (cost=0.00..348.16 rows=17408 width=32) (actual time=0.034..19.484 rows=10000.00 loops=1)
+         Storage: Memory  Maximum Storage: 675kB
+         Buffers: shared hit=61251 dirtied=324 written=323, local hit=128
+         WAL: records=30414 bytes=3784213 buffers full=465
+ Planning Time: 0.002 ms
+ Trigger for constraint activities_organizer_id_fkey on activities: time=23.181 calls=10000
+ Trigger for constraint activities_category_id_fkey on activities: time=14.791 calls=10000
+ Trigger for constraint activities_city_id_fkey on activities: time=15.635 calls=10000
+ Execution Time: 75.330 ms
+(19 rows)
+
+                                                               QUERY PLAN                                                                
+-----------------------------------------------------------------------------------------------------------------------------------------
+ Insert on registrations  (cost=0.00..1193.40 rows=0 width=0) (actual time=30.048..30.048 rows=0.00 loops=1)
+   Buffers: shared hit=81772 dirtied=641 written=633, local hit=515
+   WAL: records=50812 bytes=6003757 buffers full=537
+   ->  Seq Scan on bench_inserted_activities  (cost=0.00..1193.40 rows=60112 width=128) (actual time=0.268..1.906 rows=10000.00 loops=1)
+         Buffers: shared hit=10000, local hit=515
+         WAL: records=303 bytes=29997 buffers full=2
+ Planning Time: 0.001 ms
+ Trigger for constraint registrations_activity_id_fkey: time=18.308 calls=10000
+ Trigger for constraint registrations_user_id_fkey: time=17.430 calls=10000
+ Execution Time: 66.276 ms
+(10 rows)
+
+ROLLBACK
+RELEASE
+SAVEPOINT
+                                                                 QUERY PLAN                                                                 
+--------------------------------------------------------------------------------------------------------------------------------------------
+ Insert on bench_inserted_activities  (cost=519.68..867.84 rows=0 width=0) (actual time=21.207..21.207 rows=0.00 loops=1)
+   Buffers: shared hit=61268 dirtied=334 written=334, local hit=10276 dirtied=74 written=74
+   WAL: records=30424 fpi=1 bytes=3832334 buffers full=470
+   CTE inserted
+     ->  Insert on activities  (cost=0.00..519.68 rows=17408 width=1466) (actual time=0.037..18.884 rows=10000.00 loops=1)
+           Buffers: shared hit=61268 dirtied=334 written=334, local hit=128
+           WAL: records=30424 fpi=1 bytes=3832334 buffers full=470
+           ->  Seq Scan on bench_activity_input  (cost=0.00..519.68 rows=17408 width=1466) (actual time=0.008..2.119 rows=10000.00 loops=1)
+                 Buffers: shared hit=10000, local hit=128
+                 WAL: records=303 bytes=29997 buffers full=2
+   ->  CTE Scan on inserted  (cost=0.00..348.16 rows=17408 width=32) (actual time=0.038..19.843 rows=10000.00 loops=1)
+         Storage: Memory  Maximum Storage: 675kB
+         Buffers: shared hit=61268 dirtied=334 written=334, local hit=128
+         WAL: records=30424 fpi=1 bytes=3832334 buffers full=470
+ Planning Time: 0.004 ms
+ Trigger for constraint activities_organizer_id_fkey on activities: time=18.835 calls=10000
+ Trigger for constraint activities_category_id_fkey on activities: time=14.282 calls=10000
+ Trigger for constraint activities_city_id_fkey on activities: time=15.179 calls=10000
+ Execution Time: 70.358 ms
+(19 rows)
+
+                                                               QUERY PLAN                                                                
+-----------------------------------------------------------------------------------------------------------------------------------------
+ Insert on registrations  (cost=0.00..1193.40 rows=0 width=0) (actual time=36.100..36.100 rows=0.00 loops=1)
+   Buffers: shared hit=82432 dirtied=960 written=959, local hit=589
+   WAL: records=51139 bytes=7261317 buffers full=891
+   ->  Seq Scan on bench_inserted_activities  (cost=0.00..1193.40 rows=60112 width=128) (actual time=0.323..2.078 rows=10000.00 loops=1)
+         Buffers: shared hit=10000, local hit=589
+         WAL: records=303 bytes=29997 buffers full=5
+ Planning Time: 0.001 ms
+ Trigger for constraint registrations_activity_id_fkey: time=21.926 calls=10000
+ Trigger for constraint registrations_user_id_fkey: time=17.200 calls=10000
+ Execution Time: 75.696 ms
+(10 rows)
+
+ROLLBACK
+RELEASE
+SAVEPOINT
+                                                                 QUERY PLAN                                                                 
+--------------------------------------------------------------------------------------------------------------------------------------------
+ Insert on bench_inserted_activities  (cost=519.68..867.84 rows=0 width=0) (actual time=20.164..20.165 rows=0.00 loops=1)
+   Buffers: shared hit=61249 dirtied=324 written=324, local hit=10274 dirtied=73 written=73
+   WAL: records=30414 bytes=3787365 buffers full=465
+   CTE inserted
+     ->  Insert on activities  (cost=0.00..519.68 rows=17408 width=1466) (actual time=0.041..17.812 rows=10000.00 loops=1)
+           Buffers: shared hit=61249 dirtied=324 written=324, local hit=128
+           WAL: records=30414 bytes=3787365 buffers full=465
+           ->  Seq Scan on bench_activity_input  (cost=0.00..519.68 rows=17408 width=1466) (actual time=0.008..2.047 rows=10000.00 loops=1)
+                 Buffers: shared hit=10000, local hit=128
+                 WAL: records=303 bytes=29997 buffers full=7
+   ->  CTE Scan on inserted  (cost=0.00..348.16 rows=17408 width=32) (actual time=0.042..18.738 rows=10000.00 loops=1)
+         Storage: Memory  Maximum Storage: 675kB
+         Buffers: shared hit=61249 dirtied=324 written=324, local hit=128
+         WAL: records=30414 bytes=3787365 buffers full=465
+ Planning Time: 0.002 ms
+ Trigger for constraint activities_organizer_id_fkey on activities: time=19.268 calls=10000
+ Trigger for constraint activities_category_id_fkey on activities: time=14.583 calls=10000
+ Trigger for constraint activities_city_id_fkey on activities: time=15.371 calls=10000
+ Execution Time: 70.234 ms
+(19 rows)
+
+                                                               QUERY PLAN                                                                
+-----------------------------------------------------------------------------------------------------------------------------------------
+ Insert on registrations  (cost=0.00..1193.40 rows=0 width=0) (actual time=23.650..23.650 rows=0.00 loops=1)
+   Buffers: shared hit=81023 dirtied=257 written=257, local hit=662
+   WAL: records=50436 bytes=4549029 buffers full=558
+   ->  Seq Scan on bench_inserted_activities  (cost=0.00..1193.40 rows=60112 width=128) (actual time=0.323..1.882 rows=10000.00 loops=1)
+         Buffers: shared hit=10000, local hit=662
+         WAL: records=303 bytes=29997 buffers full=3
+ Planning Time: 0.001 ms
+ Trigger for constraint registrations_activity_id_fkey: time=17.844 calls=10000
+ Trigger for constraint registrations_user_id_fkey: time=16.864 calls=10000
+ Execution Time: 58.851 ms
+(10 rows)
+
+ROLLBACK
+RELEASE
+SAVEPOINT
+                                                                 QUERY PLAN                                                                 
+--------------------------------------------------------------------------------------------------------------------------------------------
+ Insert on bench_inserted_activities  (cost=519.68..867.84 rows=0 width=0) (actual time=20.322..20.323 rows=0.00 loops=1)
+   Buffers: shared hit=61251 dirtied=322 written=322, local hit=10276 dirtied=74 written=74
+   WAL: records=30412 bytes=3779717 buffers full=464
+   CTE inserted
+     ->  Insert on activities  (cost=0.00..519.68 rows=17408 width=1466) (actual time=0.032..18.080 rows=10000.00 loops=1)
+           Buffers: shared hit=61251 dirtied=322 written=322, local hit=128
+           WAL: records=30412 bytes=3779717 buffers full=464
+           ->  Seq Scan on bench_activity_input  (cost=0.00..519.68 rows=17408 width=1466) (actual time=0.007..2.078 rows=10000.00 loops=1)
+                 Buffers: shared hit=10000, local hit=128
+                 WAL: records=303 bytes=29997 buffers full=3
+   ->  CTE Scan on inserted  (cost=0.00..348.16 rows=17408 width=32) (actual time=0.033..19.021 rows=10000.00 loops=1)
+         Storage: Memory  Maximum Storage: 675kB
+         Buffers: shared hit=61251 dirtied=322 written=322, local hit=128
+         WAL: records=30412 bytes=3779717 buffers full=464
+ Planning Time: 0.002 ms
+ Trigger for constraint activities_organizer_id_fkey on activities: time=24.339 calls=10000
+ Trigger for constraint activities_category_id_fkey on activities: time=14.155 calls=10000
+ Trigger for constraint activities_city_id_fkey on activities: time=15.156 calls=10000
+ Execution Time: 74.764 ms
+(19 rows)
+
+                                                               QUERY PLAN                                                                
+-----------------------------------------------------------------------------------------------------------------------------------------
+ Insert on registrations  (cost=0.00..1193.40 rows=0 width=0) (actual time=22.247..22.248 rows=0.00 loops=1)
+   Buffers: shared hit=81002 dirtied=248 written=248, local hit=736
+   WAL: records=50428 bytes=4522837 buffers full=257
+   ->  Seq Scan on bench_inserted_activities  (cost=0.00..1193.40 rows=60112 width=128) (actual time=0.346..1.779 rows=10000.00 loops=1)
+         Buffers: shared hit=10000, local hit=736
+         WAL: records=303 bytes=29997 buffers full=1
+ Planning Time: 0.001 ms
+ Trigger for constraint registrations_activity_id_fkey: time=17.953 calls=10000
+ Trigger for constraint registrations_user_id_fkey: time=16.973 calls=10000
+ Execution Time: 57.676 ms
+(10 rows)
+
+ROLLBACK
+RELEASE
+DEALLOCATE
+DEALLOCATE
+ROLLBACK

@@ -1,0 +1,36 @@
+BEGIN
+Город для замеров: 1
+PREPARE
+=== ДО ДОБАВЛЕНИЯ ИНДЕКСА ===
+                                                         QUERY PLAN                                                          
+-----------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=4285.17..4285.22 rows=20 width=44) (actual time=3.642..3.644 rows=20.00 loops=1)
+   Buffers: shared hit=2403
+   ->  Sort  (cost=4285.17..4295.92 rows=4302 width=44) (actual time=3.642..3.642 rows=20.00 loops=1)
+         Sort Key: starts_at, id
+         Sort Method: top-N heapsort  Memory: 26kB
+         Buffers: shared hit=2403
+         ->  Seq Scan on activities  (cost=0.00..4170.69 rows=4302 width=44) (actual time=0.002..3.315 rows=5674.00 loops=1)
+               Filter: ((cancelled_at IS NULL) AND (city_id = '1'::bigint) AND (starts_at > CURRENT_TIMESTAMP))
+               Rows Removed by Filter: 95337
+               Buffers: shared hit=2403
+ Planning Time: 0.025 ms
+ Execution Time: 3.648 ms
+(12 rows)
+
+CREATE INDEX
+=== ПОСЛЕ ДОБАВЛЕНИЯ ИНДЕКСА ===
+                                                                           QUERY PLAN                                                                            
+-----------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=0.42..43.32 rows=20 width=44) (actual time=0.003..0.008 rows=20.00 loops=1)
+   Buffers: shared hit=23
+   ->  Index Scan using idx_bench_activities_city_starts_id on activities  (cost=0.42..9229.20 rows=4302 width=44) (actual time=0.003..0.007 rows=20.00 loops=1)
+         Index Cond: ((city_id = '1'::bigint) AND (starts_at > CURRENT_TIMESTAMP))
+         Index Searches: 1
+         Buffers: shared hit=23
+ Planning Time: 0.021 ms
+ Execution Time: 0.012 ms
+(8 rows)
+
+DEALLOCATE
+ROLLBACK

@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="statistics_title">Статистика</string>
+    <string name="statistics_personal">Мои участия</string>
+    <string name="statistics_categories">По категориям</string>
+    <string name="statistics_previous_month">Предыдущий месяц</string>
+    <string name="statistics_next_month">Следующий месяц</string>
+    <string name="statistics_from">С %1$s</string>
+    <string name="statistics_through">По %1$s</string>
+    <string name="statistics_pick_start">Начало периода</string>
+    <string name="statistics_pick_end">Конец периода</string>
+    <string name="statistics_all_cities">Все города</string>
+    <string name="statistics_completed">Завершённые встречи</string>
+    <string name="statistics_cancelled">Отменённые участия</string>
+    <string name="statistics_not_admitted">Участия без подтверждения</string>
+    <string name="statistics_personal_empty">За этот месяц нет завершённых, отменённых или непринятых участий</string>
+    <string name="statistics_categories_empty">За выбранный период нет статистики по категориям</string>
+    <string name="statistics_connection_error">Нет подключения к серверу</string>
+    <string name="statistics_load_error">Не удалось загрузить статистику</string>
+    <string name="statistics_unauthorized">Войдите снова, чтобы посмотреть статистику</string>
+    <string name="statistics_forbidden">Статистика недоступна</string>
+    <string name="statistics_rank">Место в городе</string>
+    <string name="statistics_activities">Встречи</string>
+    <string name="statistics_capacity">Всего мест</string>
+    <string name="statistics_confirmed">Подтверждённые участия</string>
+    <string name="statistics_waitlisted">В очереди</string>
+    <string name="statistics_occupancy">Заполнение</string>
+</resources>
