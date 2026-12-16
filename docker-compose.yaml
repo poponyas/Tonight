@@ -21,6 +21,28 @@ services:
       timeout: 5s
       retries: 10
 
+
+  tonight-postgres-test:
+    image: postgres:18
+    profiles: ["test"]
+
+    environment:
+      POSTGRES_DB: ${TEST_POSTGRES_DB}
+      POSTGRES_USER: ${TEST_POSTGRES_USER}
+      POSTGRES_PASSWORD: ${TEST_POSTGRES_PASSWORD}
+
+    ports:
+      - "127.0.0.1:5434:5432"
+
+    volumes:
+      - postgres_test_data:/var/lib/postgresql
+
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
   tonight-s3:
     image: chrislusf/seaweedfs:4.56
 
@@ -82,6 +104,28 @@ services:
 
     command: ["up"]
 
+  test-migrate:
+    image: migrate/migrate:v4.18.3
+
+    profiles: ["test"]
+
+    depends_on:
+      tonight-postgres-test:
+        condition: service_healthy
+
+    volumes:
+      - ./database/migrations:/migrations
+
+    entrypoint:
+      - migrate
+      - -path
+      - /migrations
+      - -database
+      - "${TEST_MIGRATE_DATABASE_URL:-postgres://${TEST_POSTGRES_USER}:${TEST_POSTGRES_PASSWORD}@tonight-postgres-test:5432/${TEST_POSTGRES_DB}?sslmode=disable}"
+
+    command: ["up"]
+
 volumes:
   postgres_data:
+  postgres_test_data:
   seaweedfs_data:
