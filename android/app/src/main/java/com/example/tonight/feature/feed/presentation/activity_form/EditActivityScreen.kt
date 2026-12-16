@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -80,18 +79,13 @@ internal fun EditActivityScreen(
     )
 
     if (showDiscardDialog) {
-        AlertDialog(
-            onDismissRequest = { showDiscardDialog = false },
-            title = { Text(stringResource(R.string.activity_edit_discard_title)) },
-            text = { Text(stringResource(R.string.activity_edit_discard_message)) },
-            confirmButton = {
-                TextButton(onClick = onBack) { Text(stringResource(R.string.activity_edit_discard)) }
-            },
-            dismissButton = {
-                TextButton(onClick = { showDiscardDialog = false }) {
-                    Text(stringResource(R.string.activity_edit_continue))
-                }
-            },
+        com.example.tonight.ui.components.ConfirmationDialog(
+            title = stringResource(R.string.activity_edit_discard_title),
+            message = stringResource(R.string.activity_edit_discard_message),
+            confirmText = stringResource(R.string.activity_edit_discard),
+            dismissText = stringResource(R.string.activity_edit_continue),
+            onConfirm = onBack,
+            onDismiss = { showDiscardDialog = false },
         )
     }
 }

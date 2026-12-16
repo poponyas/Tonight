@@ -71,6 +71,9 @@ import com.example.tonight.feature.profile.presentation.profile.OtherProfileScre
 import com.example.tonight.feature.profile.presentation.profile.ProfileScreen
 import com.example.tonight.feature.profile.presentation.profile.ProfileUiState
 import com.example.tonight.feature.profile.presentation.profile.ProfileViewModel
+import com.example.tonight.feature.statistics.presentation.ActivityStatisticsScreen
+import com.example.tonight.feature.statistics.presentation.ActivityStatisticsViewModel
+import com.example.tonight.feature.profile.domain.result.ProfileResult
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -84,6 +87,12 @@ private data object Feed
 
 @Serializable
 private data object MyActivitiesRoute
+
+@Serializable
+private data object ActivityStatisticsRoute
+
+@Serializable
+private data object StatisticsCityRoute
 
 @Serializable
 private data object CreateActivityRoute
@@ -307,6 +316,9 @@ fun TonightNavigation(authSessionViewModel: AuthSessionViewModel = hiltViewModel
                             onLoadMore = viewModel::loadMore,
                             onRetry = viewModel::retry,
                             onOpenFeed = { navController.popBackStack<Feed>(inclusive = false) },
+                            onOpenStatistics = {
+                                navController.navigate(ActivityStatisticsRoute) { launchSingleTop = true }
+                            },
                         )
                     }
                 }
@@ -358,6 +370,39 @@ fun TonightNavigation(authSessionViewModel: AuthSessionViewModel = hiltViewModel
                         onCitySelected = { city ->
                             if (navController.currentBackStackEntry == entry) {
                                 viewModel.updateDraft { it.copy(city = city) }
+                                navController.popBackStack()
+                            }
+                        },
+                    )
+                }
+                composable<ActivityStatisticsRoute> { entry ->
+                    val viewModel = hiltViewModel<ActivityStatisticsViewModel>(entry)
+                    val state = viewModel.uiState.collectAsStateWithLifecycle().value
+                    ActivityStatisticsScreen(
+                        state = state,
+                        onBack = { if (navController.currentBackStackEntry == entry) navController.popBackStack() },
+                        onSection = viewModel::selectSection,
+                        onMonth = viewModel::changeMonth,
+                        onPeriod = viewModel::changePeriod,
+                        onSelectCity = {
+                            if (navController.currentBackStackEntry == entry) {
+                                navController.navigate(StatisticsCityRoute) { launchSingleTop = true }
+                            }
+                        },
+                        onClearCity = { viewModel.selectCity(null) },
+                        onRetry = viewModel::retry,
+                    )
+                }
+                composable<StatisticsCityRoute> { entry ->
+                    val statisticsEntry = remember(entry) { navController.getBackStackEntry<ActivityStatisticsRoute>() }
+                    val viewModel = hiltViewModel<ActivityStatisticsViewModel>(statisticsEntry)
+                    val state = viewModel.uiState.collectAsStateWithLifecycle().value
+                    CitySelectionScreen(
+                        selectedCityId = state.cityId,
+                        onBack = { if (navController.currentBackStackEntry == entry) navController.popBackStack() },
+                        onCitySelected = { city ->
+                            if (navController.currentBackStackEntry == entry) {
+                                viewModel.selectCity(city)
                                 navController.popBackStack()
                             }
                         },
@@ -485,9 +530,6 @@ fun TonightNavigation(authSessionViewModel: AuthSessionViewModel = hiltViewModel
                 composable<ProfileRoute> {
                     if (accountState.value?.onboardingComplete == true) {
                         ProfileScreen(
-                            isLoggingOut = sessionState.value.isWorking,
-                            logoutError = sessionState.value.actionError?.let { stringResource(it.messageRes()) },
-                            onLogout = authSessionViewModel::logout,
                             onEditProfile = { profile ->
                                 navController.navigate(
                                     EditProfileRoute(
@@ -545,7 +587,17 @@ fun TonightNavigation(authSessionViewModel: AuthSessionViewModel = hiltViewModel
                         }
                         val profileState = profileViewModel.uiState.collectAsStateWithLifecycle().value
                         val currentProfile = (profileState as? ProfileUiState.Success)?.profile
+                        val deleting = profileViewModel.deleting.collectAsStateWithLifecycle().value
+                        val deleteError = profileViewModel.deleteError.collectAsStateWithLifecycle().value
                         EditProfileScreen(
+                            onLogout = authSessionViewModel::logout,
+                            onDeleteAccount = profileViewModel::deleteAccount,
+                            isAccountActionWorking = deleting || sessionState.value.isWorking,
+                            accountError = when (deleteError) {
+                                ProfileResult.Error.ActiveOrganizedActivity -> stringResource(R.string.profile_delete_active_activity)
+                                null -> sessionState.value.actionError?.let { stringResource(it.messageRes()) }
+                                else -> stringResource(R.string.profile_delete_error)
+                            },
                             name = state.name,
                             cityName = state.city.name,
                             bio = state.bio,

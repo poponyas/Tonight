@@ -37,6 +37,9 @@ interface ProfileApi {
         @Body request: UpdateProfileInterestsRequestDto
     ): Response<ProfileInterestsResponseDto>
 
+    @DELETE("profile/account")
+    suspend fun deleteAccount(@Header("Authorization") authorization: String): Response<Unit>
+
     @DELETE("profile/avatar")
     suspend fun deleteAvatar(@Header("Authorization") authorization: String): Response<Unit>
 

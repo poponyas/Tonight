@@ -109,6 +109,8 @@ class SessionManager(
         }
     }
 
+    suspend fun clearDeletedAccount(): SessionResult<Unit> = serialized { discard() }
+
     suspend fun logout(): SessionResult<Unit> = serialized {
         val session = credentials ?: return@serialized discard()
         val first = repository.logout(session.accessToken)

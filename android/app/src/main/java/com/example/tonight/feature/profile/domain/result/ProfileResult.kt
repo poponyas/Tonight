@@ -14,5 +14,6 @@ sealed interface ProfileResult {
         Server,
         InvalidResponse,
         InvalidInput,
+        ActiveOrganizedActivity,
     }
 }

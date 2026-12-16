@@ -67,6 +67,7 @@ internal fun MyActivitiesScreen(
     onLoadMore: () -> Unit,
     onRetry: () -> Unit,
     onOpenFeed: () -> Unit,
+    onOpenStatistics: () -> Unit,
 ) {
     Surface(color = MaterialTheme.colorScheme.background) {
         Column(modifier = Modifier.fillMaxSize().safeDrawingPadding()) {
@@ -79,7 +80,9 @@ internal fun MyActivitiesScreen(
                     modifier = Modifier.weight(1f),
                     style = MaterialTheme.typography.headlineSmall,
                 )
-
+                TextButton(onClick = onOpenStatistics) {
+                    Text(stringResource(R.string.statistics_title))
+                }
             }
             MyActivitiesSections(state.scope, onScopeSelected)
 
