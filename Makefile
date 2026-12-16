@@ -1,7 +1,7 @@
 STEPS ?= 1
 NAME ?= init
 
-.PHONY: env-up env-down migrate-create migrate-up migrate-down seed
+.PHONY: env-up env-down migrate-create migrate-up migrate-down seed generate-chat
 
 env-up:
 	@docker compose up -d
@@ -22,3 +22,23 @@ migrate-down:
 seed:
 	@docker compose exec -T tonight-postgres \
 		sh -c 'psql -U "$$POSTGRES_USER" -d "$$POSTGRES_DB" -v ON_ERROR_STOP=1 -f /seeds/001_auth_reference_data.sql'
+
+generate-chat:
+	@mkdir -p internal/feature/chat/chatpb
+	protoc --proto_path=services/chat/proto \
+		--go_out=internal/feature/chat/chatpb \
+		--go_opt=paths=source_relative \
+		--go-grpc_out=internal/feature/chat/chatpb \
+		--go-grpc_opt=paths=source_relative \
+		chat.proto
+
+.PHONY: run
+
+run: env-up
+	go run ./cmd/tonight
+
+.PHONY: refresh-activity-stats
+
+refresh-activity-stats:
+	@docker compose exec -T tonight-postgres \
+		sh -c 'psql -U "$$POSTGRES_USER" -d "$$POSTGRES_DB" -v ON_ERROR_STOP=1 -c "CALL refresh_daily_activity_stats();"'

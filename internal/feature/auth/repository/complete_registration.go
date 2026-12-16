@@ -93,8 +93,8 @@ func (r *AuthRepository) CompleteRegistration(
 	}
 
 	const usersInsertQuery = `
-	INSERT INTO users(id, email, password_hash, created_at)
-	VALUES($1, $2, $3, $4);
+	INSERT INTO users(id, email, password_hash, created_at, role)
+	VALUES($1, $2, $3, $4, 'user');
 	`
 
 	_, err = tx.Exec(ctx, usersInsertQuery, params.UserID, attempt.Email, attempt.PasswordHash, time.Now())

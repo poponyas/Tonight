@@ -28,6 +28,10 @@ import (
 	catalog_repository "github.com/poponyas/Tonight/internal/feature/catalog/repository"
 	catalog_service "github.com/poponyas/Tonight/internal/feature/catalog/service"
 	catalog_transport "github.com/poponyas/Tonight/internal/feature/catalog/transport"
+	"github.com/poponyas/Tonight/internal/feature/chat/chatpb"
+	activity_chat_repository "github.com/poponyas/Tonight/internal/feature/chat/repository"
+	activity_chat_service "github.com/poponyas/Tonight/internal/feature/chat/service"
+	activity_chat_transport "github.com/poponyas/Tonight/internal/feature/chat/transport"
 	profile_repository "github.com/poponyas/Tonight/internal/feature/profile/repository"
 	profile_service "github.com/poponyas/Tonight/internal/feature/profile/service"
 	profile_transport "github.com/poponyas/Tonight/internal/feature/profile/transport"
@@ -123,12 +127,24 @@ func run() error {
 	if err != nil {
 		return fmt.Errorf("initialize registration service: %w", err)
 	}
+	passwordResetCtx, stopPasswordReset := context.WithCancel(context.Background())
+	passwordResetDone := make(chan struct{})
+	go func() {
+		defer close(passwordResetDone)
+		authService.RunPasswordResetSender(passwordResetCtx, logger)
+	}()
+	defer func() {
+		stopPasswordReset()
+		<-passwordResetDone
+	}()
 	authTransport := auth_transport.NewAuthHTTPTransport(authService)
 
 	apiRouter.HandleFunc("POST /auth/registration/start", authTransport.StartRegistration)
 	apiRouter.HandleFunc("POST /auth/registration/verify", authTransport.UserSendCode)
 	apiRouter.HandleFunc("POST /auth/registration/resend", authTransport.ResendCode)
 	apiRouter.HandleFunc("POST /auth/registration/complete", authTransport.CompleteRegistration)
+	apiRouter.HandleFunc("POST /auth/password-reset/start", authTransport.StartPasswordReset)
+	apiRouter.HandleFunc("POST /auth/password-reset/complete", authTransport.CompletePasswordReset)
 	apiRouter.HandleFunc("POST /auth/login", authTransport.Login)
 	apiRouter.HandleFunc("POST /auth/refresh", authTransport.RefreshToken)
 	apiRouter.Handle("POST /auth/logout", core_middlewares.Auth(authService)(http.HandlerFunc(authTransport.Logout)))
@@ -144,14 +160,6 @@ func run() error {
 	apiRouter.HandleFunc("GET /cities", catalogTransport.GetCities)
 	apiRouter.HandleFunc("GET /categories", catalogTransport.GetCategories)
 	apiRouter.HandleFunc("GET /interests", catalogTransport.GetInterests)
-
-	handler := core_middlewares.RequestID(
-		core_middlewares.Logger(logger)(
-			core_middlewares.Tracer(
-				core_middlewares.Recover(router),
-			),
-		),
-	)
 
 	// --------------------------------------------------------------------------------------------
 
@@ -183,33 +191,54 @@ func run() error {
 
 	// ------------------------------------- ACTIVITIES -------------------------------------------
 
-	recommendationAddress := os.Getenv("RECOMMENDATION_GRPC_ADDR")
-	if recommendationAddress == "" {
-		recommendationAddress = "127.0.0.1:50051"
+	grpcAddr := os.Getenv("RECOMMENDATION_GRPC_ADDR")
+	if grpcAddr == "" {
+		grpcAddr = "127.0.0.1:50051"
 	}
-	recommendationConn, err := grpc.NewClient(recommendationAddress, grpc.WithTransportCredentials(insecure.NewCredentials()))
+
+	grpcConn, err := grpc.NewClient(grpcAddr, grpc.WithTransportCredentials(insecure.NewCredentials()))
 	if err != nil {
-		return fmt.Errorf("initialize recommendation client: %w", err)
+		return fmt.Errorf("initialize chat and recommendation gRPC connection: %w", err)
 	}
-	defer recommendationConn.Close()
+	defer grpcConn.Close()
+
+	chatService := activity_chat_service.NewActivityChatService(
+		activity_chat_repository.NewActivityChatRepository(pool),
+		chatpb.NewChatServiceClient(grpcConn),
+	)
+	chatTransport := activity_chat_transport.NewHTTPActivityChatTransport(chatService, authService)
+	apiRouter.Handle("GET /activities/{activity_id}/chat/messages", core_middlewares.Auth(authService)(http.HandlerFunc(chatTransport.GetHistory)))
+	apiRouter.Handle("GET /activities/{activity_id}/chat/ws", core_middlewares.Auth(authService)(http.HandlerFunc(chatTransport.Connect)))
 
 	activitiesRepo := activities_repository.NewActivitiesRepository(pool)
 	recommendations := activities_service.NewRecommendationService(
 		activitiesRepo,
-		recommendationpb.NewRecommendationServiceClient(recommendationConn),
+		recommendationpb.NewRecommendationServiceClient(grpcConn),
 	)
 	apiRouter.Handle("GET /activities/recommended", core_middlewares.Auth(authService)(activities_transport.RecommendationsHandler(recommendations)))
 
-	activitesTransport := activities_transport.NewHTTPActivitiesTransport(
-		activities_service.NewActivitiesService(
-			activitiesRepo,
-			s3Client,
-		),
-	)
+	activitiesService := activities_service.NewActivitiesService(activitiesRepo, s3Client)
+	statisticsCtx, stopStatistics := context.WithCancel(ctx)
+	statisticsDone := make(chan struct{})
+	go func() {
+		defer close(statisticsDone)
+		activitiesService.RunStatisticsRefresh(statisticsCtx, logger)
+	}()
+	defer func() {
+		stopStatistics()
+		<-statisticsDone
+	}()
+	activitesTransport := activities_transport.NewHTTPActivitiesTransport(activitiesService)
+
+	apiRouter.Handle("GET /admin/statistics", core_middlewares.Auth(authService)(core_middlewares.RequireAdmin(http.HandlerFunc(activitesTransport.AppStatistics))))
+	apiRouter.Handle("GET /admin/statistics/waitlist", core_middlewares.Auth(authService)(core_middlewares.RequireAdmin(http.HandlerFunc(activitesTransport.WaitlistStatistics))))
 
 	apiRouter.Handle("POST /activities", core_middlewares.Auth(authService)(http.HandlerFunc(activitesTransport.CreateActivity)))
 	apiRouter.Handle("GET /activities", core_middlewares.Auth(authService)(http.HandlerFunc(activitesTransport.GetActivities)))
+	apiRouter.Handle("GET /activities/available", core_middlewares.Auth(authService)(http.HandlerFunc(activitesTransport.GetFutureActivities)))
+	apiRouter.Handle("GET /activities/statistics/categories", core_middlewares.Auth(authService)(http.HandlerFunc(activitesTransport.RelevanceOfCategoriesByCity)))
 	apiRouter.Handle("GET /activities/me", core_middlewares.Auth(authService)(http.HandlerFunc(activitesTransport.GetMyActivities)))
+	apiRouter.Handle("GET /activities/me/statistics", core_middlewares.Auth(authService)(http.HandlerFunc(activitesTransport.MyStatistics)))
 	apiRouter.Handle("GET /activities/{activity_id}", core_middlewares.Auth(authService)(http.HandlerFunc(activitesTransport.GetActivity)))
 	apiRouter.Handle("GET /activities/{activity_id}/participants", core_middlewares.Auth(authService)(http.HandlerFunc(activitesTransport.GetParticipants)))
 	apiRouter.Handle("PATCH /activities/{activity_id}", core_middlewares.Auth(authService)(http.HandlerFunc(activitesTransport.PatchActivity)))
@@ -219,6 +248,13 @@ func run() error {
 
 	// --------------------------------------------------------------------------------------------
 
+	handler := core_middlewares.RequestID(
+		core_middlewares.Logger(logger)(
+			core_middlewares.Tracer(
+				core_middlewares.Recover(router),
+			),
+		),
+	)
 	server := &http.Server{
 		Addr:              address,
 		Handler:           handler,

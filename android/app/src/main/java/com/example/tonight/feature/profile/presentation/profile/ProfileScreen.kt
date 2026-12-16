@@ -54,16 +54,32 @@ import java.util.UUID
 fun ProfileScreen(
     onEditProfile: (Profile) -> Unit,
     onEditInterests: () -> Unit,
+    isLoggingOut: Boolean,
+    logoutError: String?,
+    onLogout: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: ProfileViewModel = hiltViewModel(),
 ) {
     val uiState = viewModel.uiState.collectAsStateWithLifecycle()
-    ProfileContent(
-        state = uiState.value,
-        onEditProfile = onEditProfile,
-        onEditInterests = onEditInterests,
-        modifier = modifier,
-    )
+    Column(modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+        ProfileContent(
+            state = uiState.value,
+            onEditProfile = onEditProfile,
+            onEditInterests = onEditInterests,
+            modifier = Modifier.weight(1f),
+        )
+        logoutError?.let {
+            Text(
+                text = it,
+                modifier = Modifier.padding(horizontal = 16.dp),
+                color = MaterialTheme.colorScheme.error,
+                textAlign = TextAlign.Center,
+            )
+        }
+        TextButton(onClick = onLogout, enabled = !isLoggingOut) {
+            Text(stringResource(if (isLoggingOut) R.string.auth_logout_wait else R.string.auth_logout_action))
+        }
+    }
 }
 
 @Composable
@@ -121,6 +137,7 @@ fun ProfileInfo(
     bio: String?,
     modifier: Modifier = Modifier,
     avatarUrl: String? = null,
+    showEmptyBio: Boolean = true,
 ) {
     val colors = MaterialTheme.colorScheme
     val typography = MaterialTheme.typography
@@ -165,7 +182,7 @@ fun ProfileInfo(
                 )
             }
         }
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (showEmptyBio || !bio.isNullOrBlank()) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
                 text = stringResource(R.string.profile_about_title),
                 style = typography.headlineSmall.copy(
@@ -190,7 +207,7 @@ fun ProfileInfo(
 @Composable
 fun ProfileInterests(
     interests: List<Interest>,
-    onEditInterests: () -> Unit,
+    onEditInterests: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     val colors = MaterialTheme.colorScheme
@@ -212,7 +229,7 @@ fun ProfileInterests(
                     lineHeight = 24.sp,
                 ),
             )
-            TextButton(onClick = onEditInterests) {
+            if (onEditInterests != null) TextButton(onClick = onEditInterests) {
                 Text(
                     text = stringResource(R.string.profile_interests_edit),
                     style = typography.labelMedium,

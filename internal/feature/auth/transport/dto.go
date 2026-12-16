@@ -30,3 +30,17 @@ type ResendCodeInput struct {
 type RefreshTokenInput struct {
 	RefreshToken string `json:"refresh_token"`
 }
+
+type PasswordResetStartInput struct {
+	Email string `json:"email"`
+}
+
+type PasswordResetStartOutput struct {
+	Message string `json:"message"`
+}
+
+type PasswordResetCompleteInput struct {
+	Email       string `json:"email"`
+	Code        string `json:"code"`
+	NewPassword string `json:"new_password"`
+}

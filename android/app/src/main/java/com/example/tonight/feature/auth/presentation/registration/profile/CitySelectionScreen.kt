@@ -99,7 +99,7 @@ private fun CitySelectionContent(
                     onBack = onBack,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(start = 16.dp, top = 16.dp, end = 16.dp),
+                        .padding(horizontal = 16.dp),
                 )
                 Column(modifier = Modifier
                     .fillMaxSize()

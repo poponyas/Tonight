@@ -10,3 +10,5 @@
 out/logs/
 /services/chat/build/
 /services/chat/generated/
+docs/
+.vscode/

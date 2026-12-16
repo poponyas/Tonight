@@ -61,7 +61,10 @@ func (s *AuthService) Login(
 
 	timeToSaveRefreshToken := time.Now().UTC()
 	refreshTokenExpiresAt := timeToSaveRefreshToken.Add(refreshTokenTTL)
-	if err := s.authRepository.SaveSession(ctx, sessionID, user.ID, refreshTokenHash, timeToSaveRefreshToken, refreshTokenExpiresAt); err != nil {
+	if err := s.authRepository.SaveSession(ctx, sessionID, user.ID, refreshTokenHash, user.PasswordHash, timeToSaveRefreshToken, refreshTokenExpiresAt); err != nil {
+		if errors.Is(err, core_errors.ErrUnauthorized) {
+			return LoginResult{}, core_errors.ErrInvalidCredentials
+		}
 		return LoginResult{}, fmt.Errorf("save session: %w", err)
 	}
 

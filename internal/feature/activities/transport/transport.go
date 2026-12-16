@@ -13,6 +13,28 @@ type HTTPActivitiesTransport struct {
 }
 
 type ActivitiesService interface {
+	WaitlistStatistics(
+		ctx context.Context,
+		filter domain.WaitlistStatisticsFilter,
+	) ([]domain.WaitlistWeekStatistics, error)
+
+	AppStatistics(
+		ctx context.Context,
+		filter domain.AppStatisticsFilter,
+	) (domain.AppStatistics, error)
+
+	MyStatistics(
+		ctx context.Context,
+		userID uuid.UUID,
+		year int64,
+		month int64,
+	) (domain.MyActivityStatistics, error)
+
+	RelevanceOfCategoriesByCity(
+		ctx context.Context,
+		filter domain.CategoryCityStatisticsFilter,
+	) ([]domain.CategoryCityStatistics, error)
+
 	GetParticipants(
 		ctx context.Context,
 		activityID int64,
@@ -23,6 +45,12 @@ type ActivitiesService interface {
 	GetActivities(
 		ctx context.Context,
 		filter domain.ActivitiesFilter,
+	) (domain.ActivitiesPage, error)
+
+	GetFutureActivities(
+		ctx context.Context,
+		userID uuid.UUID,
+		filter domain.FutureActivitiesFilter,
 	) (domain.ActivitiesPage, error)
 
 	GetMyActivities(

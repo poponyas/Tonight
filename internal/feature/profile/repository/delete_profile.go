@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/poponyas/Tonight/internal/core/domain"
 	core_errors "github.com/poponyas/Tonight/internal/core/errors"
+	core_postgres_pool "github.com/poponyas/Tonight/internal/core/repository/postgres"
 	activities_repository "github.com/poponyas/Tonight/internal/feature/activities/repository"
 )
 
@@ -32,6 +33,9 @@ func (r *ProfileRepository) DeleteProfile(
 		defer rollbackCancel()
 		_ = tx.Rollback(rollbackCtx)
 	}()
+	if err := core_postgres_pool.SetAuditActor(ctx, tx, userID); err != nil {
+		return nil, err
+	}
 
 	var email string
 	if err := tx.QueryRow(ctx, `SELECT email FROM users WHERE id=$1 AND deleted_at IS NULL FOR UPDATE`, userID).Scan(&email); err != nil {

@@ -49,6 +49,12 @@ type AuthService interface {
 		registrationToken string,
 	) error
 
+	StartPasswordReset(
+		ctx context.Context,
+		email string,
+	) error
+	CompletePasswordReset(ctx context.Context, email, code, newPassword string) error
+
 	RefreshToken(
 		ctx context.Context,
 		refreshToken string,

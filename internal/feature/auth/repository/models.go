@@ -21,6 +21,17 @@ type RegistrationAttemptModel struct {
 	ExpiresAt          time.Time
 }
 
+type PasswordResetAttemptModel struct {
+	ID                 uuid.UUID
+	UserID             uuid.UUID
+	CodeHash           string
+	FailedCodeAttempts int
+	CreatedAt          time.Time
+	ExpiresAt          time.Time
+	LastCodeSentAt     *time.Time
+	UsedAt             *time.Time
+}
+
 type CompleteRegistrationParams struct {
 	UserID                uuid.UUID
 	SessionID             uuid.UUID
@@ -37,6 +48,7 @@ type UserModel struct {
 	UserID       uuid.UUID `db:"id"`
 	Email        string
 	PasswordHash string
+	Role         domain.UserRole
 	CreatedAt    time.Time
 	DeletedAt    *time.Time
 }
@@ -55,6 +67,7 @@ func userModelToDomainUser(userModel UserModel) domain.User {
 		ID:           userModel.UserID,
 		Email:        userModel.Email,
 		PasswordHash: userModel.PasswordHash,
+		Role:         userModel.Role,
 		CreatedAt:    userModel.CreatedAt,
 		DeletedAt:    userModel.DeletedAt,
 	}

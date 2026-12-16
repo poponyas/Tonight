@@ -11,9 +11,8 @@ class GetProfileUseCase @Inject constructor(
 ) {
 
     suspend operator fun invoke(): ProfileResult {
-        val accessToken = sessionManager.currentAccessToken()
-            ?: return ProfileResult.Error.Unauthorized
-
-        return repository.getProfile(accessToken)
+        return sessionManager.requestWithAccessToken(ProfileResult.Error.Unauthorized) { accessToken ->
+            repository.getProfile(accessToken)
+        }
     }
 }
