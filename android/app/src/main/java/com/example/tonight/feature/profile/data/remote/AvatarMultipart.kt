@@ -2,6 +2,9 @@ package com.example.tonight.feature.profile.data.remote
 
 import android.content.ContentResolver
 import android.net.Uri
+import android.graphics.Bitmap
+import android.graphics.ImageDecoder
+import android.os.Build
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
@@ -10,6 +13,7 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 
+private const val MAX_AVATAR_DIMENSION = 1024
 private const val MAX_AVATAR_BYTES = 5 * 1024 * 1024
 
 internal class AvatarTooLargeException : IllegalArgumentException("Avatar must be at most 5 MiB")
@@ -18,6 +22,32 @@ internal suspend fun createAvatarPart(
     resolver: ContentResolver,
     uri: Uri,
 ): MultipartBody.Part = withContext(Dispatchers.IO) {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+        val bitmap = ImageDecoder.decodeBitmap(ImageDecoder.createSource(resolver, uri)) { decoder, info, _ ->
+            val edge = maxOf(info.size.width, info.size.height)
+            if (edge > MAX_AVATAR_DIMENSION) {
+                val scale = MAX_AVATAR_DIMENSION.toDouble() / edge
+                decoder.setTargetSize(
+                    (info.size.width * scale).toInt().coerceAtLeast(1),
+                    (info.size.height * scale).toInt().coerceAtLeast(1),
+                )
+            }
+            decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+        }
+        try {
+            val output = ByteArrayOutputStream()
+            require(bitmap.compress(Bitmap.CompressFormat.PNG, 100, output)) { "Could not encode avatar" }
+            if (output.size() > MAX_AVATAR_BYTES) throw AvatarTooLargeException()
+            return@withContext MultipartBody.Part.createFormData(
+                "file",
+                "avatar.png",
+                output.toByteArray().toRequestBody("image/png".toMediaTypeOrNull()),
+            )
+        } finally {
+            bitmap.recycle()
+        }
+    }
+
     val input = resolver.openInputStream(uri)
         ?: throw IOException("Could not open selected image")
 

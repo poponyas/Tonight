@@ -14,7 +14,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalConfiguration
+import java.util.Locale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.text
@@ -67,10 +67,10 @@ internal fun ActivityCard(
 }
 
 @Composable
-internal fun activityStartLabel(startsAt: OffsetDateTime): String {
-    val locale = LocalConfiguration.current.locales[0]
+internal fun activityStartLabel(startsAt: OffsetDateTime, zone: ZoneId = ZoneId.systemDefault()): String {
+    val locale = Locale.forLanguageTag("ru-RU")
     val datePattern = stringResource(R.string.activity_card_start_format)
-    return startsAt.atZoneSameInstant(ZoneId.systemDefault())
+    return startsAt.atZoneSameInstant(zone)
         .format(DateTimeFormatter.ofPattern(datePattern, locale))
 }
 

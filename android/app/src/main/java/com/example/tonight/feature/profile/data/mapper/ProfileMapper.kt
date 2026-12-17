@@ -10,7 +10,7 @@ fun ProfileDto.toEntity(): Profile {
     return Profile(
         userId = UUID.fromString(this.userId),
         displayName = this.displayName,
-        city = City(id = city.id, name = city.name, regionName = city.regionName),
+        city = City(id = city.id, name = city.name, regionName = city.regionName, timeZone = city.timeZone),
         bio = this.bio,
         interests = this.interests.toInterests(),
         avatarUrl = this.avatarUrl

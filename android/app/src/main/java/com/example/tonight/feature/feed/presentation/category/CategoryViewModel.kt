@@ -1,6 +1,8 @@
 package com.example.tonight.feature.feed.presentation.category
 
 import androidx.lifecycle.SavedStateHandle
+import com.example.tonight.feature.auth.domain.model.City
+import com.example.tonight.feature.auth.domain.model.zoneId
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
@@ -75,7 +77,9 @@ internal class CategoryViewModel @Inject constructor(
         val state = _uiState.value
         _uiState.value = state.copy(
             items = emptyList(),
-            query = state.filters.toQuery(route.cityId, state.searchText),
+            query = state.filters.toQuery(
+                route.cityId, state.searchText, zone = City(route.cityId, route.cityName, "", route.cityTimeZone).zoneId(),
+            ),
             nextOffset = 0,
             isLoading = false,
             hasError = false,

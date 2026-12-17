@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.IOException
 import java.time.Instant
 import java.util.UUID
@@ -122,22 +123,20 @@ class SessionManager(
 
     suspend fun logout(): SessionResult<Unit> = serialized {
         val session = credentials ?: return@serialized discard()
-        val first = repository.logout(session.accessToken)
-        when (first) {
-            is Success -> discard()
-            Error.Unauthorized -> when (val renewed = rotate(session)) {
-                is Success -> when (val retry = repository.logout(renewed.value.accessToken)) {
-                    is Success -> discard()
-                    is Error -> retry
+        try {
+            withTimeoutOrNull(5_000) {
+                if (repository.logout(session.accessToken) == Error.Unauthorized) {
+                    val renewed = rotate(session)
+                    if (renewed is Success) repository.logout(renewed.value.accessToken)
                 }
-
-                Error.Unauthorized -> discard()
-                is Error -> renewed
             }
-
-            is Error -> first
+        } finally {
+            discard()
         }
+        Success(Unit)
     }
+
+    suspend fun clearLocalSession(): SessionResult<Unit> = serialized { discard() }
 
     suspend fun finishOnboarding(): SessionResult<Unit> = serialized {
         val account = activeAccount.value ?: return@serialized Error.Unauthorized

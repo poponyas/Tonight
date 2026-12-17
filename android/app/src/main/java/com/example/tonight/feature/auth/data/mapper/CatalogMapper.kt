@@ -13,6 +13,7 @@ internal fun List<CityDto>.toCities(): List<City> {
             id = dto.id,
             name = dto.name,
             regionName = dto.regionName,
+            timeZone = dto.timeZone,
         )
     }
 }

@@ -24,6 +24,7 @@ internal fun ProfileAvatar(
     initialStyle: TextStyle,
     modifier: Modifier = Modifier,
     initials: String = displayName.trim().take(1).uppercase(),
+    onImageError: ((String) -> Unit)? = null,
 ) {
     val colors = MaterialTheme.colorScheme
     var imageLoaded by remember(imageSource) { mutableStateOf(false) }
@@ -45,7 +46,10 @@ internal fun ProfileAvatar(
                     modifier = Modifier.fillMaxSize(),
                     contentScale = ContentScale.Crop,
                     onSuccess = { imageLoaded = true },
-                    onError = { imageLoaded = false },
+                    onError = {
+                        imageLoaded = false
+                        onImageError?.invoke(imageSource)
+                    },
                 )
             }
         }

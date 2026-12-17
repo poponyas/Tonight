@@ -10,9 +10,8 @@ class DeleteAvatarUseCase @Inject constructor(
     private val sessionManager: SessionManager,
 ) {
     suspend operator fun invoke(): ProfileResult.Error? {
-        val accessToken = sessionManager.currentAccessToken()
-            ?: return ProfileResult.Error.Unauthorized
-
-        return repository.deleteAvatar(accessToken)
+        return sessionManager.requestWithAccessToken<ProfileResult.Error?>(ProfileResult.Error.Unauthorized) {
+            repository.deleteAvatar(it)
+        }
     }
 }

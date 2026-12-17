@@ -135,7 +135,11 @@ fun TonightNavigation(authSessionViewModel: AuthSessionViewModel = hiltViewModel
     val accountState = authSessionViewModel.account.collectAsStateWithLifecycle()
     val session = sessionState.value
     if (session.isRestoring || session.restoreError != null) {
-        RestoreSessionScreen(session, onRetry = authSessionViewModel::restore)
+        RestoreSessionScreen(
+            session,
+            onRetry = authSessionViewModel::restore,
+            onClearSession = authSessionViewModel::clearLocalSession,
+        )
         return
     }
 
@@ -219,7 +223,7 @@ fun TonightNavigation(authSessionViewModel: AuthSessionViewModel = hiltViewModel
                         val feedViewModel = hiltViewModel<FeedViewModel>()
                         val feedState = feedViewModel.uiState.collectAsStateWithLifecycle().value
                         LifecycleResumeEffect(feedViewModel) {
-                            feedViewModel.loadRecommendations()
+                            feedViewModel.refreshRecommendationsIfStale()
                             onPauseOrDispose { }
                         }
                         FeedScreen(
@@ -252,6 +256,7 @@ fun TonightNavigation(authSessionViewModel: AuthSessionViewModel = hiltViewModel
                                             categoryName = category.name,
                                             cityName = city.name,
                                             cityId = query.cityId,
+                                            cityTimeZone = city.timeZone,
                                             search = query.search,
                                             interestId = query.interestId?.toString(),
                                             sort = query.sort,
@@ -636,7 +641,7 @@ fun TonightNavigation(authSessionViewModel: AuthSessionViewModel = hiltViewModel
                                 }
                             },
                             onSave = { viewModel.processCommand(EditProfileCommand.Save(currentProfile)) },
-                            isSaveEnabled = state.isSaveEnabled,
+                            isSaveEnabled = viewModel.canSave(state),
                             isSaving = state.isSaving,
                             saveError = state.saveError,
                             photoUri = state.selectedPhotoUri,

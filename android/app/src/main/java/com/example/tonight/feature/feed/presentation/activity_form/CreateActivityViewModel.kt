@@ -3,6 +3,7 @@ package com.example.tonight.feature.feed.presentation.activity_form
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.tonight.feature.auth.domain.result.CatalogResult
+import com.example.tonight.feature.auth.domain.usecase.GetCitiesUseCase
 import com.example.tonight.feature.auth.domain.usecase.GetCategoriesUseCase
 import com.example.tonight.feature.auth.domain.usecase.GetInterestsUseCase
 import com.example.tonight.feature.feed.domain.result.ActivityResult
@@ -26,6 +27,7 @@ internal class CreateActivityViewModel @Inject constructor(
     private val getCategoriesUseCase: GetCategoriesUseCase,
     private val getInterestsUseCase: GetInterestsUseCase,
     private val createActivityUseCase: CreateActivityUseCase,
+    private val getCitiesUseCase: GetCitiesUseCase,
     private val catalogUpdates: ActivityCatalogUpdates,
 ) : ViewModel() {
 
@@ -63,11 +65,12 @@ internal class CreateActivityViewModel @Inject constructor(
         _uiState.update { it.copy(isLoadingCity = true, hasCityError = false) }
         cityJob = viewModelScope.launch {
             val result = getProfileUseCase()
+            val profileCity = (result as? ProfileResult.Success)?.profile?.city?.let { getCitiesUseCase.withTimeZone(it) }
             ensureActive()
             _uiState.update { current ->
                 when (result) {
                     is ProfileResult.Success -> current.copy(
-                        draft = current.draft.copy(city = current.draft.city ?: result.profile.city),
+                        draft = current.draft.copy(city = current.draft.city ?: profileCity),
                         isLoadingCity = false,
                         fieldErrors = current.fieldErrors - ActivityFormField.City,
                     )

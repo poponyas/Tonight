@@ -1,10 +1,13 @@
 package com.example.tonight.feature.feed.presentation.feed
 
+import android.os.SystemClock
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.tonight.feature.auth.domain.model.Category
 import com.example.tonight.feature.auth.domain.model.City
+import com.example.tonight.feature.auth.domain.model.zoneId
 import com.example.tonight.feature.auth.domain.result.CatalogResult
+import com.example.tonight.feature.auth.domain.usecase.GetCitiesUseCase
 import com.example.tonight.feature.auth.domain.usecase.GetCategoriesUseCase
 import com.example.tonight.feature.feed.domain.model.ActivityCatalogQuery
 import com.example.tonight.feature.feed.domain.model.ActivityListItem
@@ -28,6 +31,7 @@ import javax.inject.Inject
 import kotlin.time.Duration.Companion.milliseconds
 
 private const val SECTION_LIMIT = 5
+private const val RECOMMENDATIONS_MAX_AGE_MS = 60_000L
 
 @HiltViewModel
 class FeedViewModel @Inject constructor(
@@ -35,6 +39,7 @@ class FeedViewModel @Inject constructor(
     private val getRecommendationsUseCase: GetRecommendationsUseCase,
     private val getProfileUseCase: GetProfileUseCase,
     private val getCategoriesUseCase: GetCategoriesUseCase,
+    private val getCitiesUseCase: GetCitiesUseCase,
     catalogUpdates: ActivityCatalogUpdates,
 ) : ViewModel() {
 
@@ -42,6 +47,7 @@ class FeedViewModel @Inject constructor(
     internal val uiState = _uiState.asStateFlow()
 
     private var recommendationsJob: Job? = null
+    private var recommendationsLoadedAt: Long? = null
     private var catalogJob: Job? = null
     private val sectionJobs = mutableMapOf<Long, Job>()
     private var categories: List<Category>? = null
@@ -51,6 +57,7 @@ class FeedViewModel @Inject constructor(
         load()
         viewModelScope.launch {
             catalogUpdates.changes.collect { change ->
+                recommendationsLoadedAt = null
                 val state = _uiState.value
                 val query = state.query ?: return@collect
                 if (query.cityId != change.cityId) return@collect
@@ -62,14 +69,24 @@ class FeedViewModel @Inject constructor(
         }
     }
 
+    fun refreshRecommendationsIfStale() {
+        val loadedAt = recommendationsLoadedAt
+        if (loadedAt == null || SystemClock.elapsedRealtime() - loadedAt >= RECOMMENDATIONS_MAX_AGE_MS) {
+            loadRecommendations()
+        }
+    }
+
     fun loadRecommendations() {
-        recommendationsJob?.cancel()
+        if (_uiState.value.searchText.isNotBlank() || recommendationsJob?.isActive == true) return
         _uiState.update { it.copy(recommendations = FeedSectionContent.Loading) }
         recommendationsJob = viewModelScope.launch {
             val result = getRecommendationsUseCase()
             ensureActive()
             val content = when (result) {
-                is ActivityResult.Success -> FeedSectionContent.Loaded(result.data)
+                is ActivityResult.Success -> {
+                    recommendationsLoadedAt = SystemClock.elapsedRealtime()
+                    FeedSectionContent.Loaded(result.data)
+                }
                 is ActivityResult.Error -> FeedSectionContent.Error
             }
             _uiState.update { it.copy(recommendations = content) }
@@ -83,13 +100,14 @@ class FeedViewModel @Inject constructor(
     }
 
     fun onProfileCityChanged(city: City) {
-        if (!cityOverridden && city != _uiState.value.city) load(city)
+        if (!cityOverridden && city.id != _uiState.value.city?.id) load(city)
     }
 
     fun changeSearch(text: String) {
         val state = _uiState.value
         _uiState.value = state.copy(searchText = text)
         if (state.searchText.trim() != text.trim()) load(state.city, debounce = true)
+        if (text.isBlank()) refreshRecommendationsIfStale()
     }
 
     internal fun applyFilters(filters: ActivityFilters) {
@@ -130,8 +148,8 @@ class FeedViewModel @Inject constructor(
 
         catalogJob = viewModelScope.launch {
             if (debounce) delay(SEARCH_DELAY_MS.milliseconds)
-            val city = selectedCity ?: when (val result = getProfileUseCase()) {
-                is ProfileResult.Success -> result.profile.city
+            val city = selectedCity?.let { getCitiesUseCase.withTimeZone(it) } ?: when (val result = getProfileUseCase()) {
+                is ProfileResult.Success -> getCitiesUseCase.withTimeZone(result.profile.city)
                 is ProfileResult.Error -> {
                     ensureActive()
                     _uiState.update { it.copy(isLoading = false, hasCatalogError = true) }
@@ -152,7 +170,7 @@ class FeedViewModel @Inject constructor(
             ensureActive()
             categories = activeCategories
             val state = _uiState.value
-            val query = state.filters.toQuery(city.id, state.searchText)
+            val query = state.filters.toQuery(city.id, state.searchText, zone = city.zoneId())
             val interestCategoryId = state.filters.interest?.categoryId
             val sections =
                 activeCategories.filter { interestCategoryId == null || it.id == interestCategoryId }

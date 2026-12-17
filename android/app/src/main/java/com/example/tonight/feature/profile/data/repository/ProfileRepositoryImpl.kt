@@ -5,7 +5,10 @@ import android.net.Uri
 import com.example.tonight.feature.auth.data.mapper.toInterests
 import com.example.tonight.feature.profile.data.mapper.toEntity
 import com.example.tonight.feature.profile.data.remote.AvatarTooLargeException
-import com.example.tonight.feature.profile.data.remote.PatchProfileRequestDto
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import com.example.tonight.feature.profile.data.remote.ProfileApi
 import com.example.tonight.feature.profile.data.remote.ProfileDto
 import com.example.tonight.feature.profile.data.remote.UpdateProfileInterestsRequestDto
@@ -42,13 +45,18 @@ class ProfileRepositoryImpl @Inject constructor(
 
     override suspend fun patchProfile(
         accessToken: String,
-        displayName: String,
-        cityId: Long,
+        displayName: String?,
+        cityId: Long?,
         bio: String?,
+        bioChanged: Boolean,
     ): ProfileResult = requestProfile {
         profileApi.patchProfile(
             authorization = "Bearer $accessToken",
-            request = PatchProfileRequestDto(displayName = displayName, cityId = cityId, bio = bio),
+            request = buildJsonObject {
+                displayName?.let { put("display_name", it) }
+                cityId?.let { put("city_id", it) }
+                if (bioChanged) put("bio", bio?.let { JsonPrimitive(it) } ?: JsonNull)
+            },
         )
     }
 

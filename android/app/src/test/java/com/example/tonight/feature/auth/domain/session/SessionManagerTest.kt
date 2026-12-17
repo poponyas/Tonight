@@ -19,6 +19,7 @@ class SessionManagerTest {
     private val renewed = session("new", Instant.now().plusSeconds(900))
     private var refresh: suspend () -> SessionResult<AuthSession> = { SessionResult.Success(renewed) }
     private var refreshCalls = 0
+    private var logoutResult: SessionResult<Unit> = SessionResult.Success(Unit)
 
     private val store = object : AuthSessionStore {
         var saved: AuthSession? = null
@@ -48,7 +49,7 @@ class SessionManagerTest {
                 error("Unexpected session check")
 
             override suspend fun logout(accessToken: String): SessionResult<Unit> =
-                error("Unexpected logout")
+                logoutResult
         },
         store = store,
         onboarding = object : OnboardingProgressStore {
@@ -56,6 +57,16 @@ class SessionManagerTest {
             override suspend fun markComplete(userId: UUID) = Unit
         },
     )
+
+    @Test
+    fun clearsLocalSessionWhenLogoutRequestCannotReachServer() = runTest {
+        manager.establish(session("old", Instant.now().plusSeconds(900)))
+        logoutResult = SessionResult.Error.Connection
+
+        assertEquals(SessionResult.Success(Unit), manager.logout())
+        assertNull(manager.account.value)
+        assertNull(store.saved)
+    }
 
     @Test
     fun returnsValidTokenWithoutRefreshing() = runTest {
