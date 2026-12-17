@@ -1,5 +1,7 @@
 package com.example.tonight.feature.feed.presentation.activity_form
 
+import com.example.tonight.ui.components.ScreenTitle
+import com.example.tonight.ui.components.ScreenBackButton
 import androidx.annotation.StringRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -20,7 +22,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBackIos
 import androidx.compose.material.icons.automirrored.filled.ArrowForwardIos
 import androidx.compose.material.icons.outlined.CalendarToday
 import androidx.compose.material.icons.outlined.LocationOn
@@ -32,7 +33,6 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -286,10 +286,8 @@ internal fun ActivityFormScreen(
 @Composable
 internal fun ActivityFormHeader(@StringRes title: Int, onBack: () -> Unit, enabled: Boolean = true) {
     Row(modifier = Modifier.padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-        IconButton(onClick = onBack, enabled = enabled) {
-            Icon(Icons.AutoMirrored.Filled.ArrowBackIos, stringResource(R.string.auth_code_back))
-        }
-        Text(stringResource(title), style = MaterialTheme.typography.headlineSmall)
+        ScreenBackButton(onBack = onBack, enabled = enabled)
+        ScreenTitle(stringResource(title))
     }
 }
 

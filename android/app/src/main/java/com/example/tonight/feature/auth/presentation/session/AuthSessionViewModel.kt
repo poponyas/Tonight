@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.util.UUID
 import javax.inject.Inject
 
 @HiltViewModel
@@ -41,6 +42,8 @@ class AuthSessionViewModel @Inject constructor(
             )
         }
     }
+
+    suspend fun hasAdminAccess(userId: UUID): Boolean = manageSession.hasAdminAccess(userId)
 
     fun logout() = runSessionAction {
         manageSession.logout()

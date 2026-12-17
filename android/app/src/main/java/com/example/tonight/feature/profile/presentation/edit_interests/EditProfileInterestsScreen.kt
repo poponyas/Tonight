@@ -1,5 +1,6 @@
 package com.example.tonight.feature.profile.presentation.edit_interests
 
+import com.example.tonight.ui.components.ScreenTitle
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -85,9 +86,8 @@ internal fun EditProfileInterestsScreen(
                 .verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Text(
+            ScreenTitle(
                 text = stringResource(R.string.edit_profile_interests_title),
-                style = MaterialTheme.typography.headlineSmall,
             )
             if (interestsOutsideCatalog.isNotEmpty()) {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {

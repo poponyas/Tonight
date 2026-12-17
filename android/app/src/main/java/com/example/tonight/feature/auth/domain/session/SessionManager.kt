@@ -1,6 +1,7 @@
 package com.example.tonight.feature.auth.domain.session
 
 import com.example.tonight.feature.auth.domain.model.AuthSession
+import com.example.tonight.feature.auth.domain.model.CurrentSession
 import com.example.tonight.feature.auth.domain.repository.SessionRepository
 import com.example.tonight.feature.auth.domain.result.SessionResult
 import com.example.tonight.feature.auth.domain.result.SessionResult.Error
@@ -47,6 +48,14 @@ class SessionManager(
         } ?: return result
 
         return request(updated.accessToken)
+    }
+
+    suspend fun hasAdminAccess(userId: UUID): Boolean {
+        val result = requestWithAccessToken<SessionResult<CurrentSession>>(
+            unauthorized = Error.Unauthorized,
+            request = repository::currentSession,
+        )
+        return result is Success && result.value.userId == userId && result.value.isAdmin
     }
 
     private suspend fun sessionForRequest(): AuthSession? = mutex.withLock {

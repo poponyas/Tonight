@@ -1,5 +1,7 @@
 package com.example.tonight.feature.chat.presentation
 
+import com.example.tonight.ui.components.ScreenTitle
+import com.example.tonight.ui.components.ScreenBackButton
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,14 +19,12 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBackIos
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.automirrored.outlined.Chat
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -80,15 +80,13 @@ internal fun ActivityChatScreen(
     Surface(color = colors.background) {
         Column(Modifier.fillMaxSize().safeDrawingPadding()) {
             Row(
-                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                IconButton(onClick = onBack) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBackIos, stringResource(R.string.auth_code_back))
-                }
+                ScreenBackButton(onBack = onBack, modifier = Modifier.align(Alignment.Top))
                 Column(Modifier.weight(1f)) {
-                    Text(stringResource(R.string.activity_chat_title), style = MaterialTheme.typography.titleLarge)
+                    ScreenTitle(stringResource(R.string.activity_chat_title))
                     Text(
                         title,
                         style = MaterialTheme.typography.bodyMedium,

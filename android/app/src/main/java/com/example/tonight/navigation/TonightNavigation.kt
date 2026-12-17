@@ -19,6 +19,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -26,7 +27,9 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavDestination.Companion.hierarchy
@@ -89,7 +92,7 @@ private data object Feed
 private data object MyActivitiesRoute
 
 @Serializable
-private data object ActivityStatisticsRoute
+private data class ActivityStatisticsRoute(val admin: Boolean = false)
 
 @Serializable
 private data object StatisticsCityRoute
@@ -202,8 +205,17 @@ fun TonightNavigation(authSessionViewModel: AuthSessionViewModel = hiltViewModel
                 }
             }
             navigation<MainGraph>(startDestination = Feed) {
-                composable<Feed> {
-                    if (accountState.value?.onboardingComplete == true) {
+                composable<Feed> { entry ->
+                    val feedAccount = accountState.value
+                    if (feedAccount?.onboardingComplete == true) {
+                        val userId = feedAccount.userId
+                        val canOpenAdmin = remember(userId) { mutableStateOf(false) }
+                        LaunchedEffect(entry, userId) {
+                            entry.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                                canOpenAdmin.value = false
+                                canOpenAdmin.value = authSessionViewModel.hasAdminAccess(userId)
+                            }
+                        }
                         val feedViewModel = hiltViewModel<FeedViewModel>()
                         val feedState = feedViewModel.uiState.collectAsStateWithLifecycle().value
                         LifecycleResumeEffect(feedViewModel) {
@@ -215,6 +227,13 @@ fun TonightNavigation(authSessionViewModel: AuthSessionViewModel = hiltViewModel
                             onRetry = feedViewModel::retry,
                             onRetrySection = feedViewModel::retrySection,
                             onRetryRecommendations = feedViewModel::loadRecommendations,
+                            onOpenAdminStatistics = if (canOpenAdmin.value) {
+                                {
+                                    navController.navigate(ActivityStatisticsRoute(admin = true)) { launchSingleTop = true }
+                                }
+                            } else {
+                                null
+                            },
                             onCreateActivity = {
                                 navController.navigate(CreateActivityRoute) { launchSingleTop = true }
                             },
@@ -317,7 +336,7 @@ fun TonightNavigation(authSessionViewModel: AuthSessionViewModel = hiltViewModel
                             onRetry = viewModel::retry,
                             onOpenFeed = { navController.popBackStack<Feed>(inclusive = false) },
                             onOpenStatistics = {
-                                navController.navigate(ActivityStatisticsRoute) { launchSingleTop = true }
+                                navController.navigate(ActivityStatisticsRoute()) { launchSingleTop = true }
                             },
                         )
                     }

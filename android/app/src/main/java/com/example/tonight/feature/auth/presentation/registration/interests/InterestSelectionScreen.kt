@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -73,8 +72,7 @@ private fun InterestSelectionContent(
         Box(contentAlignment = Alignment.TopCenter) {
             Column(
                 modifier = Modifier
-                    .statusBarsPadding()
-                    .widthIn(max = 440.dp)
+                    .safeDrawingPadding()
                     .fillMaxSize(),
             ) {
                 AuthBackButton(
@@ -85,8 +83,9 @@ private fun InterestSelectionContent(
                 )
                 Column(
                     modifier = Modifier
+                        .align(Alignment.CenterHorizontally)
+                        .widthIn(max = 440.dp)
                         .weight(1f)
-                        .safeDrawingPadding()
                         .padding(horizontal = 24.dp),
                 ) {
                     Column(

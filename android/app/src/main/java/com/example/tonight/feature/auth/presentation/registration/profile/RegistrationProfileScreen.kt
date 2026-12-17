@@ -82,7 +82,6 @@ private fun RegistrationProfileContent(
         ) {
             Column(
                 modifier = Modifier
-                    .widthIn(max = 440.dp)
                     .fillMaxSize()
             ) {
                 AuthBackButton(
@@ -94,6 +93,8 @@ private fun RegistrationProfileContent(
 
                 Column(
                     modifier = Modifier
+                        .align(Alignment.CenterHorizontally)
+                        .widthIn(max = 440.dp)
                         .weight(1f)
                         .fillMaxWidth()
                         .verticalScroll(rememberScrollState())

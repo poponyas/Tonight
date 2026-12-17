@@ -1,5 +1,6 @@
 package com.example.tonight.feature.auth.presentation.registration
 
+import com.example.tonight.ui.components.ScreenTitle
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.MaterialTheme
@@ -15,9 +16,8 @@ internal fun RegistrationStepHeader(
     modifier: Modifier = Modifier
 ) {
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(
+        ScreenTitle(
             text = title,
-            style = MaterialTheme.typography.headlineSmall,
         )
         Text(
             text = description,

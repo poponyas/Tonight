@@ -25,4 +25,26 @@
     <string name="statistics_confirmed">Подтверждённые участия</string>
     <string name="statistics_waitlisted">В очереди</string>
     <string name="statistics_occupancy">Заполнение</string>
+    <string name="statistics_admin_title">Статистика приложения</string>
+    <string name="statistics_admin_summary">Сводка</string>
+    <string name="statistics_admin_waitlist">Очередь</string>
+    <string name="statistics_admin_accounts">Аккаунты за период</string>
+    <string name="statistics_admin_new_accounts">Зарегистрировано</string>
+    <string name="statistics_admin_deleted_accounts">Удалено</string>
+    <string name="statistics_admin_created_activities">Встречи, созданные за период</string>
+    <string name="statistics_admin_created_total">Всего</string>
+    <string name="statistics_admin_planned">Запланированы</string>
+    <string name="statistics_admin_ongoing">Идут сейчас</string>
+    <string name="statistics_admin_completed">Завершились</string>
+    <string name="statistics_admin_cancelled">Отменены</string>
+    <string name="statistics_admin_week">Неделя с %1$s</string>
+    <string name="statistics_admin_waitlisted">Вступлений в очередь</string>
+    <string name="statistics_admin_promoted">Получили место</string>
+    <string name="statistics_admin_cancelled_waiting">Отменены до подтверждения</string>
+    <string name="statistics_admin_still_waiting">Ещё ожидают</string>
+    <string name="statistics_admin_conversion">Доля получивших место</string>
+    <string name="statistics_admin_avg_wait">Среднее ожидание, с</string>
+    <string name="statistics_admin_conversion_change">Изменение доли за неделю, п. п.</string>
+    <string name="statistics_admin_no_value">—</string>
+    <string name="statistics_admin_waitlist_empty">За выбранный период нет данных по очереди</string>
 </resources>

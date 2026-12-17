@@ -1,5 +1,7 @@
 package com.example.tonight.feature.feed.presentation.feed
 
+import com.example.tonight.ui.components.ScreenTitle
+import com.example.tonight.ui.components.ScreenBackButton
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -20,7 +22,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBackIos
 import androidx.compose.material.icons.automirrored.outlined.Chat
 import androidx.compose.material.icons.outlined.CalendarToday
 import androidx.compose.material.icons.outlined.LocationOn
@@ -95,12 +96,7 @@ internal fun ActivityDetailsScreen(
 
     Column(modifier = Modifier.fillMaxSize().safeDrawingPadding()) {
         Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-            IconButton(onClick = onBack, enabled = !isCancelling) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.ArrowBackIos,
-                    contentDescription = stringResource(R.string.auth_code_back),
-                )
-            }
+            ScreenBackButton(onBack = onBack, enabled = !isCancelling)
             if (content != null) {
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -231,7 +227,7 @@ private fun ActivityDetailsContent(
             )
             Column {
                 Text(details.categoryName, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge)
-                Text(details.title, style = MaterialTheme.typography.headlineSmall)
+                ScreenTitle(details.title)
             }
             val lifecycleLabel = when (status) {
                 ActivityDetailsStatus.Cancelled -> R.string.activity_status_cancelled

@@ -1,5 +1,6 @@
 package com.example.tonight.feature.auth.presentation.components
 
+import com.example.tonight.ui.components.ScreenTitle
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -85,10 +86,9 @@ fun AuthCard(
                 .imePadding()
                 .verticalScroll(rememberScrollState())
         ) {
-            Text(
+            ScreenTitle(
                 text = title,
                 modifier = Modifier.fillMaxWidth(),
-                style = MaterialTheme.typography.headlineSmall,
                 textAlign = TextAlign.Center
             )
             Spacer(Modifier.height(24.dp))

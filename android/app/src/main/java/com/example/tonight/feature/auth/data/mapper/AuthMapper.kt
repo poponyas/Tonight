@@ -19,7 +19,11 @@ fun StartRegistrationResponseDto.toRegistrationAttempt(email: String): Registrat
     )
 
 fun CurrentSessionDto.toCurrentSession(): CurrentSession =
-    CurrentSession(UUID.fromString(userId), UUID.fromString(sessionId))
+    CurrentSession(
+        userId = UUID.fromString(userId),
+        sessionId = UUID.fromString(sessionId),
+        isAdmin = role == "admin",
+    )
 
 fun AuthTokensResponseDto.toSession(): AuthSession {
     require(accessToken.isNotBlank() && refreshToken.isNotBlank())
