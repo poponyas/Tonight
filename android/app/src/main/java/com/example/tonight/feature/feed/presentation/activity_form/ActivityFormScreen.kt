@@ -73,6 +73,7 @@ import com.example.tonight.feature.auth.domain.model.Category
 import com.example.tonight.feature.feed.domain.result.ActivityResult
 import com.example.tonight.feature.feed.presentation.feed.activityStartLabel
 import java.time.OffsetDateTime
+import com.example.tonight.feature.auth.domain.model.zoneId
 
 @Composable
 internal fun ActivityFormScreen(
@@ -169,7 +170,7 @@ internal fun ActivityFormScreen(
                     ActivityFormChoice(
                         label = R.string.activity_form_start,
                         leadingIcon = Icons.Outlined.CalendarToday,
-                        value = draft.startsAt?.let { activityStartLabel(it) }
+                        value = draft.startsAt?.let { activityStartLabel(it, draft.city.zoneId(it.offset)) }
                             ?: stringResource(R.string.activity_form_choose_date_time),
                         enabled = enabled,
                         onClick = {
@@ -186,7 +187,7 @@ internal fun ActivityFormScreen(
                     ActivityFormChoice(
                         label = R.string.activity_form_end,
                         leadingIcon = Icons.Outlined.CalendarToday,
-                        value = draft.endsAt?.let { activityStartLabel(it) }
+                        value = draft.endsAt?.let { activityStartLabel(it, draft.city.zoneId(it.offset)) }
                             ?: stringResource(R.string.activity_form_default_end),
                         enabled = enabled,
                         onClick = {
@@ -269,6 +270,7 @@ internal fun ActivityFormScreen(
         ActivityDateTimePicker(
             title = if (isStart) R.string.activity_form_start else R.string.activity_form_end,
             initial = initial,
+            zone = draft.city.zoneId(initial.offset),
             onDismiss = { dateField = null },
             onSelected = { selected ->
                 invalidLocalTime = selected == null

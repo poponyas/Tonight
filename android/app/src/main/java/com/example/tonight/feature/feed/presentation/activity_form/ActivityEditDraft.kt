@@ -9,7 +9,7 @@ import com.example.tonight.feature.feed.domain.model.ActivityPatch.NullableChang
 internal fun ActivityDetails.toEditDraft() = ActivityFormDraft(
     title = title,
     category = Category(id = categoryId, name = categoryName, isActive = true),
-    city = City(id = cityId, name = cityName, regionName = ""),
+    city = City(id = cityId, name = cityName, regionName = "", timeZone = startsAt.offset.id),
     locationText = locationText,
     startsAt = startsAt,
     endsAt = endsAt ?: startsAt.plusHours(2),

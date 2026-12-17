@@ -112,7 +112,9 @@ internal fun FeedScreen(
                     contentPadding = PaddingValues(vertical = 12.dp),
                     verticalArrangement = Arrangement.spacedBy(20.dp),
                 ) {
-                    item { RecommendationSection(uiState.recommendations, onRetryRecommendations, onActivityClick) }
+                    if (uiState.searchText.isBlank()) {
+                        item { RecommendationSection(uiState.recommendations, onRetryRecommendations, onActivityClick) }
+                    }
                     when {
                         uiState.isLoading -> item {
                             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }

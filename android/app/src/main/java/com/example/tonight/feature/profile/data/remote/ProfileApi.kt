@@ -1,6 +1,7 @@
 package com.example.tonight.feature.profile.data.remote
 
 import okhttp3.MultipartBody
+import kotlinx.serialization.json.JsonObject
 import retrofit2.Response
 import retrofit2.http.Body
 import retrofit2.http.DELETE
@@ -28,7 +29,7 @@ interface ProfileApi {
     @PATCH("profile")
     suspend fun patchProfile(
         @Header("Authorization") authorization: String,
-        @Body request: PatchProfileRequestDto,
+        @Body request: JsonObject,
     ): Response<ProfileDto>
 
     @PUT("profile/interests")

@@ -57,7 +57,30 @@ class ProfileViewModel @Inject constructor(
         }
     }
 
+    private var refreshedAvatar: String? = null
+
+    fun refreshAvatarLink(failedUrl: String) {
+        val current = _uiState.value as? ProfileUiState.Success ?: return
+        val avatar = failedUrl.substringBefore('?')
+        if (current.profile.avatarUrl != failedUrl || refreshedAvatar == avatar) return
+
+        refreshedAvatar = avatar
+        viewModelScope.launch {
+            val result = getProfileUseCase()
+            if (result is ProfileResult.Success) {
+                _uiState.update { state ->
+                    if (state is ProfileUiState.Success && state.profile.avatarUrl == failedUrl) {
+                        state.copy(profile = state.profile.copy(avatarUrl = result.profile.avatarUrl))
+                    } else {
+                        state
+                    }
+                }
+            }
+        }
+    }
+
     fun loadProfile() {
+        refreshedAvatar = null
         viewModelScope.launch {
             _uiState.value = ProfileUiState.Loading
 

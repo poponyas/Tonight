@@ -21,6 +21,7 @@ internal data class CategoryRoute(
     val startsTo: String? = null,
     val interestName: String? = null,
     val relativeDate: String? = null,
+    val cityTimeZone: String? = null,
 ) {
     fun toQuery() = ActivityCatalogQuery(
         cityId = cityId,

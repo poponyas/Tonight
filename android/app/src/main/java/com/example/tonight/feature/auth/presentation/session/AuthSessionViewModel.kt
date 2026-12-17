@@ -45,6 +45,14 @@ class AuthSessionViewModel @Inject constructor(
 
     suspend fun hasAdminAccess(userId: UUID): Boolean = manageSession.hasAdminAccess(userId)
 
+    fun clearLocalSession() {
+        if (operation?.isActive == true) return
+        operation = viewModelScope.launch {
+            val result = manageSession.clearLocalSession()
+            _uiState.value = AuthSessionUiState(isRestoring = false, restoreError = result as? Error)
+        }
+    }
+
     fun logout() = runSessionAction {
         manageSession.logout()
     }

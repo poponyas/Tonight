@@ -13,9 +13,10 @@ interface ProfileRepository {
 
     suspend fun patchProfile(
         accessToken: String,
-        displayName: String,
-        cityId: Long,
+        displayName: String?,
+        cityId: Long?,
         bio: String?,
+        bioChanged: Boolean,
     ): ProfileResult
 
     suspend fun updateProfileInterests(

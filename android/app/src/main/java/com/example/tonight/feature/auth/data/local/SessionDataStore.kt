@@ -3,6 +3,7 @@ package com.example.tonight.feature.auth.data.local
 import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.core.DataStoreFactory
+import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.tink.AeadSerializer
 import java.io.File
 
@@ -18,6 +19,7 @@ fun createSessionDataStore(
 
     return DataStoreFactory.create(
         serializer = serializer,
+        corruptionHandler = ReplaceFileCorruptionHandler { null },
         produceFile = {
             File(context.noBackupFilesDir, "auth-session.enc")
         }

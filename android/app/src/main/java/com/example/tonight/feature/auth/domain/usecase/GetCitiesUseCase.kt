@@ -9,6 +9,12 @@ class GetCitiesUseCase @Inject constructor(
     private val repository: CatalogRepository,
 ) {
 
+    internal suspend fun withTimeZone(city: City): City {
+        if (city.timeZone != null) return city
+        val result = invoke(search = city.name, limit = 100)
+        return (result as? CatalogResult.Success)?.data?.firstOrNull { it.id == city.id } ?: city
+    }
+
     suspend operator fun invoke(
         search: String? = null,
         limit: Int? = null,

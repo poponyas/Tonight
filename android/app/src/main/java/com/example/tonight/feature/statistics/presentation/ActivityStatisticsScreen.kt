@@ -43,6 +43,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -360,8 +361,9 @@ private fun StatisticsDatePicker(
     onSelected: (LocalDate) -> Unit,
 ) {
     val baseContext = LocalContext.current
-    val context = remember(baseContext) {
-        val configuration = Configuration(baseContext.resources.configuration)
+    val currentConfiguration = LocalConfiguration.current
+    val context = remember(baseContext, currentConfiguration) {
+        val configuration = Configuration(currentConfiguration)
         configuration.setLocale(Locale.forLanguageTag("ru-RU"))
         ContextThemeWrapper(baseContext, baseContext.theme).apply {
             applyOverrideConfiguration(configuration)

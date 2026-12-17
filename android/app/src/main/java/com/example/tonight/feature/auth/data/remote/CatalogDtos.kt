@@ -7,7 +7,8 @@ import kotlinx.serialization.Serializable
 data class CityDto(
     @SerialName("id") val id: Long,
     @SerialName("name") val name: String,
-    @SerialName("region_name") val regionName: String
+    @SerialName("region_name") val regionName: String,
+    @SerialName("time_zone") val timeZone: String? = null,
 )
 
 @Serializable

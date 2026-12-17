@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
 import com.example.tonight.feature.auth.domain.model.Interest
 import com.example.tonight.feature.auth.domain.result.CatalogResult
+import com.example.tonight.feature.auth.domain.usecase.GetCitiesUseCase
 import com.example.tonight.feature.auth.domain.usecase.GetInterestsUseCase
 import com.example.tonight.feature.feed.domain.model.ActivityPatch
 import com.example.tonight.feature.feed.domain.result.ActivityResult
@@ -27,6 +28,7 @@ internal class EditActivityViewModel @Inject constructor(
     private val getActivityDetailsUseCase: GetActivityDetailsUseCase,
     private val getInterestsUseCase: GetInterestsUseCase,
     private val updateActivityUseCase: UpdateActivityUseCase,
+    private val getCitiesUseCase: GetCitiesUseCase,
     private val catalogUpdates: ActivityCatalogUpdates,
     savedStateHandle: SavedStateHandle,
 ) : ViewModel() {
@@ -50,7 +52,11 @@ internal class EditActivityViewModel @Inject constructor(
                 is ActivityResult.Success -> {
                     ensureActive()
                     val details = result.data
-                    val draft = details.toEditDraft()
+                    val baseDraft = details.toEditDraft()
+                    val city = baseDraft.city?.let {
+                        getCitiesUseCase.withTimeZone(it.copy(timeZone = null))
+                    }
+                    val draft = baseDraft.copy(city = city?.takeIf { it.timeZone != null } ?: baseDraft.city)
                     val originalInterests = details.interests.map {
                         Interest(it.id, details.categoryId, it.name, isActive = false)
                     }

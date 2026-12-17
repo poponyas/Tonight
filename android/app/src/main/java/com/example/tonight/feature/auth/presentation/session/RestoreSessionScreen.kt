@@ -19,7 +19,7 @@ import androidx.compose.ui.unit.dp
 import com.example.tonight.R
 
 @Composable
-internal fun RestoreSessionScreen(state: AuthSessionUiState, onRetry: () -> Unit) {
+internal fun RestoreSessionScreen(state: AuthSessionUiState, onRetry: () -> Unit, onClearSession: () -> Unit) {
     Surface(color = MaterialTheme.colorScheme.background) {
         Column(
             modifier = Modifier
@@ -40,6 +40,9 @@ internal fun RestoreSessionScreen(state: AuthSessionUiState, onRetry: () -> Unit
                 )
                 Text(stringResource(error.messageRes()), textAlign = TextAlign.Center)
                 TextButton(onClick = onRetry) { Text(stringResource(R.string.auth_session_retry)) }
+                TextButton(onClick = onClearSession) {
+                    Text(stringResource(R.string.auth_logout_action))
+                }
             }
         }
     }

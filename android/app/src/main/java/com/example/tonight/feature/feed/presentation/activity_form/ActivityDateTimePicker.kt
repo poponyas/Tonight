@@ -20,11 +20,11 @@ import java.time.ZoneId
 internal fun ActivityDateTimePicker(
     @StringRes title: Int,
     initial: OffsetDateTime,
+    zone: ZoneId,
     onDismiss: () -> Unit,
     onSelected: (OffsetDateTime?) -> Unit,
 ) {
     val context = LocalContext.current
-    val zone = ZoneId.systemDefault()
     val initialLocal = initial.atZoneSameInstant(zone)
     var selectedDay by rememberSaveable { mutableStateOf<Long?>(null) }
     val dismiss by rememberUpdatedState(onDismiss)
@@ -44,7 +44,8 @@ internal fun ActivityDateTimePicker(
                 initialDay.monthValue - 1,
                 initialDay.dayOfMonth,
             )
-            dialog.datePicker.minDate = today.atStartOfDay(zone).toInstant().toEpochMilli()
+            val pickerZone = ZoneId.systemDefault()
+            dialog.datePicker.minDate = today.atStartOfDay(pickerZone).toInstant().toEpochMilli()
             dialog.setOnCancelListener { dismiss() }
             dialog.show()
             onDispose { dialog.dismiss() }

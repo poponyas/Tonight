@@ -40,11 +40,19 @@ class EditProfileViewModel @Inject constructor(
     )
     val uiState: StateFlow<EditProfileUiState> = _uiState.asStateFlow()
 
+    internal fun canSave(state: EditProfileUiState): Boolean =
+        state.isSaveEnabled && (state.name.trim() != (state.persistedProfile?.displayName ?: args.name) ||
+            state.city.id != (state.persistedProfile?.city?.id ?: args.cityId) ||
+            state.bio.takeIf { it.isNotBlank() } !=
+                (if (state.persistedProfile == null) args.bio.ifBlank { null } else state.persistedProfile.bio) ||
+            state.selectedPhotoUri != null || state.removeAvatarOnSave || state.avatarNeedsRefresh)
+
     fun processCommand(command: EditProfileCommand) {
         if (_uiState.value.isSaving || _uiState.value.savedProfile != null) return
 
         when (command) {
             is EditProfileCommand.SelectPhoto -> {
+                uploadedPhotoUri = null
                 _uiState.update {
                     it.copy(
                         selectedPhotoUri = command.uri,
@@ -79,7 +87,7 @@ class EditProfileViewModel @Inject constructor(
 
     private fun saveProfile(currentProfile: Profile?) {
         val draft = _uiState.value
-        if (!draft.isSaveEnabled) return
+        if (!canSave(draft)) return
 
         _uiState.value = draft.copy(
             isSaving = true,
@@ -93,15 +101,21 @@ class EditProfileViewModel @Inject constructor(
             val persisted = draft.persistedProfile
             val bio = draft.bio.takeIf { it.isNotBlank() }
             val baselineBio = if (persisted == null) args.bio.ifBlank { null } else persisted.bio
-            val detailsChanged = draft.name != (persisted?.displayName ?: args.name) ||
+            val detailsChanged = draft.name.trim() != (persisted?.displayName ?: args.name) ||
                 draft.city.id != (persisted?.city?.id ?: args.cityId) ||
                 bio != baselineBio
 
             val avatarChanged = photoUri != null || draft.avatarNeedsRefresh || draft.removeAvatarOnSave
 
             // The profile fields and avatar are committed by separate API calls.
-            if (detailsChanged || !avatarChanged) {
-                when (val result = updateProfileUseCase(draft.name, draft.city.id, bio)) {
+            if (detailsChanged) {
+                val result = updateProfileUseCase(
+                    displayName = draft.name.trim().takeIf { it != (persisted?.displayName ?: args.name) },
+                    cityId = draft.city.id.takeIf { it != (persisted?.city?.id ?: args.cityId) },
+                    bio = bio,
+                    bioChanged = bio != baselineBio,
+                )
+                when (result) {
                     is ProfileResult.Error -> {
                         _uiState.update { it.copy(isSaving = false, saveError = result) }
                         return@launch

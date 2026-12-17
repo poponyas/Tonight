@@ -63,6 +63,7 @@ fun ProfileScreen(
             state = uiState.value,
             onEditProfile = onEditProfile,
             onEditInterests = onEditInterests,
+            onAvatarError = viewModel::refreshAvatarLink,
             modifier = Modifier.weight(1f),
         )
 
@@ -72,6 +73,7 @@ fun ProfileScreen(
 @Composable
 private fun ProfileContent(
     state: ProfileUiState,
+    onAvatarError: ((String) -> Unit)? = null,
     onEditProfile: (Profile) -> Unit,
     onEditInterests: () -> Unit,
     modifier: Modifier = Modifier,
@@ -97,6 +99,7 @@ private fun ProfileContent(
                     cityName = profile.city.name,
                     bio = profile.bio,
                     avatarUrl = profile.avatarUrl,
+                    onAvatarError = onAvatarError,
                 )
                 IconButton(
                     onClick = { onEditProfile(profile) },
@@ -125,6 +128,7 @@ fun ProfileInfo(
     modifier: Modifier = Modifier,
     avatarUrl: String? = null,
     showEmptyBio: Boolean = true,
+    onAvatarError: ((String) -> Unit)? = null,
 ) {
     val colors = MaterialTheme.colorScheme
     val typography = MaterialTheme.typography
@@ -140,6 +144,7 @@ fun ProfileInfo(
             ProfileAvatar(
                 displayName = displayName,
                 imageSource = avatarUrl,
+                onImageError = onAvatarError,
                 initialStyle = typography.headlineSmall.copy(fontSize = 60.sp, lineHeight = 68.sp),
                 modifier = Modifier.size(160.dp),
             )

@@ -10,9 +10,9 @@ class UploadAvatarUseCase @Inject constructor(
     private val sessionManager: SessionManager,
 ) {
     suspend operator fun invoke(photoUri: String): UploadAvatarResult {
-        val accessToken = sessionManager.currentAccessToken()
-            ?: return UploadAvatarResult.Failure(UploadAvatarResult.Error.Unauthorized)
-
-        return repository.uploadAvatar(accessToken = accessToken, photoUri = photoUri)
+        val unauthorized = UploadAvatarResult.Failure(UploadAvatarResult.Error.Unauthorized)
+        return sessionManager.requestWithAccessToken<UploadAvatarResult>(unauthorized) { token ->
+            repository.uploadAvatar(accessToken = token, photoUri = photoUri)
+        }
     }
 }
