@@ -11,6 +11,7 @@ import (
 
 type Config struct {
 	Endpoint        string        `envconfig:"ENDPOINT" required:"true"`
+	PublicEndpoint  string        `envconfig:"PUBLIC_ENDPOINT"`
 	Region          string        `envconfig:"REGION" default:"us-east-1"`
 	Bucket          string        `envconfig:"BUCKET" default:"tonight-avatars"`
 	AccessKeyID     string        `envconfig:"ACCESS_KEY_ID" required:"true"`
@@ -27,6 +28,7 @@ func NewConfig() (Config, error) {
 	}
 
 	cfg.Endpoint = strings.TrimSpace(cfg.Endpoint)
+	cfg.PublicEndpoint = strings.TrimSpace(cfg.PublicEndpoint)
 	cfg.Region = strings.TrimSpace(cfg.Region)
 	cfg.Bucket = strings.TrimSpace(cfg.Bucket)
 	cfg.AccessKeyID = strings.TrimSpace(cfg.AccessKeyID)
@@ -39,12 +41,20 @@ func NewConfig() (Config, error) {
 }
 
 func (c Config) validate() error {
-	endpoint, err := url.Parse(c.Endpoint)
-	if err != nil || endpoint.Hostname() == "" || (endpoint.Scheme != "http" && endpoint.Scheme != "https") {
-		return fmt.Errorf("S3_ENDPOINT must be an absolute HTTP or HTTPS URL")
-	}
-	if endpoint.User != nil || endpoint.RawQuery != "" || endpoint.ForceQuery || endpoint.Fragment != "" {
-		return fmt.Errorf("S3_ENDPOINT must not contain credentials, query parameters or a fragment")
+	for name, value := range map[string]string{
+		"S3_ENDPOINT":        c.Endpoint,
+		"S3_PUBLIC_ENDPOINT": c.PublicEndpoint,
+	} {
+		if name == "S3_PUBLIC_ENDPOINT" && value == "" {
+			continue
+		}
+		endpoint, err := url.Parse(value)
+		if err != nil || endpoint.Hostname() == "" || (endpoint.Scheme != "http" && endpoint.Scheme != "https") {
+			return fmt.Errorf("%s must be an absolute HTTP or HTTPS URL", name)
+		}
+		if endpoint.User != nil || endpoint.RawQuery != "" || endpoint.ForceQuery || endpoint.Fragment != "" || (endpoint.Path != "" && endpoint.Path != "/") {
+			return fmt.Errorf("%s must not contain credentials, a path, query parameters or a fragment", name)
+		}
 	}
 	if strings.TrimSpace(c.Region) == "" {
 		return fmt.Errorf("S3_REGION must not be empty")

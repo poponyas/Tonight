@@ -1,0 +1,17 @@
+{$API_DOMAIN} {
+	encode zstd gzip
+	reverse_proxy tonight-api:8080
+}
+
+{$MEDIA_DOMAIN} {
+	@avatar {
+		method GET HEAD
+		path /{$S3_BUCKET}/*
+	}
+	handle @avatar {
+		reverse_proxy tonight-s3:8333
+	}
+	handle {
+		respond 404
+	}
+}

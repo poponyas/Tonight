@@ -46,7 +46,15 @@ func NewClient(ctx context.Context, cfg Config) (*Client, error) {
 		options.BaseEndpoint = aws.String(cfg.Endpoint)
 		options.UsePathStyle = cfg.UsePathStyle
 	})
-	presignClient := s3.NewPresignClient(client, func(options *s3.PresignOptions) {
+	publicEndpoint := cfg.PublicEndpoint
+	if publicEndpoint == "" {
+		publicEndpoint = cfg.Endpoint
+	}
+	publicClient := s3.NewFromConfig(sdkConfig, func(options *s3.Options) {
+		options.BaseEndpoint = aws.String(publicEndpoint)
+		options.UsePathStyle = cfg.UsePathStyle
+	})
+	presignClient := s3.NewPresignClient(publicClient, func(options *s3.PresignOptions) {
 		options.Expires = cfg.PresignTTL
 	})
 

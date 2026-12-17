@@ -1,0 +1,159 @@
+services:
+  tonight-postgres:
+    image: postgres:18
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:?Set POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER:?Set POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+    volumes:
+      - postgres_data:/var/lib/postgresql
+      - ./database/seeds:/seeds:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  migrate:
+    image: migrate/migrate:v4.18.3
+    depends_on:
+      tonight-postgres:
+        condition: service_healthy
+    volumes:
+      - ./database/migrations:/migrations:ro
+    entrypoint:
+      - migrate
+      - -path
+      - /migrations
+      - -database
+      - "${MIGRATE_DATABASE_URL:-postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@tonight-postgres:5432/${POSTGRES_DB}?sslmode=disable}"
+    command: ["up"]
+
+  db-security:
+    image: postgres:18
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    volumes:
+      - ./database/security:/security:ro
+    environment:
+      POSTGRES_HOST: tonight-postgres
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      APP_POSTGRES_USER: ${APP_POSTGRES_USER:-tonight_app}
+      APP_POSTGRES_PASSWORD: ${APP_POSTGRES_PASSWORD:?Set APP_POSTGRES_PASSWORD}
+      CHAT_POSTGRES_USER: ${CHAT_POSTGRES_USER:-tonight_chat}
+      CHAT_POSTGRES_PASSWORD: ${CHAT_POSTGRES_PASSWORD:?Set CHAT_POSTGRES_PASSWORD}
+    entrypoint: ["sh", "/security/configure_roles.sh"]
+
+  tonight-s3:
+    image: chrislusf/seaweedfs:4.56
+    command:
+      - mini
+      - -dir=/data
+      - -webdav=false
+      - -admin.allowInsecureBind=false
+    environment:
+      AWS_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:?Set S3_ACCESS_KEY_ID}
+      AWS_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:?Set S3_SECRET_ACCESS_KEY}
+      S3_BUCKET: ${S3_BUCKET:-tonight-avatars}
+    volumes:
+      - seaweedfs_data:/data
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "http://127.0.0.1:9333/cluster/status"]
+      interval: 5s
+      timeout: 3s
+      start_period: 15s
+      retries: 12
+    restart: unless-stopped
+
+  tonight-chat:
+    build:
+      context: ./services/chat
+      dockerfile: Dockerfile
+    environment:
+      DATABASE_URL: "${CHAT_DATABASE_URL:-postgresql://${CHAT_POSTGRES_USER:-tonight_chat}:${CHAT_POSTGRES_PASSWORD}@tonight-postgres:5432/${POSTGRES_DB}?sslmode=disable}"
+      CHAT_ADDRESS: "0.0.0.0:50051"
+    depends_on:
+      db-security:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+  tonight-api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    environment:
+      HTTP_ADDR: "0.0.0.0:8080"
+      POSTGRES_HOST: tonight-postgres
+      POSTGRES_PORT: "5432"
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_SSLMODE: disable
+      DATABASE_TIMEOUT: ${DATABASE_TIMEOUT:-30s}
+      APP_POSTGRES_USER: ${APP_POSTGRES_USER:-tonight_app}
+      APP_POSTGRES_PASSWORD: ${APP_POSTGRES_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET}
+      JWT_ACCESS_TTL: ${JWT_ACCESS_TTL:-15m}
+      REGISTRATION_CODE: ${REGISTRATION_CODE:?Set REGISTRATION_CODE}
+      SMTP_HOST: ${SMTP_HOST:?Set SMTP_HOST}
+      SMTP_PORT: ${SMTP_PORT:-465}
+      SMTP_USER: ${SMTP_USER:?Set SMTP_USER}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:?Set SMTP_PASSWORD}
+      SMTP_FROM: ${SMTP_FROM:?Set SMTP_FROM}
+      LOGGER_LEVEL: ${LOGGER_LEVEL:-INFO}
+      LOGGER_FOLDER: /var/log/tonight
+      S3_ENDPOINT: http://tonight-s3:8333
+      S3_PUBLIC_ENDPOINT: "https://${MEDIA_DOMAIN:?Set MEDIA_DOMAIN}"
+      S3_REGION: ${S3_REGION:-us-east-1}
+      S3_BUCKET: ${S3_BUCKET:-tonight-avatars}
+      S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID}
+      S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY}
+      S3_USE_PATH_STYLE: "true"
+      S3_OP_TIMEOUT: ${S3_OP_TIMEOUT:-10s}
+      S3_PRESIGN_TTL: ${S3_PRESIGN_TTL:-15m}
+      RECOMMENDATION_GRPC_ADDR: tonight-chat:50051
+    volumes:
+      - api_logs:/var/log/tonight
+    depends_on:
+      db-security:
+        condition: service_completed_successfully
+      tonight-s3:
+        condition: service_healthy
+      tonight-chat:
+        condition: service_started
+    stop_grace_period: 20s
+    restart: unless-stopped
+
+  caddy:
+    image: caddy:2.11.7-alpine
+    environment:
+      API_DOMAIN: ${API_DOMAIN:?Set API_DOMAIN}
+      MEDIA_DOMAIN: ${MEDIA_DOMAIN:?Set MEDIA_DOMAIN}
+      S3_BUCKET: ${S3_BUCKET:-tonight-avatars}
+    ports:
+      - "${CADDY_BIND_IP:-0.0.0.0}:80:80"
+      - "${CADDY_BIND_IP:-0.0.0.0}:443:443"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:2019/config/"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    depends_on:
+      tonight-api:
+        condition: service_healthy
+      tonight-s3:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
+  seaweedfs_data:
+  api_logs:
+  caddy_data:
+  caddy_config:

@@ -3,6 +3,7 @@
 .env.*
 !.env.example
 !.env.template
+!.env.production.example
 .agents/
 .aws/
 .codex*/
