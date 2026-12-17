@@ -424,6 +424,7 @@ func resetTestData(
 		categories,
 		profiles,
 		users,
+		registration_attempts,
 		audit_log
 	RESTART IDENTITY CASCADE;
 	`

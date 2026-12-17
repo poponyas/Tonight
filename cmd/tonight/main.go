@@ -52,8 +52,8 @@ func main() {
 }
 
 func run() error {
-	if err := godotenv.Load(".env"); err != nil {
-		fmt.Fprintf(os.Stderr, "can't load .env file: %v\n", err)
+	if err := godotenv.Load(".env"); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return fmt.Errorf("load .env file: %w", err)
 	}
 
 	ctx, stop := signal.NotifyContext(
@@ -91,6 +91,15 @@ func run() error {
 	defer pool.Pool.Close()
 
 	router := http.NewServeMux()
+	router.HandleFunc("GET /healthz", func(rw http.ResponseWriter, r *http.Request) {
+		pingCtx, cancel := context.WithTimeout(r.Context(), time.Second)
+		defer cancel()
+		if err := pool.Pool.Ping(pingCtx); err != nil {
+			rw.WriteHeader(http.StatusServiceUnavailable)
+			return
+		}
+		rw.WriteHeader(http.StatusNoContent)
+	})
 	apiRouter := http.NewServeMux()
 	router.Handle(
 		apiPrefix+"/",

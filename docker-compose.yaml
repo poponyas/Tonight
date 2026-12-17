@@ -71,7 +71,7 @@ services:
       dockerfile: Dockerfile
 
     environment:
-      DATABASE_URL: "${CHAT_DATABASE_URL:-postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@tonight-postgres:5432/${POSTGRES_DB}?sslmode=disable}"
+      DATABASE_URL: "${CHAT_DATABASE_URL:-postgresql://${CHAT_POSTGRES_USER:-tonight_chat}:${CHAT_POSTGRES_PASSWORD:?Set CHAT_POSTGRES_PASSWORD in .env}@tonight-postgres:5432/${POSTGRES_DB}?sslmode=disable}"
       CHAT_ADDRESS: "0.0.0.0:50051"
 
     ports:
@@ -124,6 +124,44 @@ services:
       - "${TEST_MIGRATE_DATABASE_URL:-postgres://${TEST_POSTGRES_USER}:${TEST_POSTGRES_PASSWORD}@tonight-postgres-test:5432/${TEST_POSTGRES_DB}?sslmode=disable}"
 
     command: ["up"]
+
+  db-security:
+    image: postgres:18
+    profiles: ["tools"]
+    depends_on:
+      tonight-postgres:
+        condition: service_healthy
+    volumes:
+      - ./database/security:/security:ro
+    environment:
+      POSTGRES_HOST: tonight-postgres
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      APP_POSTGRES_USER: ${APP_POSTGRES_USER:-tonight_app}
+      APP_POSTGRES_PASSWORD: ${APP_POSTGRES_PASSWORD:?Set APP_POSTGRES_PASSWORD in .env}
+      CHAT_POSTGRES_USER: ${CHAT_POSTGRES_USER:-tonight_chat}
+      CHAT_POSTGRES_PASSWORD: ${CHAT_POSTGRES_PASSWORD:?Set CHAT_POSTGRES_PASSWORD in .env}
+    entrypoint: ["sh", "/security/configure_roles.sh"]
+
+  test-db-security:
+    image: postgres:18
+    profiles: ["test"]
+    depends_on:
+      tonight-postgres-test:
+        condition: service_healthy
+    volumes:
+      - ./database/security:/security:ro
+    environment:
+      POSTGRES_HOST: tonight-postgres-test
+      POSTGRES_DB: ${TEST_POSTGRES_DB}
+      POSTGRES_USER: ${TEST_POSTGRES_USER}
+      POSTGRES_PASSWORD: ${TEST_POSTGRES_PASSWORD}
+      APP_POSTGRES_USER: ${TEST_APP_POSTGRES_USER:-tonight_test_app}
+      APP_POSTGRES_PASSWORD: ${TEST_APP_POSTGRES_PASSWORD:?Set TEST_APP_POSTGRES_PASSWORD in .env}
+      CHAT_POSTGRES_USER: ${TEST_CHAT_POSTGRES_USER:-tonight_test_chat}
+      CHAT_POSTGRES_PASSWORD: ${TEST_CHAT_POSTGRES_PASSWORD:?Set TEST_CHAT_POSTGRES_PASSWORD in .env}
+    entrypoint: ["sh", "/security/configure_roles.sh"]
 
 volumes:
   postgres_data:

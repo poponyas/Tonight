@@ -1,0 +1,13 @@
+**
+!go.mod
+!go.sum
+!cmd/
+!cmd/**
+!internal/
+!internal/**
+**/*_test.go
+**/.env
+**/.env.*
+**/.aws/
+**/.agents/
+**/.codex*/

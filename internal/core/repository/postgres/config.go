@@ -11,8 +11,8 @@ import (
 type Config struct {
 	Host             string        `envconfig:"POSTGRES_HOST" default:"127.0.0.1"`
 	Port             uint16        `envconfig:"POSTGRES_PORT" default:"5433"`
-	User             string        `envconfig:"POSTGRES_USER" required:"true"`
-	Password         string        `envconfig:"POSTGRES_PASSWORD" required:"true"`
+	User             string        `envconfig:"APP_POSTGRES_USER" required:"true"`
+	Password         string        `envconfig:"APP_POSTGRES_PASSWORD" required:"true"`
 	Database         string        `envconfig:"POSTGRES_DB" required:"true"`
 	SSLMode          string        `envconfig:"POSTGRES_SSLMODE" default:"disable"`
 	OperationTimeout time.Duration `envconfig:"DATABASE_TIMEOUT" default:"30s"`
@@ -37,10 +37,10 @@ func (c Config) validate() error {
 		return fmt.Errorf("POSTGRES_PORT must be between 1 and 65535")
 	}
 	if strings.TrimSpace(c.User) == "" {
-		return fmt.Errorf("POSTGRES_USER must not be empty")
+		return fmt.Errorf("APP_POSTGRES_USER must not be empty")
 	}
 	if c.Password == "" {
-		return fmt.Errorf("POSTGRES_PASSWORD must not be empty")
+		return fmt.Errorf("APP_POSTGRES_PASSWORD must not be empty")
 	}
 	if strings.TrimSpace(c.Database) == "" {
 		return fmt.Errorf("POSTGRES_DB must not be empty")
