@@ -1,5 +1,6 @@
 package com.example.tonight.feature.feed.presentation.category
 
+import com.example.tonight.ui.components.ScreenTitle
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -74,7 +75,7 @@ internal fun CategoryScreen(
         Column(modifier = Modifier.fillMaxSize().safeDrawingPadding().imePadding()) {
             AuthBackButton(onBack = onBack, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp))
             Column(modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 8.dp)) {
-                Text(state.categoryName, style = MaterialTheme.typography.headlineSmall)
+                ScreenTitle(state.categoryName)
                 Text(state.cityName, style = MaterialTheme.typography.bodyMedium)
             }
 

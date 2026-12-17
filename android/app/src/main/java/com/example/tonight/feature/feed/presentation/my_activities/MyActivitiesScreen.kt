@@ -1,5 +1,6 @@
 package com.example.tonight.feature.feed.presentation.my_activities
 
+import com.example.tonight.ui.components.ScreenTitle
 import androidx.annotation.StringRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.horizontalScroll
@@ -75,10 +76,9 @@ internal fun MyActivitiesScreen(
                 modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 12.dp).heightIn(min = 48.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(
+                ScreenTitle(
                     text = stringResource(R.string.my_activities_title),
                     modifier = Modifier.weight(1f),
-                    style = MaterialTheme.typography.headlineSmall,
                 )
                 TextButton(onClick = onOpenStatistics) {
                     Text(stringResource(R.string.statistics_title))

@@ -93,7 +93,6 @@ private fun CitySelectionContent(
             contentAlignment = Alignment.TopCenter,
         ) {
             Column(modifier = Modifier
-                .widthIn(max = 440.dp)
                 .fillMaxSize()) {
                 AuthBackButton(
                     onBack = onBack,
@@ -102,6 +101,8 @@ private fun CitySelectionContent(
                         .padding(horizontal = 16.dp),
                 )
                 Column(modifier = Modifier
+                        .align(Alignment.CenterHorizontally)
+                        .widthIn(max = 440.dp)
                     .fillMaxSize()
                     .padding(horizontal = 24.dp)) {
                     Spacer(Modifier.height(16.dp))

@@ -1,5 +1,6 @@
 package com.example.tonight.feature.feed.presentation.feed
 
+import com.example.tonight.ui.components.ScreenTitle
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.aspectRatio
@@ -18,6 +19,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.outlined.BarChart
 import androidx.compose.material.icons.outlined.CalendarToday
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Search
@@ -53,6 +55,7 @@ internal fun FeedScreen(
     onRetryRecommendations: () -> Unit,
     onSelectCity: () -> Unit,
     onCreateActivity: () -> Unit,
+    onOpenAdminStatistics: (() -> Unit)?,
     onSearchChanged: (String) -> Unit,
     onApplyFilters: (ActivityFilters) -> Unit,
     onOpenCategory: (Category) -> Unit,
@@ -65,11 +68,15 @@ internal fun FeedScreen(
                 modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(
+                ScreenTitle(
                     text = stringResource(R.string.feed_screen_title),
                     modifier = Modifier.weight(1f),
-                    style = MaterialTheme.typography.headlineSmall,
                 )
+                if (onOpenAdminStatistics != null) {
+                    IconButton(onClick = onOpenAdminStatistics, modifier = Modifier.padding(end = 8.dp)) {
+                        Icon(Icons.Outlined.BarChart, stringResource(R.string.statistics_admin_title))
+                    }
+                }
                 Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primary) {
                     IconButton(onClick = onCreateActivity) {
                         Icon(Icons.Default.Add, stringResource(R.string.activity_create))

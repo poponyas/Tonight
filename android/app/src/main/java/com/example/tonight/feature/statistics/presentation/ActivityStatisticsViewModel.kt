@@ -1,8 +1,10 @@
 package com.example.tonight.feature.statistics.presentation
 
+import androidx.annotation.StringRes
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.tonight.R
 import com.example.tonight.feature.auth.domain.model.City
 import com.example.tonight.feature.feed.domain.result.ActivityResult
 import com.example.tonight.feature.statistics.domain.model.ActivityStatistics
@@ -19,9 +21,16 @@ import java.time.YearMonth
 import java.time.ZoneOffset
 import javax.inject.Inject
 
-internal enum class StatisticsSection { Personal, Categories }
+internal enum class StatisticsSection(@get:StringRes val label: Int) {
+    Personal(R.string.statistics_personal),
+    Categories(R.string.statistics_categories),
+    Summary(R.string.statistics_admin_summary),
+    Waitlist(R.string.statistics_admin_waitlist),
+}
 
 internal data class ActivityStatisticsUiState(
+    val admin: Boolean,
+    val sections: List<StatisticsSection>,
     val section: StatisticsSection,
     val month: YearMonth,
     val period: StatisticsPeriod,
@@ -35,10 +44,18 @@ internal class ActivityStatisticsViewModel @Inject constructor(
     private val savedState: SavedStateHandle,
     private val getStatistics: GetActivityStatisticsUseCase,
 ) : ViewModel() {
+    private val admin = savedState.get<Boolean>("admin") == true
+    private val sections = if (admin) {
+        listOf(StatisticsSection.Summary, StatisticsSection.Waitlist)
+    } else {
+        listOf(StatisticsSection.Personal, StatisticsSection.Categories)
+    }
     private val currentMonth = YearMonth.now(ZoneOffset.UTC)
     private val state = MutableStateFlow(
         ActivityStatisticsUiState(
-            section = if (savedState.get<Boolean>("categories") == true) StatisticsSection.Categories else StatisticsSection.Personal,
+            admin = admin,
+            sections = sections,
+            section = sections.firstOrNull { it.name == savedState.get<String>("section") } ?: sections.first(),
             month = savedState.get<String>("month")?.let(YearMonth::parse) ?: currentMonth,
             period = StatisticsPeriod(
                 from = savedState.get<String>("from")?.let(LocalDate::parse) ?: currentMonth.atDay(1),
@@ -56,8 +73,8 @@ internal class ActivityStatisticsViewModel @Inject constructor(
     }
 
     fun selectSection(section: StatisticsSection) {
-        if (section == state.value.section) return
-        savedState["categories"] = section == StatisticsSection.Categories
+        if (section !in sections || section == state.value.section) return
+        savedState["section"] = section.name
         reload(state.value.copy(section = section))
     }
 
@@ -91,6 +108,8 @@ internal class ActivityStatisticsViewModel @Inject constructor(
             val result = when (filters.section) {
                 StatisticsSection.Personal -> getStatistics.personal(filters.month)
                 StatisticsSection.Categories -> getStatistics.categories(filters.period, filters.cityId)
+                StatisticsSection.Summary -> getStatistics.summary(filters.period)
+                StatisticsSection.Waitlist -> getStatistics.waitlist(filters.period, filters.cityId)
             }
             ensureActive()
             state.value = filters.copy(result = result)

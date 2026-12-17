@@ -2,16 +2,21 @@ package com.example.tonight.feature.statistics.data.repository
 
 import com.example.tonight.feature.feed.domain.result.ActivityResult
 import com.example.tonight.feature.statistics.data.remote.ActivityStatisticsApi
+import com.example.tonight.feature.statistics.domain.model.AppStatistics
 import com.example.tonight.feature.statistics.domain.model.CategoryStatistics
 import com.example.tonight.feature.statistics.domain.model.CategoryStatisticsItem
 import com.example.tonight.feature.statistics.domain.model.PersonalStatistics
 import com.example.tonight.feature.statistics.domain.model.StatisticsPeriod
+import com.example.tonight.feature.statistics.domain.model.WaitlistStatistics
+import com.example.tonight.feature.statistics.domain.model.WaitlistWeek
 import com.example.tonight.feature.statistics.domain.repository.ActivityStatisticsRepository
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import retrofit2.Response
 import java.io.IOException
+import java.time.LocalDate
 import java.time.YearMonth
+import java.time.format.DateTimeParseException
 import javax.inject.Inject
 
 internal class ActivityStatisticsRepositoryImpl @Inject constructor(
@@ -57,6 +62,43 @@ internal class ActivityStatisticsRepositoryImpl @Inject constructor(
         },
     )
 
+    override suspend fun getSummary(token: String, period: StatisticsPeriod): ActivityResult<AppStatistics> = request(
+        call = { api.summary("Bearer $token", period.from.toString(), period.until.toString()) },
+        map = { dto ->
+            AppStatistics(
+                newUsersCount = dto.newUsersCount,
+                deletedUsersCount = dto.deletedUsersCount,
+                createdActivitiesCount = dto.createdActivitiesCount,
+                completedCount = dto.completedCount,
+                cancelledCount = dto.cancelledCount,
+                plannedCount = dto.plannedCount,
+                ongoingCount = dto.ongoingCount,
+            )
+        },
+    )
+
+    override suspend fun getWaitlist(
+        token: String,
+        period: StatisticsPeriod,
+        cityId: Long?,
+    ): ActivityResult<WaitlistStatistics> = request(
+        call = { api.waitlist("Bearer $token", period.from.toString(), period.until.toString(), cityId) },
+        map = { dto ->
+            WaitlistStatistics(dto.items.map { week ->
+                WaitlistWeek(
+                    weekStart = LocalDate.parse(week.weekStart),
+                    waitlistedCount = week.waitlistedCount,
+                    promotedCount = week.promotedCount,
+                    cancelledBeforeConfirmationCount = week.cancelledBeforeConfirmationCount,
+                    stillWaitingCount = week.stillWaitingCount,
+                    conversionPercent = week.conversionPercent,
+                    avgWaitSeconds = week.avgWaitSeconds,
+                    conversionChangePp = week.conversionChangePp,
+                )
+            })
+        },
+    )
+
     private suspend fun <T : Any, R> request(
         call: suspend () -> Response<T>,
         map: (T) -> R,
@@ -75,6 +117,8 @@ internal class ActivityStatisticsRepositoryImpl @Inject constructor(
                 else -> ActivityResult.Error.InvalidResponse
             }
         }
+    } catch (_: DateTimeParseException) {
+        ActivityResult.Error.InvalidResponse
     } catch (_: IllegalArgumentException) {
         ActivityResult.Error.InvalidResponse
     } catch (_: IOException) {

@@ -1,5 +1,6 @@
 package com.example.tonight.feature.auth.presentation.components
 
+import com.example.tonight.ui.components.ScreenBackButton
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -7,11 +8,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBackIos
 import androidx.compose.material3.Button
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -50,13 +47,7 @@ internal fun AuthBackButton(
     modifier: Modifier = Modifier
 ) {
     Box(modifier) {
-        IconButton(onClick = onBack) {
-            Icon(
-                imageVector = Icons.AutoMirrored.Filled.ArrowBackIos,
-                contentDescription = stringResource(R.string.auth_code_back),
-                tint = MaterialTheme.colorScheme.onPrimary
-            )
-        }
+        ScreenBackButton(onBack = onBack)
     }
 }
 

@@ -1,10 +1,9 @@
 package com.example.tonight.feature.profile.presentation.profile
 
+import com.example.tonight.ui.components.ScreenBackButton
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBackIos
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -62,9 +61,7 @@ class OtherProfileViewModel @Inject constructor(
 fun OtherProfileScreen(onBack: () -> Unit, viewModel: OtherProfileViewModel = hiltViewModel()) {
     val current = viewModel.state.collectAsStateWithLifecycle().value
     Column(Modifier.fillMaxSize().safeDrawingPadding()) {
-        IconButton(onClick = onBack, modifier = Modifier.padding(start = 16.dp)) {
-            Icon(Icons.AutoMirrored.Filled.ArrowBackIos, stringResource(R.string.auth_code_back))
-        }
+        ScreenBackButton(onBack = onBack, modifier = Modifier.padding(start = 16.dp))
         when (current) {
             OtherProfileState.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
             OtherProfileState.NotFound -> Box(Modifier.fillMaxSize().padding(16.dp), contentAlignment = Alignment.Center) { Text(stringResource(R.string.other_profile_not_found)) }

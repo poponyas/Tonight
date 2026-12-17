@@ -18,6 +18,7 @@ class RefreshTokenRequestDto(
 class CurrentSessionDto(
     @SerialName("user_id") val userId: String,
     @SerialName("session_id") val sessionId: String,
+    val role: String = "user",
 )
 
 @Serializable

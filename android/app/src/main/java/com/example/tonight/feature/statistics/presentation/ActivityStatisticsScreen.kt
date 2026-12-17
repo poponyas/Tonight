@@ -1,7 +1,10 @@
 package com.example.tonight.feature.statistics.presentation
 
+import com.example.tonight.ui.components.ScreenTitle
+import com.example.tonight.ui.components.ScreenBackButton
 import android.app.DatePickerDialog
 import android.content.res.Configuration
+import android.view.ContextThemeWrapper
 import androidx.annotation.StringRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
@@ -18,7 +21,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBackIos
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.CircularProgressIndicator
@@ -48,10 +50,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.tonight.R
 import com.example.tonight.feature.feed.domain.result.ActivityResult
+import com.example.tonight.feature.statistics.domain.model.AppStatistics
 import com.example.tonight.feature.statistics.domain.model.CategoryStatistics
 import com.example.tonight.feature.statistics.domain.model.CategoryStatisticsItem
 import com.example.tonight.feature.statistics.domain.model.PersonalStatistics
 import com.example.tonight.feature.statistics.domain.model.StatisticsPeriod
+import com.example.tonight.feature.statistics.domain.model.WaitlistStatistics
 import java.util.Locale
 import java.text.NumberFormat
 import java.time.LocalDate
@@ -76,6 +80,7 @@ internal fun ActivityStatisticsScreen(
     val dateFormatter = remember(locale) { DateTimeFormatter.ofPattern("dd.MM.yyyy", locale) }
     val count = remember(locale) { NumberFormat.getIntegerInstance(locale) }
     val percent = remember(locale) { NumberFormat.getPercentInstance(locale).apply { maximumFractionDigits = 2 } }
+    val decimal = remember(locale) { NumberFormat.getNumberInstance(locale).apply { maximumFractionDigits = 2 } }
     val colors = MaterialTheme.colorScheme
     val tabColors = FilterChipDefaults.filterChipColors(
         containerColor = colors.surface,
@@ -88,42 +93,33 @@ internal fun ActivityStatisticsScreen(
     Surface(color = MaterialTheme.colorScheme.background) {
         Column(Modifier.fillMaxSize().safeDrawingPadding()) {
             Row(
-                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                IconButton(onClick = onBack) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBackIos, stringResource(R.string.auth_code_back))
-                }
-                Text(stringResource(R.string.statistics_title), style = MaterialTheme.typography.headlineSmall)
+                ScreenBackButton(onBack = onBack, modifier = Modifier.align(Alignment.Top))
+                ScreenTitle(
+                    text = stringResource(if (state.admin) R.string.statistics_admin_title else R.string.statistics_title),
+                )
             }
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = 16.dp).selectableGroup(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                FilterChip(
-                    selected = state.section == StatisticsSection.Personal,
-                    onClick = { onSection(StatisticsSection.Personal) },
-                    modifier = Modifier.weight(1f),
-                    label = { Text(stringResource(R.string.statistics_personal), Modifier.fillMaxWidth(), textAlign = TextAlign.Center) },
-                    colors = tabColors,
-                    shape = RoundedCornerShape(12.dp),
-                    border = BorderStroke(
-                        1.dp,
-                        if (state.section == StatisticsSection.Personal) colors.primary.copy(alpha = 0.24f) else colors.outlineVariant,
-                    ),
-                )
-                FilterChip(
-                    selected = state.section == StatisticsSection.Categories,
-                    onClick = { onSection(StatisticsSection.Categories) },
-                    modifier = Modifier.weight(1f),
-                    label = { Text(stringResource(R.string.statistics_categories), Modifier.fillMaxWidth(), textAlign = TextAlign.Center) },
-                    colors = tabColors,
-                    shape = RoundedCornerShape(12.dp),
-                    border = BorderStroke(
-                        1.dp,
-                        if (state.section == StatisticsSection.Categories) colors.primary.copy(alpha = 0.24f) else colors.outlineVariant,
-                    ),
-                )
+                for (section in state.sections) {
+                    val selected = state.section == section
+                    FilterChip(
+                        selected = selected,
+                        onClick = { onSection(section) },
+                        modifier = Modifier.weight(1f),
+                        label = { Text(stringResource(section.label), Modifier.fillMaxWidth(), textAlign = TextAlign.Center) },
+                        colors = tabColors,
+                        shape = RoundedCornerShape(12.dp),
+                        border = BorderStroke(
+                            1.dp,
+                            if (selected) colors.primary.copy(alpha = 0.24f) else colors.outlineVariant,
+                        ),
+                    )
+                }
             }
             if (state.section == StatisticsSection.Personal) {
                 Row(
@@ -152,12 +148,14 @@ internal fun ActivityStatisticsScreen(
                             onClick = { editing = PeriodBoundary.Through },
                         )
                     }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        OutlinedButton(onClick = onSelectCity, modifier = Modifier.weight(1f)) {
-                            Text(state.cityName ?: stringResource(R.string.statistics_all_cities))
-                        }
-                        if (state.cityId != null) {
-                            TextButton(onClick = onClearCity) { Text(stringResource(R.string.statistics_all_cities)) }
+                    if (state.section != StatisticsSection.Summary) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            OutlinedButton(onClick = onSelectCity, modifier = Modifier.weight(1f)) {
+                                Text(state.cityName ?: stringResource(R.string.statistics_all_cities))
+                            }
+                            if (state.cityId != null) {
+                                TextButton(onClick = onClearCity) { Text(stringResource(R.string.statistics_all_cities)) }
+                            }
                         }
                     }
                 }
@@ -176,6 +174,8 @@ internal fun ActivityStatisticsScreen(
                     )
                     is ActivityResult.Success -> when (val report = result.data) {
                         is PersonalStatistics -> PersonalStatisticsContent(report, count)
+                        is AppStatistics -> AppStatisticsContent(report, count)
+                        is WaitlistStatistics -> WaitlistStatisticsContent(report, dateFormatter, count, percent, decimal)
                         is CategoryStatistics -> if (report.items.isEmpty()) {
                             StatisticsMessage(R.string.statistics_categories_empty)
                         } else {
@@ -243,6 +243,71 @@ private fun PersonalStatisticsContent(report: PersonalStatistics, count: NumberF
 }
 
 @Composable
+private fun AppStatisticsContent(report: AppStatistics, count: NumberFormat) {
+    LazyColumn(
+        Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        item {
+            StatisticsValues {
+                Text(stringResource(R.string.statistics_admin_accounts), style = MaterialTheme.typography.titleMedium)
+                StatisticsValue(R.string.statistics_admin_new_accounts, count.format(report.newUsersCount))
+                StatisticsValue(R.string.statistics_admin_deleted_accounts, count.format(report.deletedUsersCount))
+            }
+        }
+        item {
+            StatisticsValues {
+                Text(stringResource(R.string.statistics_admin_created_activities), style = MaterialTheme.typography.titleMedium)
+                StatisticsValue(R.string.statistics_admin_created_total, count.format(report.createdActivitiesCount))
+                StatisticsValue(R.string.statistics_admin_planned, count.format(report.plannedCount))
+                StatisticsValue(R.string.statistics_admin_ongoing, count.format(report.ongoingCount))
+                StatisticsValue(R.string.statistics_admin_completed, count.format(report.completedCount))
+                StatisticsValue(R.string.statistics_admin_cancelled, count.format(report.cancelledCount))
+            }
+        }
+    }
+}
+
+@Composable
+private fun WaitlistStatisticsContent(
+    report: WaitlistStatistics,
+    dateFormatter: DateTimeFormatter,
+    count: NumberFormat,
+    percent: NumberFormat,
+    decimal: NumberFormat,
+) {
+    val unavailable = stringResource(R.string.statistics_admin_no_value)
+    LazyColumn(
+        Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        if (report.weeks.isEmpty()) {
+            item { StatisticsMessage(R.string.statistics_admin_waitlist_empty) }
+        }
+        items(report.weeks, key = { it.weekStart.toString() }) { week ->
+            StatisticsValues {
+                Text(
+                    text = stringResource(R.string.statistics_admin_week, week.weekStart.format(dateFormatter)),
+                    style = MaterialTheme.typography.titleMedium,
+                )
+                StatisticsValue(R.string.statistics_admin_waitlisted, count.format(week.waitlistedCount))
+                StatisticsValue(R.string.statistics_admin_promoted, count.format(week.promotedCount))
+                StatisticsValue(R.string.statistics_admin_cancelled_waiting, count.format(week.cancelledBeforeConfirmationCount))
+                StatisticsValue(R.string.statistics_admin_still_waiting, count.format(week.stillWaitingCount))
+                StatisticsValue(R.string.statistics_admin_conversion, week.conversionPercent?.let { percent.format(it / 100) } ?: unavailable)
+                StatisticsValue(R.string.statistics_admin_avg_wait, week.avgWaitSeconds?.let(decimal::format) ?: unavailable)
+                StatisticsValue(
+                    R.string.statistics_admin_conversion_change,
+                    week.conversionChangePp?.let { if (it > 0) "+${decimal.format(it)}" else decimal.format(it) } ?: unavailable,
+                )
+            }
+        }
+    }
+}
+
+@Composable
 private fun CategoryStatisticsCard(item: CategoryStatisticsItem, count: NumberFormat, percent: NumberFormat) {
     StatisticsValues {
         Text(item.categoryName, style = MaterialTheme.typography.titleMedium)
@@ -298,7 +363,9 @@ private fun StatisticsDatePicker(
     val context = remember(baseContext) {
         val configuration = Configuration(baseContext.resources.configuration)
         configuration.setLocale(Locale.forLanguageTag("ru-RU"))
-        baseContext.createConfigurationContext(configuration)
+        ContextThemeWrapper(baseContext, baseContext.theme).apply {
+            applyOverrideConfiguration(configuration)
+        }
     }
     val dismiss by rememberUpdatedState(onDismiss)
     val select by rememberUpdatedState(onSelected)
