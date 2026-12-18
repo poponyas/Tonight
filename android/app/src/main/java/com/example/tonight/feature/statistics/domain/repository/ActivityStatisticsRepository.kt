@@ -8,7 +8,7 @@ import com.example.tonight.feature.statistics.domain.model.StatisticsPeriod
 import com.example.tonight.feature.statistics.domain.model.WaitlistStatistics
 import java.time.YearMonth
 
-internal interface ActivityStatisticsRepository {
+interface ActivityStatisticsRepository {
     suspend fun getPersonal(token: String, month: YearMonth): ActivityResult<PersonalStatistics>
 
     suspend fun getCategories(

@@ -1,5 +1,8 @@
 package com.example.tonight.ui.components
 
+import androidx.compose.ui.res.stringResource
+import com.example.tonight.R
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -28,6 +31,7 @@ fun ConfirmationDialog(
     dismissText: String?,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
+    destructive: Boolean = false,
 ) {
     Dialog(onDismissRequest = onDismiss) {
         Surface(shape = MaterialTheme.shapes.extraLarge) {
@@ -39,15 +43,36 @@ fun ConfirmationDialog(
                 Text(message)
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     if (dismissText != null) {
-                        TextButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp)) {
+                        TextButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp)) {
                             Text(dismissText, style = MaterialTheme.typography.labelLarge)
                         }
                     }
-                    Button(onClick = onConfirm, modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp), shape = RoundedCornerShape(12.dp)) {
+                    Button(
+                        onClick = onConfirm,
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = if (destructive) ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.error,
+                            contentColor = MaterialTheme.colorScheme.onError,
+                        ) else ButtonDefaults.buttonColors(),
+                    ) {
                         Text(confirmText, style = MaterialTheme.typography.labelLarge)
                     }
                 }
             }
         }
     }
+}
+
+@Composable
+fun DiscardChangesDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    ConfirmationDialog(
+        title = stringResource(R.string.activity_edit_discard_title),
+        message = stringResource(R.string.activity_edit_discard_message),
+        confirmText = stringResource(R.string.activity_edit_discard),
+        dismissText = stringResource(R.string.activity_edit_continue),
+        onConfirm = onConfirm,
+        onDismiss = onDismiss,
+        destructive = true,
+    )
 }

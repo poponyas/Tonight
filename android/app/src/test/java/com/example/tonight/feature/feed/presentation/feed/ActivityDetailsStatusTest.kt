@@ -41,6 +41,13 @@ class ActivityDetailsStatusTest {
     }
 
     @Test
+    fun cancellationStaysVisibleIfDetailsRefreshFailsAfterConfirmation() {
+        val state = ActivityDetailsUiState.Content(details, cancellationConfirmed = true, hasRefreshError = true)
+
+        assertEquals(ActivityDetailsStatus.Cancelled, state.statusFor(organizer, start.minusSeconds(1).toInstant()))
+    }
+
+    @Test
     fun startAndEndBoundariesWinOverParticipation() {
         assertEquals(ActivityDetailsStatus.InProgress, details.statusFor(organizer, start.toInstant()))
         assertEquals(ActivityDetailsStatus.Finished, details.statusFor(participant, end.toInstant()))

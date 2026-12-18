@@ -1,7 +1,7 @@
 package com.example.tonight.feature.profile.data.mapper
 
-import com.example.tonight.feature.auth.data.mapper.toInterests
-import com.example.tonight.feature.auth.domain.model.City
+import com.example.tonight.feature.catalog.data.mapper.toInterests
+import com.example.tonight.feature.catalog.domain.model.City
 import com.example.tonight.feature.profile.data.remote.ProfileDto
 import com.example.tonight.feature.profile.domain.model.Profile
 import java.util.UUID

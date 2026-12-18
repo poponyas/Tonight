@@ -1,61 +1,20 @@
 package com.example.tonight.feature.profile.presentation.profile
 
-import com.example.tonight.ui.components.ScreenBackButton
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import androidx.lifecycle.SavedStateHandle
-import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewModelScope
 import com.example.tonight.R
-import com.example.tonight.feature.profile.domain.model.Profile
-import com.example.tonight.feature.profile.domain.result.ProfileResult
-import com.example.tonight.feature.profile.domain.usecase.GetOtherProfileUseCase
-import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.launch
-import java.util.UUID
-import javax.inject.Inject
-
-sealed interface OtherProfileState {
-    data object Loading : OtherProfileState
-    data object Error : OtherProfileState
-    data object NotFound : OtherProfileState
-    data class Content(val profile: Profile) : OtherProfileState
-}
-
-@HiltViewModel
-class OtherProfileViewModel @Inject constructor(
-    savedStateHandle: SavedStateHandle,
-    private val getProfile: GetOtherProfileUseCase,
-) : ViewModel() {
-    private val userId = runCatching { UUID.fromString(savedStateHandle.get<String>("userId")) }.getOrNull()
-    private val _state = MutableStateFlow<OtherProfileState>(OtherProfileState.Loading)
-    val state = _state.asStateFlow()
-
-    init { load() }
-
-    fun load() {
-        viewModelScope.launch {
-            _state.value = OtherProfileState.Loading
-            val id = userId
-            _state.value = if (id == null) OtherProfileState.NotFound else when (val result = getProfile(id)) {
-                is ProfileResult.Success -> OtherProfileState.Content(result.profile)
-                ProfileResult.Error.NotFound -> OtherProfileState.NotFound
-                is ProfileResult.Error -> OtherProfileState.Error
-            }
-        }
-    }
-}
+import com.example.tonight.ui.components.ScreenBackButton
 
 @Composable
 fun OtherProfileScreen(onBack: () -> Unit, viewModel: OtherProfileViewModel = hiltViewModel()) {
@@ -63,11 +22,11 @@ fun OtherProfileScreen(onBack: () -> Unit, viewModel: OtherProfileViewModel = hi
     Column(Modifier.fillMaxSize().safeDrawingPadding()) {
         ScreenBackButton(onBack = onBack, modifier = Modifier.padding(start = 16.dp))
         when (current) {
-            OtherProfileState.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-            OtherProfileState.NotFound -> Box(Modifier.fillMaxSize().padding(16.dp), contentAlignment = Alignment.Center) { Text(stringResource(R.string.other_profile_not_found)) }
-            OtherProfileState.Error -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            OtherProfileState.Loading -> Box(Modifier.fillMaxSize().padding(16.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+            OtherProfileState.NotFound -> Box(Modifier.fillMaxSize().padding(16.dp), contentAlignment = Alignment.Center) { Text(stringResource(R.string.other_profile_not_found), textAlign = TextAlign.Center, style = MaterialTheme.typography.titleMedium) }
+            OtherProfileState.Error -> Box(Modifier.fillMaxSize().padding(16.dp), contentAlignment = Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(stringResource(R.string.profile_load_error))
+                    Text(stringResource(R.string.profile_load_error), textAlign = TextAlign.Center, style = MaterialTheme.typography.titleMedium)
                     TextButton(onClick = viewModel::load) { Text(stringResource(R.string.feed_retry)) }
                 }
             }

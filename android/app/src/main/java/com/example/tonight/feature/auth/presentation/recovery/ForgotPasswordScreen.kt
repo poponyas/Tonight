@@ -23,14 +23,14 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.tonight.R
-import com.example.tonight.feature.auth.presentation.components.AuthBackButton
+import com.example.tonight.ui.components.BackButtonRow
 import com.example.tonight.feature.auth.presentation.components.AuthCard
 import com.example.tonight.feature.auth.presentation.components.AuthEmailField
 import com.example.tonight.feature.auth.presentation.components.AuthLayout
-import com.example.tonight.feature.auth.presentation.components.AuthPrimaryButton
+import com.example.tonight.ui.components.PrimaryButton
 
 @Composable
-internal fun ForgotPasswordScreen(
+fun ForgotPasswordScreen(
     onBack: () -> Unit,
     onCodeSent: (String) -> Unit,
     modifier: Modifier = Modifier,
@@ -98,7 +98,7 @@ private fun ForgotPasswordContent(
                 RecoveryRequestError(state.requestError, sendingCode = true)
                 Spacer(Modifier.height(18.dp))
 
-                AuthPrimaryButton(
+                PrimaryButton(
                     text = stringResource(
                         if (state.isSending) R.string.auth_registration_sending else R.string.auth_recovery_get_code,
                     ),
@@ -108,7 +108,7 @@ private fun ForgotPasswordContent(
             }
         }
 
-        AuthBackButton(
+        BackButtonRow(
             onBack = onBack,
             modifier = Modifier
                 .align(Alignment.TopCenter)

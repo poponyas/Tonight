@@ -44,7 +44,7 @@ class ActivityDetailsViewModel @Inject constructor(
     val uiState: StateFlow<ActivityDetailsUiState> = _uiState.asStateFlow()
 
     private val _participants = MutableStateFlow(ActivityParticipantsUiState())
-    internal val participants = _participants.asStateFlow()
+    val participants = _participants.asStateFlow()
     private var participantsJob: Job? = null
 
     init {
@@ -281,7 +281,7 @@ enum class ActivityParticipationDialog {
     LeaveWaitlist,
 }
 
-internal data class ActivityParticipantsUiState(
+data class ActivityParticipantsUiState(
     val items: List<ActivityParticipant> = emptyList(),
     val nextOffset: Int? = 0,
     val isLoading: Boolean = false,

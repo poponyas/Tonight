@@ -36,7 +36,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.tonight.R
-import com.example.tonight.feature.auth.presentation.components.AuthBackButton
+import com.example.tonight.ui.components.BackButtonRow
 import com.example.tonight.feature.feed.presentation.ActivityListEmpty
 import com.example.tonight.feature.feed.presentation.feed.ActivityCard
 import com.example.tonight.feature.feed.presentation.filters.ActivityFilters
@@ -46,7 +46,7 @@ import kotlinx.coroutines.flow.first
 private const val LOAD_MORE_THRESHOLD = 4
 
 @Composable
-internal fun CategoryScreen(
+fun CategoryScreen(
     state: CategoryUiState,
     onBack: () -> Unit,
     onRetry: () -> Unit,
@@ -73,7 +73,7 @@ internal fun CategoryScreen(
 
     Surface(color = MaterialTheme.colorScheme.background) {
         Column(modifier = Modifier.fillMaxSize().safeDrawingPadding().imePadding()) {
-            AuthBackButton(onBack = onBack, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp))
+            BackButtonRow(onBack = onBack, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp))
             Column(modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 8.dp)) {
                 ScreenTitle(state.categoryName)
                 Text(state.cityName, style = MaterialTheme.typography.bodyMedium)

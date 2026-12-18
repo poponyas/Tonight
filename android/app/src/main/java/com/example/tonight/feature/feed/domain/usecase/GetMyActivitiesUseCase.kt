@@ -1,5 +1,6 @@
 package com.example.tonight.feature.feed.domain.usecase
 
+import com.example.tonight.feature.feed.domain.result.toActivityResultError
 import com.example.tonight.feature.auth.domain.session.SessionManager
 import com.example.tonight.feature.feed.domain.model.ActivityListItem
 import com.example.tonight.feature.feed.domain.model.MyActivitiesPage
@@ -27,7 +28,7 @@ class GetMyActivitiesUseCase @Inject constructor(
         limit: Int,
         offset: Int,
     ): ActivityResult<MyActivitiesPage> {
-        val result = sessionManager.requestWithAccessToken(ActivityResult.Error.Unauthorized) { accessToken ->
+        val result = sessionManager.requestWithAccessToken(ActivityResult.Error.Unauthorized, { it.toActivityResultError() }) { accessToken ->
             repository.getMyActivities(accessToken, scope, limit, offset)
         }
         return when (result) {

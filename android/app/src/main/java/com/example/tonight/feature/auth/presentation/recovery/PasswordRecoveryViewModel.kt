@@ -1,4 +1,3 @@
-
 package com.example.tonight.feature.auth.presentation.recovery
 
 import android.os.Bundle
@@ -22,8 +21,8 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-internal const val RECOVERY_CODE_LENGTH = 6
-internal const val MIN_NEW_PASSWORD_LENGTH = 8
+const val RECOVERY_CODE_LENGTH = 6
+const val MIN_NEW_PASSWORD_LENGTH = 8
 private const val RESEND_DELAY_MS = 60_000L
 private const val RESUME_WINDOW_MS = 600_000L
 private const val REQUEST_TIMES = "recoveryRequestTimes"
@@ -35,21 +34,21 @@ class PasswordRecoveryViewModel @Inject constructor(
     private val completePasswordReset: CompletePasswordResetUseCase,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(PasswordRecoveryUiState())
-    internal val uiState = _uiState.asStateFlow()
+    val uiState = _uiState.asStateFlow()
     private val formChannel = Channel<String>(Channel.CONFLATED)
-    internal val openForm = formChannel.receiveAsFlow()
+    val openForm = formChannel.receiveAsFlow()
     private val savedChannel = Channel<Unit>(Channel.CONFLATED)
-    internal val passwordSaved = savedChannel.receiveAsFlow()
+    val passwordSaved = savedChannel.receiveAsFlow()
     private var formEmail: String? = null
     private var countdown: Job? = null
 
-    internal fun onEmailChanged(email: String) {
+    fun onEmailChanged(email: String) {
         if (!_uiState.value.isBusy) {
             _uiState.update { it.copy(email = email, emailError = null, requestError = null) }
         }
     }
 
-    internal fun requestCode() {
+    fun requestCode() {
         val state = _uiState.value
         if (state.isBusy) return
         val email = state.email.trim().lowercase(Locale.ROOT)
@@ -68,20 +67,20 @@ class PasswordRecoveryViewModel @Inject constructor(
         }
     }
 
-    internal fun showResetForm(email: String) {
+    fun showResetForm(email: String) {
         if (formEmail == email) return
         formEmail = email
         _uiState.value = PasswordRecoveryUiState(email = email, resendSeconds = resendSeconds(email))
         updateCountdown(email)
     }
 
-    internal fun leaveResetForm() {
+    fun leaveResetForm() {
         formEmail = null
         countdown?.cancel()
         _uiState.value = PasswordRecoveryUiState(email = _uiState.value.email)
     }
 
-    internal fun resendCode(email: String) {
+    fun resendCode(email: String) {
         if (_uiState.value.isBusy || resendSeconds(email) > 0) return
         sendCode(email, navigateToForm = false)
     }
@@ -111,7 +110,7 @@ class PasswordRecoveryViewModel @Inject constructor(
                 _uiState.update {
                     it.copy(
                         isSending = false,
-                        emailError = if (navigateToForm && result == ResetResult.InvalidEmail) {
+                        emailError = if (navigateToForm && result == ResetResult.Error.InvalidEmail) {
                             RecoveryFieldError.Invalid
                         } else {
                             null
@@ -123,14 +122,14 @@ class PasswordRecoveryViewModel @Inject constructor(
         }
     }
 
-    internal fun onCodeChanged(input: String) {
+    fun onCodeChanged(input: String) {
         val code = input.filter { it in '0'..'9' }.take(RECOVERY_CODE_LENGTH)
         _uiState.update {
             if (it.isBusy || it.code == code) it else it.copy(code = code, codeError = null, requestError = null)
         }
     }
 
-    internal fun onPasswordChanged(password: String) {
+    fun onPasswordChanged(password: String) {
         _uiState.update {
             if (it.isBusy) it else it.copy(
                 password = password,
@@ -141,13 +140,13 @@ class PasswordRecoveryViewModel @Inject constructor(
         }
     }
 
-    internal fun onConfirmationChanged(confirmation: String) {
+    fun onConfirmationChanged(confirmation: String) {
         _uiState.update {
             if (it.isBusy) it else it.copy(confirmation = confirmation, confirmationError = null, requestError = null)
         }
     }
 
-    internal fun savePassword(email: String) {
+    fun savePassword(email: String) {
         val state = _uiState.value
         if (state.isBusy) return
         val codeError = if (state.code.length != RECOVERY_CODE_LENGTH) {
@@ -182,10 +181,10 @@ class PasswordRecoveryViewModel @Inject constructor(
                     leaveResetForm()
                     savedChannel.send(Unit)
                 }
-                ResetResult.InvalidCode -> _uiState.update {
+                ResetResult.Error.InvalidCode -> _uiState.update {
                     it.copy(isSaving = false, codeError = RecoveryFieldError.Invalid)
                 }
-                ResetResult.InvalidPassword -> _uiState.update {
+                ResetResult.Error.InvalidPassword -> _uiState.update {
                     it.copy(isSaving = false, passwordError = RecoveryFieldError.Invalid)
                 }
                 else -> _uiState.update { it.copy(isSaving = false, requestError = result) }
@@ -229,7 +228,7 @@ class PasswordRecoveryViewModel @Inject constructor(
     }
 }
 
-internal data class PasswordRecoveryUiState(
+data class PasswordRecoveryUiState(
     val email: String = "",
     val code: String = "",
     val password: String = "",
@@ -247,4 +246,4 @@ internal data class PasswordRecoveryUiState(
     val isBusy: Boolean get() = isSending || isSaving
 }
 
-internal enum class RecoveryFieldError { Required, Invalid, TooShort, Mismatch }
+enum class RecoveryFieldError { Required, Invalid, TooShort, Mismatch }

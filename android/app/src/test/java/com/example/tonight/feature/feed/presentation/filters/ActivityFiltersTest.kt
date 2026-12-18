@@ -1,6 +1,6 @@
 package com.example.tonight.feature.feed.presentation.filters
 
-import com.example.tonight.feature.auth.domain.model.Interest
+import com.example.tonight.feature.catalog.domain.model.Interest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -26,14 +26,14 @@ class ActivityFiltersTest {
     }
 
     @Test
-    fun periodIncludesTheWholeLastDay() {
+    fun exactDateIncludesTheWholeDay() {
         val query = ActivityFilters(
-            date = ActivityDate.Period(LocalDate.of(2026, 12, 14), LocalDate.of(2026, 12, 16)),
+            date = ActivityDate.Exact(LocalDate.of(2026, 12, 14)),
         ).toQuery(cityId = 1, searchText = " ", zone = moscow)
 
         assertNull(query.search)
         assertEquals("2026-12-14T00:00:00+03:00", query.startsFrom)
-        assertEquals("2026-12-17T00:00:00+03:00", query.startsTo)
+        assertEquals("2026-12-15T00:00:00+03:00", query.startsTo)
     }
 
     @Test

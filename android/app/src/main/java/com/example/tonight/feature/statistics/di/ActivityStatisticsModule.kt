@@ -12,7 +12,7 @@ import retrofit2.Retrofit
 
 @Module
 @InstallIn(SingletonComponent::class)
-internal abstract class ActivityStatisticsModule {
+abstract class ActivityStatisticsModule {
     @Binds
     abstract fun bindRepository(implementation: ActivityStatisticsRepositoryImpl): ActivityStatisticsRepository
 

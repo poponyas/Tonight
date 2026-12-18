@@ -8,7 +8,7 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 
-internal fun ActivityPatch.toJson(): JsonObject = buildJsonObject {
+fun ActivityPatch.toJson(): JsonObject = buildJsonObject {
     title?.let { put("title", it) }
     description?.let { change ->
         if (change.value == null) put("description", JsonNull) else put("description", change.value)

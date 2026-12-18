@@ -5,17 +5,19 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
 import com.example.tonight.feature.auth.domain.session.SessionManager
-import com.example.tonight.feature.chat.domain.ActivityChatUseCase
-import com.example.tonight.feature.chat.domain.ChatEvent
-import com.example.tonight.feature.chat.domain.ChatException
-import com.example.tonight.feature.chat.domain.ChatFailure
-import com.example.tonight.feature.chat.domain.ChatMessage
-import com.example.tonight.feature.chat.domain.ChatRejection
-import com.example.tonight.feature.chat.domain.ChatSender
-import com.example.tonight.feature.chat.domain.isValidChatText
+import com.example.tonight.feature.chat.domain.model.ChatEvent
+import com.example.tonight.feature.chat.domain.model.ChatException
+import com.example.tonight.feature.chat.domain.model.ChatFailure
+import com.example.tonight.feature.chat.domain.model.ChatMessage
+import com.example.tonight.feature.chat.domain.model.ChatRejection
+import com.example.tonight.feature.chat.domain.model.ChatSender
+import com.example.tonight.feature.chat.domain.model.isValidChatText
+import com.example.tonight.feature.chat.domain.usecase.ActivityChatUseCase
 import com.example.tonight.feature.profile.domain.result.ProfileResult
 import com.example.tonight.feature.profile.domain.usecase.GetOtherProfileUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
+import java.util.UUID
+import javax.inject.Inject
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
@@ -27,32 +29,31 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
-import java.util.UUID
-import javax.inject.Inject
 
 @Serializable
-internal data class ActivityChatRoute(val activityId: Long, val activityTitle: String)
+data class ActivityChatRoute(val activityId: Long, val activityTitle: String)
 
-internal enum class ChatStatus { Connecting, Connected, Reconnecting, Forbidden, Unauthorized }
-internal enum class SendProblem { Blocked, Invalid, Rejected, Unconfirmed }
+enum class ChatStatus { Connecting, Connected, Reconnecting, Forbidden, Unauthorized }
+enum class SendProblem { Blocked, Invalid, Rejected, Unconfirmed }
 
-internal data class ActivityChatUiState(
+data class ActivityChatUiState(
     val status: ChatStatus = ChatStatus.Connecting,
     val messages: List<ChatMessage> = emptyList(),
     val authorNames: Map<UUID, String> = emptyMap(),
     val draft: String = "",
     val sending: Boolean = false,
     val sendProblem: SendProblem? = null,
+    val browsingHistory: Boolean = false,
     val hasOlder: Boolean = false,
     val loadingOlder: Boolean = false,
     val olderFailed: Boolean = false,
 ) {
     val canSend: Boolean
-        get() = status == ChatStatus.Connected && !sending && draft.trim().isValidChatText()
+        get() = status == ChatStatus.Connected && !sending && !loadingOlder && !browsingHistory && draft.trim().isValidChatText()
 }
 
 @HiltViewModel
-internal class ActivityChatViewModel @Inject constructor(
+class ActivityChatViewModel @Inject constructor(
     savedState: SavedStateHandle,
     private val chat: ActivityChatUseCase,
     session: SessionManager,
@@ -155,7 +156,17 @@ internal class ActivityChatViewModel @Inject constructor(
         socket.join()
     }
 
+    fun returnToLatest() {
+        stop()
+        beforeId = null
+        syncedThrough = null
+        state.update { ActivityChatUiState(draft = it.draft, sendProblem = it.sendProblem) }
+        requestedAuthors.clear()
+        start()
+    }
+
     private suspend fun syncHistory() {
+        if (state.value.browsingHistory) return
         val lastKnownId = syncedThrough
         var cursor: Long? = null
         val loaded = mutableListOf<ChatMessage>()
@@ -165,7 +176,7 @@ internal class ActivityChatViewModel @Inject constructor(
             loaded += page.messages
             cursor = page.nextBeforeId
             // After a reconnect, follow the cursor until the previous contiguous history is reached.
-        } while (lastKnownId != null && cursor != null && cursor > lastKnownId)
+        } while (lastKnownId != null && cursor != null && cursor > lastKnownId && loaded.size <= HISTORY_LIMIT)
 
         merge(loaded)
         syncedThrough = state.value.messages.firstOrNull()?.id ?: 0L
@@ -174,13 +185,13 @@ internal class ActivityChatViewModel @Inject constructor(
 
     fun loadOlder() {
         val cursor = beforeId ?: return
-        if (state.value.status != ChatStatus.Connected || olderRequest?.isActive == true) return
+        if (state.value.sending || state.value.status != ChatStatus.Connected || olderRequest?.isActive == true) return
         olderRequest = viewModelScope.launch {
             state.update { it.copy(loadingOlder = true, olderFailed = false) }
             try {
                 val page = chat.history(route.activityId, cursor)
-                merge(page.messages)
                 beforeId = page.nextBeforeId
+                merge(page.messages, loadingOlder = true)
                 state.update { it.copy(hasOlder = beforeId != null) }
             } catch (error: ChatException) {
                 if (error.failure == ChatFailure.Forbidden || error.failure == ChatFailure.Unauthorized) {
@@ -217,15 +228,24 @@ internal class ActivityChatViewModel @Inject constructor(
     }
 
     private fun receive(message: ChatMessage) {
+        if (state.value.browsingHistory) return
         val isNew = state.value.messages.none { it.id == message.id }
         merge(listOf(message))
         if (isNew && message.authorId == currentUserId && message.text == pendingText) finishSend(null)
     }
 
-    private fun merge(messages: List<ChatMessage>) {
-        state.update {
-            it.copy(messages = (it.messages + messages).distinctBy(ChatMessage::id).sortedByDescending(ChatMessage::id))
-        }
+    private fun merge(messages: List<ChatMessage>, loadingOlder: Boolean = false) {
+        val current = state.value
+        val merged = (current.messages + messages).distinctBy(ChatMessage::id).sortedByDescending(ChatMessage::id)
+        val overflow = merged.size > HISTORY_LIMIT
+        // The API pages backwards only. Keep the end being read and make the live edge reachable.
+        val window = if (loadingOlder) merged.takeLast(HISTORY_LIMIT) else merged.take(HISTORY_LIMIT)
+        if (overflow && !loadingOlder) beforeId = window.last().id
+        state.value = current.copy(
+            messages = window,
+            browsingHistory = current.browsingHistory || (overflow && loadingOlder),
+            hasOlder = beforeId != null,
+        )
     }
 
     private fun interruptSend() {
@@ -249,12 +269,13 @@ internal class ActivityChatViewModel @Inject constructor(
         viewModelScope.launch {
             val result = getProfile(authorId)
             if (result is ProfileResult.Success && state.value.status !in deniedStatuses) {
-                state.update { it.copy(authorNames = it.authorNames + (authorId to result.profile.displayName)) }
+                state.update { it.copy(authorNames = it.authorNames + (authorId to result.data.displayName)) }
             }
         }
     }
 
     private companion object {
+        const val HISTORY_LIMIT = 300
         val deniedStatuses = setOf(ChatStatus.Forbidden, ChatStatus.Unauthorized)
     }
 }

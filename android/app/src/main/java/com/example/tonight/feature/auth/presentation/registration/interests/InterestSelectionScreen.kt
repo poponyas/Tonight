@@ -1,5 +1,10 @@
 package com.example.tonight.feature.auth.presentation.registration.interests
 
+import com.example.tonight.feature.catalog.presentation.interests.InterestCatalog
+import com.example.tonight.feature.catalog.presentation.interests.InterestConnectionError
+import com.example.tonight.feature.catalog.presentation.interests.InterestSelectionCommand
+import com.example.tonight.feature.catalog.presentation.interests.InterestSelectionUiState
+import com.example.tonight.feature.catalog.presentation.interests.InterestSelectionViewModel
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,11 +31,11 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.tonight.R
-import com.example.tonight.feature.auth.domain.result.CatalogResult
+import com.example.tonight.feature.catalog.domain.result.CatalogResult
 import com.example.tonight.feature.auth.domain.result.CompleteRegistrationResult.Error
-import com.example.tonight.feature.auth.presentation.components.AuthBackButton
-import com.example.tonight.feature.auth.presentation.components.AuthPrimaryButton
-import com.example.tonight.feature.auth.presentation.registration.RegistrationStepHeader
+import com.example.tonight.ui.components.BackButtonRow
+import com.example.tonight.ui.components.PrimaryButton
+import com.example.tonight.ui.components.StepHeader
 
 @Composable
 fun InterestSelectionScreen(
@@ -75,7 +80,7 @@ private fun InterestSelectionContent(
                     .safeDrawingPadding()
                     .fillMaxSize(),
             ) {
-                AuthBackButton(
+                BackButtonRow(
                     onBack = { if (!completion.isSubmitting) onBack() },
                     modifier = Modifier
                         .fillMaxWidth()
@@ -98,7 +103,7 @@ private fun InterestSelectionContent(
                             ),
                     ) {
                         Spacer(Modifier.height(16.dp))
-                        RegistrationStepHeader(
+                        StepHeader(
                             title = stringResource(R.string.auth_interest_selection_title),
                             description = stringResource(R.string.auth_interest_selection_description),
                         )
@@ -133,7 +138,7 @@ private fun InterestSelectionContent(
                         onRestartRegistration,
                         onLogin
                     )
-                    AuthPrimaryButton(
+                    PrimaryButton(
                         text = stringResource(
                             if (completion.isSubmitting) R.string.auth_registration_finishing
                             else R.string.auth_interest_selection_finish,

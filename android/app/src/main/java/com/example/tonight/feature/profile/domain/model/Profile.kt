@@ -1,7 +1,7 @@
 package com.example.tonight.feature.profile.domain.model
 
-import com.example.tonight.feature.auth.domain.model.City
-import com.example.tonight.feature.auth.domain.model.Interest
+import com.example.tonight.feature.catalog.domain.model.City
+import com.example.tonight.feature.catalog.domain.model.Interest
 import java.util.UUID
 
 data class Profile(

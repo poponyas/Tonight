@@ -15,8 +15,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.LocationOn
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -41,8 +41,8 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.tonight.R
-import com.example.tonight.feature.auth.domain.model.City
-import com.example.tonight.feature.auth.domain.model.Interest
+import com.example.tonight.feature.catalog.domain.model.City
+import com.example.tonight.feature.catalog.domain.model.Interest
 import com.example.tonight.feature.profile.domain.model.Profile
 import com.example.tonight.feature.profile.presentation.components.ProfileAvatar
 import com.example.tonight.navigation.MainTab
@@ -64,6 +64,7 @@ fun ProfileScreen(
             onEditProfile = onEditProfile,
             onEditInterests = onEditInterests,
             onAvatarError = viewModel::refreshAvatarLink,
+            onRetry = viewModel::loadProfile,
             modifier = Modifier.weight(1f),
         )
 
@@ -73,20 +74,21 @@ fun ProfileScreen(
 @Composable
 private fun ProfileContent(
     state: ProfileUiState,
-    onAvatarError: ((String) -> Unit)? = null,
     onEditProfile: (Profile) -> Unit,
     onEditInterests: () -> Unit,
     modifier: Modifier = Modifier,
+    onRetry: () -> Unit = {},
+    onAvatarError: ((String) -> Unit)? = null,
 ) {
     when (state) {
         ProfileUiState.Loading -> Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             CircularProgressIndicator()
         }
         ProfileUiState.Error -> Box(modifier.fillMaxSize().padding(16.dp), contentAlignment = Alignment.Center) {
-            Text(
-                text = stringResource(R.string.profile_load_error),
-                textAlign = TextAlign.Center,
-            )
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(stringResource(R.string.profile_load_error), textAlign = TextAlign.Center, style = MaterialTheme.typography.titleMedium)
+                TextButton(onClick = onRetry) { Text(stringResource(R.string.feed_retry)) }
+            }
         }
         is ProfileUiState.Success -> Column(
             modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
@@ -263,7 +265,7 @@ fun ProfileInterests(
 
 @Preview(showBackground = true)
 @Composable
-internal fun ProfilePreview() {
+fun ProfilePreview() {
     val profile = Profile(
         userId = UUID(0L, 1L),
         displayName = "Тарас",

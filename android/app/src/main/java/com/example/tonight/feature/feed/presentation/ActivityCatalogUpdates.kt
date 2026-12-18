@@ -9,11 +9,11 @@ import javax.inject.Singleton
 class ActivityCatalogUpdates @Inject constructor() {
 
     private val _changes = MutableSharedFlow<ChangedCategory>()
-    internal val changes = _changes.asSharedFlow()
+    val changes = _changes.asSharedFlow()
 
-    internal suspend fun notifyChanged(cityId: Long, categoryId: Long) {
+    suspend fun notifyChanged(cityId: Long, categoryId: Long) {
         _changes.emit(ChangedCategory(cityId, categoryId))
     }
 
-    internal data class ChangedCategory(val cityId: Long, val categoryId: Long)
+    data class ChangedCategory(val cityId: Long, val categoryId: Long)
 }

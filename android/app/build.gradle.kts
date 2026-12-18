@@ -9,6 +9,7 @@ plugins {
 }
 
 val debugApiBaseUrl = providers.gradleProperty("tonight.debugApiBaseUrl")
+val releaseApiBaseUrl = providers.gradleProperty("tonight.releaseApiBaseUrl")
 
 android {
     namespace = "com.example.tonight"
@@ -22,7 +23,6 @@ android {
         versionName = "1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        buildConfigField("String", "API_BASE_URL", "\"\"")
     }
 
     buildTypes {
@@ -30,6 +30,12 @@ android {
             optimization {
                 enable = false
             }
+
+            buildConfigField(
+                "String",
+                "API_BASE_URL",
+                "\"${URI(releaseApiBaseUrl.get()).toASCIIString()}\"",
+            )
         }
 
         debug {

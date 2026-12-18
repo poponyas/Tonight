@@ -2,29 +2,23 @@ package com.example.tonight.feature.feed.presentation.feed
 
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Surface
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.ui.window.Dialog
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.unit.dp
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
 import com.example.tonight.R
 import com.example.tonight.feature.feed.domain.result.ActivityResult
+import com.example.tonight.ui.components.ConfirmationDialog
 
 @Composable
-internal fun ParticipationActions(
+fun ParticipationActions(
     state: ActivityDetailsUiState.Content,
     status: ActivityDetailsStatus,
     isSignedIn: Boolean,
@@ -86,7 +80,7 @@ internal fun ParticipationActions(
 }
 
 @Composable
-internal fun ParticipationConfirmationDialog(
+fun ParticipationConfirmationDialog(
     dialog: ActivityParticipationDialog,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
@@ -106,27 +100,14 @@ internal fun ParticipationConfirmationDialog(
         ActivityParticipationDialog.LeaveActivity -> R.string.activity_leave_question
         ActivityParticipationDialog.LeaveWaitlist -> R.string.activity_leave_waitlist_question
     }
-    Dialog(onDismissRequest = onDismiss) {
-        Surface(shape = MaterialTheme.shapes.extraLarge) {
-            Column(
-                modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(24.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Text(stringResource(title), style = MaterialTheme.typography.headlineSmall)
-                Text(stringResource(message))
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                TextButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp)) {
-                    Text(stringResource(if (dialog == ActivityParticipationDialog.JoinWaitlist) R.string.activity_dialog_back else R.string.activity_dialog_stay), style = MaterialTheme.typography.labelLarge)
-                }
-                Button(
-                    onClick = onConfirm,
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp),
-                    shape = RoundedCornerShape(12.dp),
-                    colors = if (dialog == ActivityParticipationDialog.JoinWaitlist) ButtonDefaults.buttonColors()
-                    else ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error, contentColor = MaterialTheme.colorScheme.onError),
-                ) { Text(stringResource(action), style = MaterialTheme.typography.labelLarge) }
-                }
-            }
-        }
-    }
+    val joining = dialog == ActivityParticipationDialog.JoinWaitlist
+    ConfirmationDialog(
+        title = stringResource(title),
+        message = stringResource(message),
+        confirmText = stringResource(action),
+        dismissText = stringResource(if (joining) R.string.activity_dialog_back else R.string.activity_dialog_stay),
+        onConfirm = onConfirm,
+        onDismiss = onDismiss,
+        destructive = !joining,
+    )
 }

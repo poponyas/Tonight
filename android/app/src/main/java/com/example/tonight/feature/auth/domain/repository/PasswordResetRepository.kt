@@ -1,14 +1,16 @@
-
 package com.example.tonight.feature.auth.domain.repository
 
-enum class ResetResult {
-    Success,
-    InvalidEmail,
-    InvalidPassword,
-    InvalidCode,
-    Connection,
-    Server,
-    InvalidRequest,
+sealed interface ResetResult {
+    data object Success : ResetResult
+
+    enum class Error : ResetResult {
+        InvalidEmail,
+        InvalidPassword,
+        InvalidCode,
+        Connection,
+        Server,
+        InvalidRequest,
+    }
 }
 
 interface PasswordResetRepository {

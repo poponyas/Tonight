@@ -1,6 +1,6 @@
 package com.example.tonight.feature.feed.presentation.filters
 
-import com.example.tonight.feature.auth.domain.model.Interest
+import com.example.tonight.feature.catalog.domain.model.Interest
 import com.example.tonight.feature.feed.domain.model.ActivityCatalogQuery
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -8,9 +8,9 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.temporal.TemporalAdjusters
 
-internal const val SEARCH_DELAY_MS = 350L
+const val SEARCH_DELAY_MS = 350L
 
-internal data class ActivityFilters(
+data class ActivityFilters(
     val date: ActivityDate = ActivityDate.All,
     val interest: Interest? = null,
     val interestCategoryId: Long? = null,
@@ -49,14 +49,14 @@ internal data class ActivityFilters(
     }
 }
 
-internal sealed interface ActivityDate {
+sealed interface ActivityDate {
     data object All : ActivityDate
     data object Today : ActivityDate
     data object Weekend : ActivityDate
     data class Exact(val day: LocalDate) : ActivityDate
 }
 
-internal enum class ActivitySort(val queryValue: String) {
+enum class ActivitySort(val queryValue: String) {
     Upcoming("starts_at"),
     Newest("created_at"),
 }

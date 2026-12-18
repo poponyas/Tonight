@@ -7,7 +7,7 @@ import retrofit2.http.GET
 import retrofit2.http.Header
 import retrofit2.http.Query
 
-internal interface ActivityStatisticsApi {
+interface ActivityStatisticsApi {
     @GET("activities/me/statistics")
     suspend fun personal(
         @Header("Authorization") authorization: String,
@@ -40,7 +40,7 @@ internal interface ActivityStatisticsApi {
 }
 
 @Serializable
-internal data class PersonalStatisticsDto(
+data class PersonalStatisticsDto(
     val year: Int,
     val month: Int,
     @SerialName("completed_count") val completedCount: Long,
@@ -49,10 +49,10 @@ internal data class PersonalStatisticsDto(
 )
 
 @Serializable
-internal data class CategoryStatisticsDto(val items: List<CategoryStatisticsItemDto>)
+data class CategoryStatisticsDto(val items: List<CategoryStatisticsItemDto>)
 
 @Serializable
-internal data class CategoryStatisticsItemDto(
+data class CategoryStatisticsItemDto(
     @SerialName("city_id") val cityId: Long,
     @SerialName("city_name") val cityName: String,
     @SerialName("category_id") val categoryId: Long,
@@ -66,7 +66,7 @@ internal data class CategoryStatisticsItemDto(
 )
 
 @Serializable
-internal data class AppStatisticsDto(
+data class AppStatisticsDto(
     @SerialName("new_users_count") val newUsersCount: Long,
     @SerialName("deleted_users_count") val deletedUsersCount: Long,
     @SerialName("created_activities_count") val createdActivitiesCount: Long,
@@ -77,10 +77,10 @@ internal data class AppStatisticsDto(
 )
 
 @Serializable
-internal data class WaitlistStatisticsDto(val items: List<WaitlistWeekDto>)
+data class WaitlistStatisticsDto(val items: List<WaitlistWeekDto>)
 
 @Serializable
-internal data class WaitlistWeekDto(
+data class WaitlistWeekDto(
     @SerialName("week_start") val weekStart: String,
     @SerialName("waitlisted_count") val waitlistedCount: Long,
     @SerialName("promoted_count") val promotedCount: Long,

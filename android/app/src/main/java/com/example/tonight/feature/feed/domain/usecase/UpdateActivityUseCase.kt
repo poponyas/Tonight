@@ -1,5 +1,6 @@
 package com.example.tonight.feature.feed.domain.usecase
 
+import com.example.tonight.feature.feed.domain.result.toActivityResultError
 import com.example.tonight.feature.auth.domain.session.SessionManager
 import com.example.tonight.feature.feed.domain.model.ActivityPatch
 import com.example.tonight.feature.feed.domain.repository.ActivitiesRepository
@@ -12,7 +13,7 @@ class UpdateActivityUseCase @Inject constructor(
 ) {
 
     suspend operator fun invoke(activityId: Long, patch: ActivityPatch): ActivityResult<Unit> {
-        return sessionManager.requestWithAccessToken(ActivityResult.Error.Unauthorized) { accessToken ->
+        return sessionManager.requestWithAccessToken(ActivityResult.Error.Unauthorized, { it.toActivityResultError() }) { accessToken ->
             repository.updateActivity(accessToken, activityId, patch)
         }
     }

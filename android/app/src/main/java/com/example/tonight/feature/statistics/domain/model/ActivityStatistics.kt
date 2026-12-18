@@ -2,9 +2,9 @@ package com.example.tonight.feature.statistics.domain.model
 
 import java.time.LocalDate
 
-internal sealed interface ActivityStatistics
+sealed interface ActivityStatistics
 
-internal data class PersonalStatistics(
+data class PersonalStatistics(
     val completedCount: Long,
     val cancelledCount: Long,
     val notAdmittedCount: Long,
@@ -13,9 +13,9 @@ internal data class PersonalStatistics(
         get() = completedCount == 0L && cancelledCount == 0L && notAdmittedCount == 0L
 }
 
-internal data class CategoryStatistics(val items: List<CategoryStatisticsItem>) : ActivityStatistics
+data class CategoryStatistics(val items: List<CategoryStatisticsItem>) : ActivityStatistics
 
-internal data class CategoryStatisticsItem(
+data class CategoryStatisticsItem(
     val cityId: Long,
     val cityName: String,
     val categoryId: Long,
@@ -28,7 +28,7 @@ internal data class CategoryStatisticsItem(
     val rank: Long,
 )
 
-internal data class AppStatistics(
+data class AppStatistics(
     val newUsersCount: Long,
     val deletedUsersCount: Long,
     val createdActivitiesCount: Long,
@@ -38,9 +38,9 @@ internal data class AppStatistics(
     val ongoingCount: Long,
 ) : ActivityStatistics
 
-internal data class WaitlistStatistics(val weeks: List<WaitlistWeek>) : ActivityStatistics
+data class WaitlistStatistics(val weeks: List<WaitlistWeek>) : ActivityStatistics
 
-internal data class WaitlistWeek(
+data class WaitlistWeek(
     val weekStart: LocalDate,
     val waitlistedCount: Long,
     val promotedCount: Long,
@@ -51,7 +51,7 @@ internal data class WaitlistWeek(
     val conversionChangePp: Double?,
 )
 
-internal data class StatisticsPeriod(val from: LocalDate, val through: LocalDate) {
+data class StatisticsPeriod(val from: LocalDate, val through: LocalDate) {
     val until: LocalDate
         get() = through.plusDays(1)
 }

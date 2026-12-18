@@ -2,27 +2,28 @@ package com.example.tonight.feature.feed.presentation.activity_form
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.example.tonight.feature.auth.domain.result.CatalogResult
-import com.example.tonight.feature.auth.domain.usecase.GetCitiesUseCase
-import com.example.tonight.feature.auth.domain.usecase.GetCategoriesUseCase
-import com.example.tonight.feature.auth.domain.usecase.GetInterestsUseCase
+import com.example.tonight.feature.catalog.domain.model.City
+import com.example.tonight.feature.catalog.domain.result.CatalogResult
+import com.example.tonight.feature.catalog.domain.usecase.GetCategoriesUseCase
+import com.example.tonight.feature.catalog.domain.usecase.GetCitiesUseCase
+import com.example.tonight.feature.catalog.domain.usecase.GetInterestsUseCase
 import com.example.tonight.feature.feed.domain.result.ActivityResult
 import com.example.tonight.feature.feed.domain.usecase.CreateActivityUseCase
 import com.example.tonight.feature.feed.presentation.ActivityCatalogUpdates
 import com.example.tonight.feature.profile.domain.result.ProfileResult
 import com.example.tonight.feature.profile.domain.usecase.GetProfileUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
+import java.time.Instant
+import javax.inject.Inject
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import java.time.Instant
-import javax.inject.Inject
 
 @HiltViewModel
-internal class CreateActivityViewModel @Inject constructor(
+class CreateActivityViewModel @Inject constructor(
     private val getProfileUseCase: GetProfileUseCase,
     private val getCategoriesUseCase: GetCategoriesUseCase,
     private val getInterestsUseCase: GetInterestsUseCase,
@@ -33,6 +34,10 @@ internal class CreateActivityViewModel @Inject constructor(
 
     private val _uiState = MutableStateFlow(ActivityFormState())
     val uiState = _uiState.asStateFlow()
+    private var defaultCity: City? = null
+
+    fun hasUnsavedChanges(): Boolean = _uiState.value.draft != ActivityFormDraft(city = defaultCity)
+
     private var cityJob: Job? = null
     private var categoriesJob: Job? = null
     private var interestsJob: Job? = null
@@ -65,8 +70,9 @@ internal class CreateActivityViewModel @Inject constructor(
         _uiState.update { it.copy(isLoadingCity = true, hasCityError = false) }
         cityJob = viewModelScope.launch {
             val result = getProfileUseCase()
-            val profileCity = (result as? ProfileResult.Success)?.profile?.city?.let { getCitiesUseCase.withTimeZone(it) }
+            val profileCity = (result as? ProfileResult.Success)?.data?.city?.let { getCitiesUseCase.withTimeZone(it) }
             ensureActive()
+            defaultCity = profileCity
             _uiState.update { current ->
                 when (result) {
                     is ProfileResult.Success -> current.copy(

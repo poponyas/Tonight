@@ -14,7 +14,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 
 @Composable
-internal fun ActivityListEmpty(
+fun ActivityListEmpty(
     icon: ImageVector,
     message: String,
     action: @Composable () -> Unit = {},

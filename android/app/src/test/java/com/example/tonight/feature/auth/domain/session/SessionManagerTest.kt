@@ -8,8 +8,10 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.Instant
 import java.util.UUID
@@ -18,6 +20,7 @@ class SessionManagerTest {
     private val userId = UUID.randomUUID()
     private val renewed = session("new", Instant.now().plusSeconds(900))
     private var refresh: suspend () -> SessionResult<AuthSession> = { SessionResult.Success(renewed) }
+    private var fetchSession: suspend (String) -> SessionResult<CurrentSession> = { error("Unexpected session check") }
     private var refreshCalls = 0
     private var logoutResult: SessionResult<Unit> = SessionResult.Success(Unit)
 
@@ -46,7 +49,7 @@ class SessionManagerTest {
                 error("Unexpected login")
 
             override suspend fun currentSession(accessToken: String): SessionResult<CurrentSession> =
-                error("Unexpected session check")
+                fetchSession(accessToken)
 
             override suspend fun logout(accessToken: String): SessionResult<Unit> =
                 logoutResult
@@ -73,6 +76,25 @@ class SessionManagerTest {
         manager.establish(session("old", Instant.now().plusSeconds(900)))
 
         assertEquals("old", manager.currentAccessToken())
+        assertEquals(0, refreshCalls)
+    }
+
+    @Test
+    fun readsAdminAccessAgainWhenRoleChangesInTheSameSession() = runTest {
+        manager.establish(session("old", Instant.now().plusSeconds(900)))
+        val current = CurrentSession(userId, UUID.randomUUID())
+        var serverSession = current
+        fetchSession = { token ->
+            assertEquals("old", token)
+            SessionResult.Success(serverSession)
+        }
+
+        assertFalse(manager.hasAdminAccess(userId))
+        serverSession = current.copy(isAdmin = true)
+        assertTrue(manager.hasAdminAccess(userId))
+        assertFalse(manager.hasAdminAccess(UUID.randomUUID()))
+        serverSession = current
+        assertFalse(manager.hasAdminAccess(userId))
         assertEquals(0, refreshCalls)
     }
 
@@ -127,7 +149,7 @@ class SessionManagerTest {
         manager.establish(session("old", Instant.now().plusSeconds(900)))
         val attempts = mutableListOf<String>()
 
-        val result = manager.requestWithAccessToken(unauthorized = 401) { token ->
+        val result = manager.requestWithAccessToken(unauthorized = 401, onFailure = { error("Unexpected session failure: $it") }) { token ->
             attempts += token
             if (token == "new") 200 else 401
         }

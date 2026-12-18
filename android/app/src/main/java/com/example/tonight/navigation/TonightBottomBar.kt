@@ -40,7 +40,7 @@ import androidx.compose.ui.unit.dp
 import com.example.tonight.R
 
 enum class MainTab(
-    @StringRes val label: Int,
+    @param:StringRes val label: Int,
     val icon: ImageVector
 ) {
     Feed(R.string.feed_title, Icons.Filled.Home),

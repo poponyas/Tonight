@@ -16,9 +16,9 @@ import java.io.IOException
 private const val MAX_AVATAR_DIMENSION = 1024
 private const val MAX_AVATAR_BYTES = 5 * 1024 * 1024
 
-internal class AvatarTooLargeException : IllegalArgumentException("Avatar must be at most 5 MiB")
+class AvatarTooLargeException : IllegalArgumentException("Avatar must be at most 5 MiB")
 
-internal suspend fun createAvatarPart(
+suspend fun createAvatarPart(
     resolver: ContentResolver,
     uri: Uri,
 ): MultipartBody.Part = withContext(Dispatchers.IO) {

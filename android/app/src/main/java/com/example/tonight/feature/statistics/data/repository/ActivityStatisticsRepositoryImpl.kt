@@ -19,7 +19,7 @@ import java.time.YearMonth
 import java.time.format.DateTimeParseException
 import javax.inject.Inject
 
-internal class ActivityStatisticsRepositoryImpl @Inject constructor(
+class ActivityStatisticsRepositoryImpl @Inject constructor(
     private val api: ActivityStatisticsApi,
 ) : ActivityStatisticsRepository {
     override suspend fun getPersonal(token: String, month: YearMonth): ActivityResult<PersonalStatistics> = request(

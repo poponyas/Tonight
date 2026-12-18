@@ -1,8 +1,8 @@
 package com.example.tonight.feature.feed.presentation.activity_form
 
-import com.example.tonight.feature.auth.domain.model.Category
-import com.example.tonight.feature.auth.domain.model.City
-import com.example.tonight.feature.auth.domain.model.Interest
+import com.example.tonight.feature.catalog.domain.model.Category
+import com.example.tonight.feature.catalog.domain.model.City
+import com.example.tonight.feature.catalog.domain.model.Interest
 import com.example.tonight.feature.feed.domain.model.NewActivity
 import com.example.tonight.feature.feed.domain.result.ActivityResult
 import java.time.Instant
@@ -12,7 +12,7 @@ private const val TITLE_LIMIT = 150
 private const val LOCATION_LIMIT = 300
 private const val DESCRIPTION_LIMIT = 2000
 
-internal data class ActivityFormDraft(
+data class ActivityFormDraft(
     val title: String = "",
     val category: Category? = null,
     val city: City? = null,
@@ -30,7 +30,7 @@ internal data class ActivityFormDraft(
         if (locationText.trim().characterCount() !in 1..LOCATION_LIMIT) add(ActivityFormField.Location)
         if (startsAt == null || !startsAt.toInstant().isAfter(now)) add(ActivityFormField.StartsAt)
         if (startsAt != null && endsAt != null && !endsAt.isAfter(startsAt)) add(ActivityFormField.EndsAt)
-        if ((capacity.trim().toIntOrNull() ?: 0) <= 0) add(ActivityFormField.Capacity)
+        if ((capacity.trim().toIntOrNull() ?: 0) !in 1..100) add(ActivityFormField.Capacity)
         if (description.trim().characterCount() > DESCRIPTION_LIMIT) add(ActivityFormField.Description)
     }
 
@@ -49,17 +49,17 @@ internal data class ActivityFormDraft(
 
 private fun String.characterCount(): Int = codePointCount(0, length)
 
-internal enum class ActivityFormField {
+enum class ActivityFormField {
     Title, Category, City, Location, StartsAt, EndsAt, Capacity, Description
 }
 
-internal sealed interface ActivityFormOptions<out T> {
+sealed interface ActivityFormOptions<out T> {
     data object Loading : ActivityFormOptions<Nothing>
     data object Error : ActivityFormOptions<Nothing>
     data class Ready<T>(val items: List<T>) : ActivityFormOptions<T>
 }
 
-internal data class ActivityFormState(
+data class ActivityFormState(
     val draft: ActivityFormDraft = ActivityFormDraft(),
     val categories: ActivityFormOptions<Category> = ActivityFormOptions.Loading,
     val interests: ActivityFormOptions<Interest>? = null,
