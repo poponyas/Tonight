@@ -16,25 +16,40 @@ android {
     compileSdk = 37
 
     defaultConfig {
-        applicationId = "com.example.tonight"
+        applicationId = "com.tonight.app"
         minSdk = 26
         targetSdk = 36
         versionCode = 1
         versionName = "1.0"
+    }
 
+    signingConfigs {
+        create("release") {
+            storeFile = providers.environmentVariable("TONIGHT_STORE_FILE")
+                .orNull?.let { file(it) }
+
+            storePassword = providers.environmentVariable("TONIGHT_STORE_PASSWORD").orNull
+            keyAlias = providers.environmentVariable("TONIGHT_KEY_ALIAS").orNull
+            keyPassword = providers.environmentVariable("TONIGHT_KEY_PASSWORD").orNull
+        }
     }
 
     buildTypes {
         release {
-            optimization {
-                enable = false
-            }
+            isMinifyEnabled = true
+            isShrinkResources = true
+
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt")
+            )
 
             buildConfigField(
                 "String",
                 "API_BASE_URL",
                 "\"${URI(releaseApiBaseUrl.get()).toASCIIString()}\"",
             )
+
+            signingConfig = signingConfigs.getByName("release")
         }
 
         debug {
