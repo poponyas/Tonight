@@ -12,6 +12,10 @@ DECLARE
     person_no integer;
     meeting_no integer;
     category_no integer;
+    category_count integer;
+    future_count integer;
+    past_count integer;
+    slot_no integer;
     member_no integer;
     message_no integer;
     user_ids uuid[];
@@ -44,6 +48,8 @@ BEGIN
     IF EXISTS (SELECT FROM users WHERE email LIKE 'demo-seed-%@example.test') THEN
         RAISE EXCEPTION 'Демонстрационные данные уже загружены';
     END IF;
+
+    SELECT count(*) INTO category_count FROM categories WHERE is_active;
 
     FOR city IN
         SELECT id FROM cities ORDER BY random()
@@ -103,8 +109,12 @@ BEGIN
 
         FOR category IN SELECT id, name FROM categories WHERE is_active ORDER BY random() LOOP
             category_no := category_no + 1;
+            future_count := GREATEST(8, ceil(80.0 / category_count)::integer) + floor(random() * 5)::integer;
+            past_count := 2 + floor(random() * 4)::integer;
 
-            FOR meeting_no IN 1..(1 + floor(random() * 2)::integer) LOOP
+            FOR meeting_no IN 1..(future_count + past_count) LOOP
+                slot_no := ((CASE WHEN meeting_no <= future_count THEN meeting_no
+                                 ELSE meeting_no - future_count END) - 1) * category_count + category_no - 1;
                 SELECT array_agg(u ORDER BY random()) INTO members FROM unnest(user_ids) AS u;
 
                 SELECT array_agg(i.id ORDER BY draw), (array_agg(i.name ORDER BY draw))[1]
@@ -116,13 +126,13 @@ BEGIN
                 ) i;
 
                 starts := CASE
-                    WHEN meeting_no = 1 THEN now() + interval '3 hours' + (category_no - 1) * interval '1 day' + random() * interval '2 hours'
-                    WHEN category_no = 1 AND random() < 0.4 THEN now() - interval '30 minutes'
-                    ELSE now() - category_no * interval '2 days' - random() * interval '3 hours'
+                    WHEN meeting_no <= future_count THEN now() + interval '3 hours' + slot_no * interval '6 hours' + random() * interval '1 hour'
+                    WHEN category_no = 1 AND meeting_no = future_count + 1 AND random() < 0.4 THEN now() - interval '30 minutes'
+                    ELSE now() - interval '6 hours' - slot_no * interval '6 hours' - random() * interval '1 hour'
                 END;
                 ends := starts + (1 + floor(random() * 4) * 0.5) * interval '1 hour';
                 activity_created := LEAST(starts, now()) - interval '14 days';
-                cancelled := CASE WHEN meeting_no = 2 AND ends < now() AND random() < 0.15
+                cancelled := CASE WHEN meeting_no > 1 AND ends < now() AND random() < 0.15
                                   THEN activity_created + interval '7 days' END;
                 capacity_value := 2 + floor(random() * 9)::integer;
                 confirmed_count := CASE WHEN random() < 0.4 THEN capacity_value
