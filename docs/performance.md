@@ -41,7 +41,7 @@
 
 Используйте выделенную локальную БД, подготовленную миграциями и справочниками. Нагрузочный seed вставляет большой объём данных, поэтому не запускайте его в рабочей БД с пользовательскими записями.
 
-Для новых замеров используйте актуальный [генератор тестовых данных](../database/seeds/README.md). Его нагрузочный режим имеет другое распределение и объём данных. Для воспроизведения исходного набора сохранённых замеров можно получить прежнюю версию SQL из Git (коммит `fa882b9`).
+Для воспроизведения исходного набора сохранённых замеров используйте прежнюю версию SQL из Git (коммит `fa882b9`).
 
 ```bash
 git show fa882b9:database/seeds/seed_load.sql | docker compose exec -T tonight-postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1'
@@ -50,7 +50,7 @@ git show fa882b9:database/seeds/seed_load.sql | docker compose exec -T tonight-p
 В локальном окружении из [getting-started.md](getting-started.md) после подготовки новой экспериментальной БД:
 
 ```bash
-docker compose exec -T tonight-postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1 -f /seeds/seed_load.sql'
+docker compose exec -T tonight-postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1 -f /seeds/seed_demo.sql'
 docker compose exec -T tonight-postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1' < performance/01_city_activities.sql
 ```
 
