@@ -23,12 +23,15 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.composable
 import com.example.tonight.R
 import com.example.tonight.feature.auth.domain.session.ActiveAccount
+import com.example.tonight.feature.auth.presentation.session.AuthSessionCommand
 import com.example.tonight.feature.auth.presentation.session.AuthSessionUiState
 import com.example.tonight.feature.auth.presentation.session.AuthSessionViewModel
 import com.example.tonight.feature.auth.presentation.session.messageRes
 import com.example.tonight.feature.catalog.presentation.city.CitySelectionScreen
+import com.example.tonight.feature.feed.presentation.feed.FeedCommand
 import com.example.tonight.feature.feed.presentation.feed.FeedViewModel
 import com.example.tonight.feature.profile.domain.result.ProfileResult
+import com.example.tonight.feature.profile.presentation.edit_interests.EditProfileInterestsCommand
 import com.example.tonight.feature.profile.presentation.edit_interests.EditProfileInterestsScreen
 import com.example.tonight.feature.profile.presentation.edit_interests.EditProfileInterestsViewModel
 import com.example.tonight.feature.profile.presentation.edit_profile.EditProfileCommand
@@ -36,6 +39,7 @@ import com.example.tonight.feature.profile.presentation.edit_profile.EditProfile
 import com.example.tonight.feature.profile.presentation.edit_profile.EditProfileScreen
 import com.example.tonight.feature.profile.presentation.edit_profile.EditProfileViewModel
 import com.example.tonight.feature.profile.presentation.profile.OtherProfileScreen
+import com.example.tonight.feature.profile.presentation.profile.ProfileCommand
 import com.example.tonight.feature.profile.presentation.profile.ProfileScreen
 import com.example.tonight.feature.profile.presentation.profile.ProfileUiState
 import com.example.tonight.feature.profile.presentation.profile.ProfileViewModel
@@ -84,18 +88,21 @@ fun NavGraphBuilder.profileGraph(
             }
             val profileViewModel: ProfileViewModel = hiltViewModel(profileEntry)
 
+            fun isLocked() = viewModel.uiState.value.isSaving ||
+                profileViewModel.deleting.value || authSessionViewModel.uiState.value.isWorking
+
             val feedEntry = remember(entry) { navController.getBackStackEntry<Feed>() }
             val feedViewModel = hiltViewModel<FeedViewModel>(feedEntry)
 
             val onBack: () -> Unit = {
-                if (navController.currentBackStackEntry == entry && !viewModel.uiState.value.isSaving) {
-                    if (viewModel.uiState.value.avatarNeedsRefresh) profileViewModel.loadProfile()
+                if (navController.currentBackStackEntry == entry && !isLocked()) {
+                    if (viewModel.uiState.value.avatarNeedsRefresh) profileViewModel.processCommand(ProfileCommand.LoadProfile)
                     navController.popBackStack()
                 }
             }
             val discard = rememberSaveable { mutableStateOf(false) }
             val requestBack: () -> Unit = {
-                if (!viewModel.uiState.value.isSaving) {
+                if (!isLocked()) {
                     if (viewModel.hasUnsavedChanges(viewModel.uiState.value)) discard.value = true else onBack()
                 }
             }
@@ -107,15 +114,15 @@ fun NavGraphBuilder.profileGraph(
                 val savedProfile = state.savedProfile
                 val updatedProfile = savedProfile ?: state.persistedProfile
                 if (updatedProfile != null && navController.currentBackStackEntry == entry) {
-                    profileViewModel.applySavedProfile(updatedProfile)
-                    feedViewModel.onProfileCityChanged(updatedProfile.city)
+                    profileViewModel.processCommand(ProfileCommand.ApplySavedProfile(updatedProfile))
+                    feedViewModel.processCommand(FeedCommand.OnProfileCityChanged(updatedProfile.city))
                     if (savedProfile != null) navController.popBackStack()
                 }
             }
             val photoPicker = rememberLauncherForActivityResult(
                 ActivityResultContracts.PickVisualMedia(),
             ) { uri ->
-                if (uri != null) {
+                if (uri != null && !isLocked()) {
                     viewModel.processCommand(EditProfileCommand.SelectPhoto(uri))
                 }
             }
@@ -124,8 +131,8 @@ fun NavGraphBuilder.profileGraph(
             val deleting = profileViewModel.deleting.collectAsStateWithLifecycle().value
             val deleteError = profileViewModel.deleteError.collectAsStateWithLifecycle().value
             EditProfileScreen(
-                onLogout = authSessionViewModel::logout,
-                onDeleteAccount = profileViewModel::deleteAccount,
+                onLogout = { if (!isLocked()) authSessionViewModel.processCommand(AuthSessionCommand.Logout) },
+                onDeleteAccount = { if (!isLocked()) profileViewModel.processCommand(ProfileCommand.DeleteAccount) },
                 isAccountActionWorking = deleting || sessionState.value.isWorking,
                 accountError = when (deleteError) {
                     ProfileResult.Error.ActiveOrganizedActivity -> stringResource(R.string.profile_delete_active_activity)
@@ -139,29 +146,29 @@ fun NavGraphBuilder.profileGraph(
                 name = state.name,
                 cityName = state.city.name,
                 bio = state.bio,
-                onNameChange = { viewModel.processCommand(EditProfileCommand.InputName(it)) },
-                onBioChange = { viewModel.processCommand(EditProfileCommand.InputBio(it)) },
+                onNameChange = { if (!isLocked()) viewModel.processCommand(EditProfileCommand.InputName(it)) },
+                onBioChange = { if (!isLocked()) viewModel.processCommand(EditProfileCommand.InputBio(it)) },
                 onBackClick = requestBack,
                 onEditAvatar = {
-                    if (!viewModel.uiState.value.isSaving) {
+                    if (!isLocked()) {
                         photoPicker.launch(
                             PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
                         )
                     }
                 },
                 onSelectCity = {
-                    if (!viewModel.uiState.value.isSaving) {
+                    if (!isLocked()) {
                         navController.navigate(EditProfileCityRoute) { launchSingleTop = true }
                     }
                 },
-                onSave = { viewModel.processCommand(EditProfileCommand.Save(currentProfile)) },
+                onSave = { if (!isLocked()) viewModel.processCommand(EditProfileCommand.Save(currentProfile)) },
                 isSaveEnabled = viewModel.canSave(state),
                 isSaving = state.isSaving,
                 saveError = state.saveError,
                 photoUri = state.selectedPhotoUri,
                 avatarUrl = currentProfile?.avatarUrl,
                 onToggleAvatarRemoval = if (currentProfile?.avatarUrl != null || state.avatarNeedsRefresh) {
-                    { viewModel.processCommand(EditProfileCommand.ToggleAvatarRemoval) }
+                    { if (!isLocked()) viewModel.processCommand(EditProfileCommand.ToggleAvatarRemoval) }
                 } else null,
                 removeAvatarOnSave = state.removeAvatarOnSave,
                 avatarDeleteError = state.avatarDeleteError,
@@ -217,7 +224,7 @@ fun NavGraphBuilder.profileGraph(
             LaunchedEffect(state?.savedInterests) {
                 val interests = state?.savedInterests ?: return@LaunchedEffect
                 if (navController.currentBackStackEntry == entry) {
-                    profileViewModel.applySavedInterests(interests)
+                    profileViewModel.processCommand(ProfileCommand.ApplySavedInterests(interests))
                     navController.popBackStack()
                 }
             }
@@ -229,8 +236,8 @@ fun NavGraphBuilder.profileGraph(
             } else {
                 EditProfileInterestsScreen(
                     state = state,
-                    onToggle = viewModel::toggle,
-                    onSave = viewModel::save,
+                    onToggle = { viewModel.processCommand(EditProfileInterestsCommand.Toggle(it)) },
+                    onSave = { viewModel.processCommand(EditProfileInterestsCommand.Save) },
                     onBack = {
                         if (navController.currentBackStackEntry == entry &&
                             viewModel.uiState.value?.isSaving != true

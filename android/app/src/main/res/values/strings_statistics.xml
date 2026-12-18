@@ -47,4 +47,6 @@
     <string name="statistics_admin_conversion_change">Изменение доли за неделю, п. п.</string>
     <string name="statistics_admin_no_value">—</string>
     <string name="statistics_admin_waitlist_empty">За выбранный период нет данных по очереди</string>
+    <string name="statistics_period_error">Выберите другой период.</string>
+    <string name="statistics_city_error">Выберите другой город.</string>
 </resources>

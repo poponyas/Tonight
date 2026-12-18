@@ -57,6 +57,7 @@ fun ActivityCard(
             Text(
                 text = activity.title,
                 style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurface,
                 minLines = 2,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,

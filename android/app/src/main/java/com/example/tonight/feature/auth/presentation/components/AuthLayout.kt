@@ -56,6 +56,7 @@ fun AuthLayout(
         Column(
             modifier = Modifier
                 .statusBarsPadding()
+                .imePadding()
                 .widthIn(max = 440.dp)
                 .fillMaxWidth()
                 .padding(horizontal = 24.dp)
@@ -83,7 +84,6 @@ fun AuthCard(
         Column(
             modifier = Modifier
                 .padding(24.dp)
-                .imePadding()
                 .verticalScroll(rememberScrollState())
         ) {
             ScreenTitle(

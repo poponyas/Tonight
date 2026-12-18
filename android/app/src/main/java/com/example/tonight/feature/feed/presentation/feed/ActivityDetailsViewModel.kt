@@ -51,11 +51,26 @@ class ActivityDetailsViewModel @Inject constructor(
         loadDetails()
     }
 
-    fun retryDetails() {
+    fun processCommand(command: ActivityDetailsCommand) {
+        when (command) {
+            ActivityDetailsCommand.RetryDetails -> retryDetails()
+            ActivityDetailsCommand.RefreshDetails -> refreshDetails()
+            is ActivityDetailsCommand.RequestCancellation -> requestCancellation(command.userId)
+            ActivityDetailsCommand.DismissCancellation -> dismissCancellation()
+            ActivityDetailsCommand.ExpireCancellation -> expireCancellation()
+            is ActivityDetailsCommand.ConfirmCancellation -> confirmCancellation(command.userId)
+            is ActivityDetailsCommand.OnParticipationClick -> onParticipationClick(command.userId)
+            is ActivityDetailsCommand.ConfirmParticipationChange -> confirmParticipationChange(command.userId)
+            ActivityDetailsCommand.DismissParticipationDialog -> dismissParticipationDialog()
+            ActivityDetailsCommand.LoadParticipants -> loadParticipants()
+        }
+    }
+
+    private fun retryDetails() {
         if (_uiState.value == ActivityDetailsUiState.Error) loadDetails()
     }
 
-    fun refreshDetails() {
+    private fun refreshDetails() {
         val state = _uiState.value as? ActivityDetailsUiState.Content ?: return
         if (state.isBusy || state.participationDialog != null || state.showCancellationDialog) return
 
@@ -64,7 +79,7 @@ class ActivityDetailsViewModel @Inject constructor(
         }
     }
 
-    fun requestCancellation(userId: UUID?) {
+    private fun requestCancellation(userId: UUID?) {
         val state = _uiState.value as? ActivityDetailsUiState.Content ?: return
         if (state.isBusy || state.hasRefreshError) return
         if (state.statusFor(userId, Instant.now()) != ActivityDetailsStatus.Organizer) return
@@ -72,16 +87,30 @@ class ActivityDetailsViewModel @Inject constructor(
         _uiState.value = state.copy(showCancellationDialog = true, cancellationError = null)
     }
 
-    fun dismissCancellation() {
+    private fun dismissCancellation() {
         val state = _uiState.value as? ActivityDetailsUiState.Content ?: return
         if (state.showCancellationDialog) _uiState.value = state.copy(showCancellationDialog = false)
     }
 
-    fun confirmCancellation(userId: UUID?) {
+    private fun expireCancellation() {
+        val state = _uiState.value as? ActivityDetailsUiState.Content ?: return
+        if (!state.showCancellationDialog) return
+        _uiState.value = state.copy(
+            showCancellationDialog = false,
+            cancellationError = ActivityResult.Error.ActivityStarted,
+        )
+    }
+
+    private fun confirmCancellation(userId: UUID?) {
         val state = _uiState.value as? ActivityDetailsUiState.Content ?: return
         if (!state.showCancellationDialog || state.isBusy) return
         if (userId != state.details.organizerId) {
             dismissCancellation()
+            return
+        }
+
+        if (state.statusFor(userId, Instant.now()) != ActivityDetailsStatus.Organizer) {
+            expireCancellation()
             return
         }
 
@@ -100,7 +129,7 @@ class ActivityDetailsViewModel @Inject constructor(
         }
     }
 
-    fun onParticipationClick(userId: UUID?) {
+    private fun onParticipationClick(userId: UUID?) {
         val state = _uiState.value as? ActivityDetailsUiState.Content ?: return
         if (userId == null || state.isBusy || state.hasRefreshError || state.participationDialog != null) return
 
@@ -118,7 +147,7 @@ class ActivityDetailsViewModel @Inject constructor(
         }
     }
 
-    fun confirmParticipationChange(userId: UUID?) {
+    private fun confirmParticipationChange(userId: UUID?) {
         val state = _uiState.value as? ActivityDetailsUiState.Content ?: return
         if (state.isBusy) return
         if (userId == null || !state.statusFor(userId, Instant.now()).allowsParticipation) {
@@ -141,7 +170,7 @@ class ActivityDetailsViewModel @Inject constructor(
         }
     }
 
-    fun dismissParticipationDialog() {
+    private fun dismissParticipationDialog() {
         val state = _uiState.value as? ActivityDetailsUiState.Content ?: return
         _uiState.value = state.copy(participationDialog = null)
     }
@@ -232,7 +261,7 @@ class ActivityDetailsViewModel @Inject constructor(
         }
     }
 
-    fun loadParticipants() {
+    private fun loadParticipants() {
         val state = _participants.value
         val offset = state.nextOffset ?: return
         if (state.isLoading) return
@@ -287,3 +316,16 @@ data class ActivityParticipantsUiState(
     val isLoading: Boolean = false,
     val hasError: Boolean = false,
 )
+
+sealed interface ActivityDetailsCommand {
+    data object RetryDetails : ActivityDetailsCommand
+    data object RefreshDetails : ActivityDetailsCommand
+    data class RequestCancellation(val userId: UUID?) : ActivityDetailsCommand
+    data object DismissCancellation : ActivityDetailsCommand
+    data object ExpireCancellation : ActivityDetailsCommand
+    data class ConfirmCancellation(val userId: UUID?) : ActivityDetailsCommand
+    data class OnParticipationClick(val userId: UUID?) : ActivityDetailsCommand
+    data class ConfirmParticipationChange(val userId: UUID?) : ActivityDetailsCommand
+    data object DismissParticipationDialog : ActivityDetailsCommand
+    data object LoadParticipants : ActivityDetailsCommand
+}

@@ -41,7 +41,16 @@ class EditActivityViewModel @Inject constructor(
         loadActivity()
     }
 
-    fun retryActivity() {
+    fun processCommand(command: EditActivityCommand) {
+        when (command) {
+            EditActivityCommand.RetryActivity -> retryActivity()
+            is EditActivityCommand.UpdateDraft -> updateDraft(command.change)
+            EditActivityCommand.RetryInterests -> retryInterests()
+            EditActivityCommand.Submit -> submit()
+        }
+    }
+
+    private fun retryActivity() {
         if (_uiState.value is EditActivityUiState.LoadError) loadActivity()
     }
 
@@ -76,7 +85,7 @@ class EditActivityViewModel @Inject constructor(
         }
     }
 
-    fun updateDraft(change: (ActivityFormDraft) -> ActivityFormDraft) {
+    private fun updateDraft(change: (ActivityFormDraft) -> ActivityFormDraft) {
         updateContent { content ->
             val form = content.form
             if (form.isLocked) return@updateContent content
@@ -91,7 +100,7 @@ class EditActivityViewModel @Inject constructor(
         }
     }
 
-    fun retryInterests() {
+    private fun retryInterests() {
         val content = _uiState.value as? EditActivityUiState.Content ?: return
         val category = content.originalDraft.category ?: return
         if (!content.form.isLocked && content.form.interests == ActivityFormOptions.Error) {
@@ -115,7 +124,7 @@ class EditActivityViewModel @Inject constructor(
         }
     }
 
-    fun submit() {
+    private fun submit() {
         val content = _uiState.value as? EditActivityUiState.Content ?: return
         val form = content.form
         if (form.isLocked || !content.hasUnsavedChanges) return
@@ -162,4 +171,11 @@ sealed interface EditActivityUiState {
     ) : EditActivityUiState {
         val hasUnsavedChanges: Boolean get() = form.draft != originalDraft
     }
+}
+
+sealed interface EditActivityCommand {
+    data object RetryActivity : EditActivityCommand
+    data class UpdateDraft(val change: (ActivityFormDraft) -> ActivityFormDraft) : EditActivityCommand
+    data object RetryInterests : EditActivityCommand
+    data object Submit : EditActivityCommand
 }

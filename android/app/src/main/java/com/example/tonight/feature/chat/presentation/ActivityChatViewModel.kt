@@ -16,8 +16,6 @@ import com.example.tonight.feature.chat.domain.usecase.ActivityChatUseCase
 import com.example.tonight.feature.profile.domain.result.ProfileResult
 import com.example.tonight.feature.profile.domain.usecase.GetOtherProfileUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
-import java.util.UUID
-import javax.inject.Inject
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
@@ -29,6 +27,8 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
+import java.util.UUID
+import javax.inject.Inject
 
 @Serializable
 data class ActivityChatRoute(val activityId: Long, val activityTitle: String)
@@ -72,9 +72,22 @@ class ActivityChatViewModel @Inject constructor(
     private var pendingText: String? = null
     private var beforeId: Long? = null
     private var syncedThrough: Long? = null
-    private val requestedAuthors = mutableSetOf<UUID>()
+    private val loadingAuthors = mutableSetOf<UUID>()
 
-    fun start() {
+    fun processCommand(command: ActivityChatCommand) {
+        when (command) {
+            ActivityChatCommand.Start -> start()
+            ActivityChatCommand.Stop -> stop()
+            ActivityChatCommand.Reconnect -> reconnect()
+            ActivityChatCommand.ReturnToLatest -> returnToLatest()
+            ActivityChatCommand.LoadOlder -> loadOlder()
+            is ActivityChatCommand.EditDraft -> editDraft(command.text)
+            ActivityChatCommand.Send -> send()
+            is ActivityChatCommand.LoadAuthor -> loadAuthor(command.authorId)
+        }
+    }
+
+    private fun start() {
         if (connection?.isActive == true || state.value.status in deniedStatuses) return
         connection = viewModelScope.launch {
             var retryDelay = 1_000L
@@ -102,7 +115,7 @@ class ActivityChatViewModel @Inject constructor(
         state.update { it.copy(status = if (syncedThrough == null) ChatStatus.Connecting else ChatStatus.Reconnecting) }
     }
 
-    fun stop() {
+    private fun stop() {
         connection?.cancel()
         connection = null
         sender = null
@@ -112,7 +125,7 @@ class ActivityChatViewModel @Inject constructor(
         state.update { it.copy(loadingOlder = false) }
     }
 
-    fun reconnect() {
+    private fun reconnect() {
         stop()
         start()
     }
@@ -156,12 +169,11 @@ class ActivityChatViewModel @Inject constructor(
         socket.join()
     }
 
-    fun returnToLatest() {
+    private fun returnToLatest() {
         stop()
         beforeId = null
         syncedThrough = null
         state.update { ActivityChatUiState(draft = it.draft, sendProblem = it.sendProblem) }
-        requestedAuthors.clear()
         start()
     }
 
@@ -183,7 +195,7 @@ class ActivityChatViewModel @Inject constructor(
         state.update { it.copy(hasOlder = beforeId != null) }
     }
 
-    fun loadOlder() {
+    private fun loadOlder() {
         val cursor = beforeId ?: return
         if (state.value.sending || state.value.status != ChatStatus.Connected || olderRequest?.isActive == true) return
         olderRequest = viewModelScope.launch {
@@ -206,11 +218,11 @@ class ActivityChatViewModel @Inject constructor(
         }
     }
 
-    fun editDraft(text: String) {
+    private fun editDraft(text: String) {
         if (pendingText == null) state.update { it.copy(draft = text, sendProblem = null) }
     }
 
-    fun send() {
+    private fun send() {
         val current = state.value
         if (!current.canSend) return
         val text = current.draft.trim()
@@ -229,17 +241,36 @@ class ActivityChatViewModel @Inject constructor(
 
     private fun receive(message: ChatMessage) {
         if (state.value.browsingHistory) return
-        val isNew = state.value.messages.none { it.id == message.id }
-        merge(listOf(message))
-        if (isNew && message.authorId == currentUserId && message.text == pendingText) finishSend(null)
+        val messages = state.value.messages
+        val index = messages.binarySearch { message.id.compareTo(it.id) }
+        if (index >= 0) return
+        val updated = messages.toMutableList()
+        updated.add(-index - 1, message)
+        applyWindow(updated, loadingOlder = false)
+        if (message.authorId == currentUserId && message.text == pendingText) finishSend(null)
     }
 
     private fun merge(messages: List<ChatMessage>, loadingOlder: Boolean = false) {
+        val current = state.value.messages
+        val ordered = (1 until messages.size).all { messages[it - 1].id > messages[it].id }
+        val disjoint = current.isEmpty() || messages.isEmpty() || current.last().id > messages.first().id
+        val merged = if (ordered && disjoint) {
+            current + messages
+        } else {
+            (current + messages).distinctBy(ChatMessage::id).sortedByDescending(ChatMessage::id)
+        }
+        applyWindow(merged, loadingOlder)
+    }
+
+    private fun applyWindow(merged: List<ChatMessage>, loadingOlder: Boolean) {
         val current = state.value
-        val merged = (current.messages + messages).distinctBy(ChatMessage::id).sortedByDescending(ChatMessage::id)
         val overflow = merged.size > HISTORY_LIMIT
         // The API pages backwards only. Keep the end being read and make the live edge reachable.
-        val window = if (loadingOlder) merged.takeLast(HISTORY_LIMIT) else merged.take(HISTORY_LIMIT)
+        val window = when {
+            !overflow -> merged
+            loadingOlder -> merged.takeLast(HISTORY_LIMIT)
+            else -> merged.take(HISTORY_LIMIT)
+        }
         if (overflow && !loadingOlder) beforeId = window.last().id
         state.value = current.copy(
             messages = window,
@@ -264,12 +295,16 @@ class ActivityChatViewModel @Inject constructor(
         state.value = ActivityChatUiState(status = status)
     }
 
-    fun loadAuthor(authorId: UUID) {
-        if (!requestedAuthors.add(authorId)) return
+    private fun loadAuthor(authorId: UUID) {
+        if (authorId in state.value.authorNames || !loadingAuthors.add(authorId)) return
         viewModelScope.launch {
-            val result = getProfile(authorId)
-            if (result is ProfileResult.Success && state.value.status !in deniedStatuses) {
-                state.update { it.copy(authorNames = it.authorNames + (authorId to result.data.displayName)) }
+            try {
+                val result = getProfile(authorId)
+                if (result is ProfileResult.Success && state.value.status !in deniedStatuses) {
+                    state.update { it.copy(authorNames = it.authorNames + (authorId to result.data.displayName)) }
+                }
+            } finally {
+                loadingAuthors.remove(authorId)
             }
         }
     }
@@ -278,4 +313,15 @@ class ActivityChatViewModel @Inject constructor(
         const val HISTORY_LIMIT = 300
         val deniedStatuses = setOf(ChatStatus.Forbidden, ChatStatus.Unauthorized)
     }
+}
+
+sealed interface ActivityChatCommand {
+    data object Start : ActivityChatCommand
+    data object Stop : ActivityChatCommand
+    data object Reconnect : ActivityChatCommand
+    data object ReturnToLatest : ActivityChatCommand
+    data object LoadOlder : ActivityChatCommand
+    data class EditDraft(val text: String) : ActivityChatCommand
+    data object Send : ActivityChatCommand
+    data class LoadAuthor(val authorId: UUID) : ActivityChatCommand
 }

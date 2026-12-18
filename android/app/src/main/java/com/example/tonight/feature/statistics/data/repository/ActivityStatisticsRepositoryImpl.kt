@@ -1,6 +1,5 @@
 package com.example.tonight.feature.statistics.data.repository
 
-import com.example.tonight.feature.feed.domain.result.ActivityResult
 import com.example.tonight.feature.statistics.data.remote.ActivityStatisticsApi
 import com.example.tonight.feature.statistics.domain.model.AppStatistics
 import com.example.tonight.feature.statistics.domain.model.CategoryStatistics
@@ -10,6 +9,7 @@ import com.example.tonight.feature.statistics.domain.model.StatisticsPeriod
 import com.example.tonight.feature.statistics.domain.model.WaitlistStatistics
 import com.example.tonight.feature.statistics.domain.model.WaitlistWeek
 import com.example.tonight.feature.statistics.domain.repository.ActivityStatisticsRepository
+import com.example.tonight.feature.statistics.domain.result.StatisticsResult
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import retrofit2.Response
@@ -22,7 +22,7 @@ import javax.inject.Inject
 class ActivityStatisticsRepositoryImpl @Inject constructor(
     private val api: ActivityStatisticsApi,
 ) : ActivityStatisticsRepository {
-    override suspend fun getPersonal(token: String, month: YearMonth): ActivityResult<PersonalStatistics> = request(
+    override suspend fun getPersonal(token: String, month: YearMonth): StatisticsResult<PersonalStatistics> = request(
         call = { api.personal("Bearer $token", month.year, month.monthValue) },
         map = { dto ->
             require(dto.year == month.year && dto.month == month.monthValue)
@@ -35,7 +35,7 @@ class ActivityStatisticsRepositoryImpl @Inject constructor(
         token: String,
         period: StatisticsPeriod,
         cityId: Long?,
-    ): ActivityResult<CategoryStatistics> = request(
+    ): StatisticsResult<CategoryStatistics> = request(
         call = { api.categories("Bearer $token", period.from.toString(), period.until.toString(), cityId) },
         map = { dto ->
             CategoryStatistics(dto.items.map { item ->
@@ -62,7 +62,7 @@ class ActivityStatisticsRepositoryImpl @Inject constructor(
         },
     )
 
-    override suspend fun getSummary(token: String, period: StatisticsPeriod): ActivityResult<AppStatistics> = request(
+    override suspend fun getSummary(token: String, period: StatisticsPeriod): StatisticsResult<AppStatistics> = request(
         call = { api.summary("Bearer $token", period.from.toString(), period.until.toString()) },
         map = { dto ->
             AppStatistics(
@@ -81,7 +81,7 @@ class ActivityStatisticsRepositoryImpl @Inject constructor(
         token: String,
         period: StatisticsPeriod,
         cityId: Long?,
-    ): ActivityResult<WaitlistStatistics> = request(
+    ): StatisticsResult<WaitlistStatistics> = request(
         call = { api.waitlist("Bearer $token", period.from.toString(), period.until.toString(), cityId) },
         map = { dto ->
             WaitlistStatistics(dto.items.map { week ->
@@ -102,27 +102,27 @@ class ActivityStatisticsRepositoryImpl @Inject constructor(
     private suspend fun <T : Any, R> request(
         call: suspend () -> Response<T>,
         map: (T) -> R,
-    ): ActivityResult<R> = try {
+    ): StatisticsResult<R> = try {
         val response = call()
         if (response.code() == 200) {
-            ActivityResult.Success(map(requireNotNull(response.body())))
+            StatisticsResult.Success(map(requireNotNull(response.body())))
         } else {
             response.errorBody()?.close()
             when (response.code()) {
-                400 -> ActivityResult.Error.InvalidRequest
-                401 -> ActivityResult.Error.Unauthorized
-                403 -> ActivityResult.Error.ActivityForbidden
-                422 -> ActivityResult.Error.InvalidCity
-                in 500..599 -> ActivityResult.Error.Server
-                else -> ActivityResult.Error.InvalidResponse
+                400 -> StatisticsResult.Error.InvalidPeriod
+                401 -> StatisticsResult.Error.Unauthorized
+                403 -> StatisticsResult.Error.Forbidden
+                422 -> StatisticsResult.Error.InvalidCity
+                in 500..599 -> StatisticsResult.Error.Server
+                else -> StatisticsResult.Error.InvalidResponse
             }
         }
     } catch (_: DateTimeParseException) {
-        ActivityResult.Error.InvalidResponse
+        StatisticsResult.Error.InvalidResponse
     } catch (_: IllegalArgumentException) {
-        ActivityResult.Error.InvalidResponse
+        StatisticsResult.Error.InvalidResponse
     } catch (_: IOException) {
         currentCoroutineContext().ensureActive()
-        ActivityResult.Error.Connection
+        StatisticsResult.Error.Connection
     }
 }

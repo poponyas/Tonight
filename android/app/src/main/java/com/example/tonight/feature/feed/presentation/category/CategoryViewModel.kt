@@ -1,11 +1,11 @@
 package com.example.tonight.feature.feed.presentation.category
 
 import androidx.lifecycle.SavedStateHandle
-import com.example.tonight.feature.catalog.domain.model.City
-import com.example.tonight.feature.catalog.domain.model.zoneId
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
+import com.example.tonight.feature.catalog.domain.model.City
+import com.example.tonight.feature.catalog.domain.model.zoneId
 import com.example.tonight.feature.feed.domain.model.ActivityCatalogQuery
 import com.example.tonight.feature.feed.domain.model.ActivityListItem
 import com.example.tonight.feature.feed.domain.result.ActivityResult
@@ -55,19 +55,29 @@ class CategoryViewModel @Inject constructor(
         }
     }
 
-    fun changeSearch(text: String) {
+    fun processCommand(command: CategoryCommand) {
+        when (command) {
+            is CategoryCommand.ChangeSearch -> changeSearch(command.text)
+            is CategoryCommand.ApplyFilters -> applyFilters(command.filters)
+            CategoryCommand.ResetSearchAndFilters -> resetSearchAndFilters()
+            CategoryCommand.LoadMore -> loadMore()
+            CategoryCommand.Retry -> retry()
+        }
+    }
+
+    private fun changeSearch(text: String) {
         val state = _uiState.value
         _uiState.value = state.copy(searchText = text)
         if (state.searchText.trim() != text.trim()) restart(debounce = true)
     }
 
-    fun applyFilters(filters: ActivityFilters) {
+    private fun applyFilters(filters: ActivityFilters) {
         val state = _uiState.value
         _uiState.value = state.copy(filters = filters)
         restart()
     }
 
-    fun resetSearchAndFilters() {
+    private fun resetSearchAndFilters() {
         _uiState.value = _uiState.value.copy(searchText = "", filters = ActivityFilters())
         restart()
     }
@@ -76,7 +86,8 @@ class CategoryViewModel @Inject constructor(
         pageJob?.cancel()
         val state = _uiState.value
         _uiState.value = state.copy(
-            items = emptyList(),
+            items = if (debounce) state.items else emptyList(),
+            changingSearch = debounce && state.items.isNotEmpty(),
             query = state.filters.toQuery(
                 route.cityId, state.searchText, zone = City(route.cityId, route.cityName, "", route.cityTimeZone).zoneId(),
             ),
@@ -85,15 +96,15 @@ class CategoryViewModel @Inject constructor(
             hasError = false,
             isRefreshing = false,
         )
-        loadPage(debounce)
+        loadPage(debounce, refresh = _uiState.value.changingSearch)
     }
 
-    fun loadMore() {
+    private fun loadMore() {
         val state = _uiState.value
         if (state.items.isNotEmpty() && !state.hasError) loadPage()
     }
 
-    fun retry() {
+    private fun retry() {
         val state = _uiState.value
         if (state.hasError) loadPage(refresh = state.isRefreshing)
     }
@@ -127,7 +138,7 @@ class CategoryViewModel @Inject constructor(
                         items.addAll(page.items)
                         offset = if (page.hasMore) page.offset + page.limit else null
                         // Refresh the loaded pages together to keep the current scroll position.
-                        if (!refresh || items.size >= state.items.size) break
+                        if (!refresh || state.changingSearch || items.size >= state.items.size) break
                     }
                     is ActivityResult.Error -> {
                         _uiState.value = _uiState.value.copy(isLoading = false, hasError = true)
@@ -137,6 +148,7 @@ class CategoryViewModel @Inject constructor(
             }
             // The input can change without altering the trimmed search sent to the server.
             _uiState.value = _uiState.value.copy(
+                changingSearch = false,
                 items = items.distinctBy { it.id },
                 nextOffset = offset,
                 isLoading = false,
@@ -158,5 +170,14 @@ data class CategoryUiState(
     val nextOffset: Int? = 0,
     val isLoading: Boolean = false,
     val hasError: Boolean = false,
+    val changingSearch: Boolean = false,
     val isRefreshing: Boolean = false,
 )
+
+sealed interface CategoryCommand {
+    data class ChangeSearch(val text: String) : CategoryCommand
+    data class ApplyFilters(val filters: ActivityFilters) : CategoryCommand
+    data object ResetSearchAndFilters : CategoryCommand
+    data object LoadMore : CategoryCommand
+    data object Retry : CategoryCommand
+}

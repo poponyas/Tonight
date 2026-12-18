@@ -8,12 +8,12 @@ import com.example.tonight.feature.profile.domain.result.ProfileResult
 import com.example.tonight.feature.profile.domain.usecase.DeleteAccountUseCase
 import com.example.tonight.feature.profile.domain.usecase.GetProfileUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
-import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import javax.inject.Inject
 
 @HiltViewModel
 class ProfileViewModel @Inject constructor(
@@ -29,7 +29,17 @@ class ProfileViewModel @Inject constructor(
     private val _deleteError = MutableStateFlow<ProfileResult.Error?>(null)
     val deleteError = _deleteError.asStateFlow()
 
-    fun deleteAccount() {
+    fun processCommand(command: ProfileCommand) {
+        when (command) {
+            ProfileCommand.DeleteAccount -> deleteAccount()
+            is ProfileCommand.ApplySavedProfile -> applySavedProfile(command.profile)
+            is ProfileCommand.ApplySavedInterests -> applySavedInterests(command.interests)
+            is ProfileCommand.RefreshAvatarLink -> refreshAvatarLink(command.failedUrl)
+            ProfileCommand.LoadProfile -> loadProfile()
+        }
+    }
+
+    private fun deleteAccount() {
         if (_deleting.value) return
         _deleting.value = true
         _deleteError.value = null
@@ -43,11 +53,11 @@ class ProfileViewModel @Inject constructor(
         loadProfile()
     }
 
-    fun applySavedProfile(profile: Profile) {
+    private fun applySavedProfile(profile: Profile) {
         _uiState.value = ProfileUiState.Success(profile)
     }
 
-    fun applySavedInterests(interests: List<Interest>) {
+    private fun applySavedInterests(interests: List<Interest>) {
         _uiState.update { state ->
             if (state is ProfileUiState.Success) {
                 state.copy(profile = state.profile.copy(interests = interests))
@@ -59,7 +69,7 @@ class ProfileViewModel @Inject constructor(
 
     private var refreshedAvatar: String? = null
 
-    fun refreshAvatarLink(failedUrl: String) {
+    private fun refreshAvatarLink(failedUrl: String) {
         val current = _uiState.value as? ProfileUiState.Success ?: return
         val avatar = failedUrl.substringBefore('?')
         if (current.profile.avatarUrl != failedUrl || refreshedAvatar == avatar) return
@@ -79,7 +89,7 @@ class ProfileViewModel @Inject constructor(
         }
     }
 
-    fun loadProfile() {
+    private fun loadProfile() {
         refreshedAvatar = null
         viewModelScope.launch {
             _uiState.value = ProfileUiState.Loading
@@ -98,4 +108,12 @@ sealed interface ProfileUiState {
     data class Success(
         val profile: Profile
     ) : ProfileUiState
+}
+
+sealed interface ProfileCommand {
+    data object DeleteAccount : ProfileCommand
+    data class ApplySavedProfile(val profile: Profile) : ProfileCommand
+    data class ApplySavedInterests(val interests: List<Interest>) : ProfileCommand
+    data class RefreshAvatarLink(val failedUrl: String) : ProfileCommand
+    data object LoadProfile : ProfileCommand
 }

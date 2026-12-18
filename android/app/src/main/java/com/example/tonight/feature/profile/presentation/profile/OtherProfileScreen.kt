@@ -27,7 +27,7 @@ fun OtherProfileScreen(onBack: () -> Unit, viewModel: OtherProfileViewModel = hi
             OtherProfileState.Error -> Box(Modifier.fillMaxSize().padding(16.dp), contentAlignment = Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(stringResource(R.string.profile_load_error), textAlign = TextAlign.Center, style = MaterialTheme.typography.titleMedium)
-                    TextButton(onClick = viewModel::load) { Text(stringResource(R.string.feed_retry)) }
+                    TextButton(onClick = { viewModel.processCommand(OtherProfileCommand.Load) }) { Text(stringResource(R.string.feed_retry)) }
                 }
             }
             is OtherProfileState.Content -> Column(

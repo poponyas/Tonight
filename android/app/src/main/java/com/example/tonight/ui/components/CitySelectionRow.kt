@@ -28,6 +28,7 @@ fun CitySelectionRow(
     cityName: String?,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
 ) {
     val colors = MaterialTheme.colorScheme
     val label = stringResource(R.string.auth_registration_profile_city_label)
@@ -38,6 +39,7 @@ fun CitySelectionRow(
         Text(text = label, style = MaterialTheme.typography.labelMedium)
         Surface(
             onClick = onClick,
+            enabled = enabled,
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(12.dp),
             color = colors.surfaceVariant,

@@ -9,11 +9,11 @@ import com.example.tonight.feature.profile.domain.model.Profile
 import com.example.tonight.feature.profile.domain.result.ProfileResult
 import com.example.tonight.feature.profile.domain.usecase.GetOtherProfileUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
-import java.util.UUID
-import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import java.util.UUID
+import javax.inject.Inject
 
 sealed interface OtherProfileState {
     data object Loading : OtherProfileState
@@ -33,7 +33,13 @@ class OtherProfileViewModel @Inject constructor(
 
     init { load() }
 
-    fun load() {
+    fun processCommand(command: OtherProfileCommand) {
+        when (command) {
+            OtherProfileCommand.Load -> load()
+        }
+    }
+
+    private fun load() {
         viewModelScope.launch {
             _state.value = OtherProfileState.Loading
             val id = userId
@@ -44,4 +50,8 @@ class OtherProfileViewModel @Inject constructor(
             }
         }
     }
+}
+
+sealed interface OtherProfileCommand {
+    data object Load : OtherProfileCommand
 }

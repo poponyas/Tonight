@@ -1,6 +1,5 @@
 package com.example.tonight.feature.feed.presentation.category
 
-import com.example.tonight.ui.components.ScreenTitle
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -36,11 +35,13 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.tonight.R
-import com.example.tonight.ui.components.BackButtonRow
 import com.example.tonight.feature.feed.presentation.ActivityListEmpty
+import com.example.tonight.feature.feed.presentation.components.SearchProgress
 import com.example.tonight.feature.feed.presentation.feed.ActivityCard
 import com.example.tonight.feature.feed.presentation.filters.ActivityFilters
 import com.example.tonight.feature.feed.presentation.filters.ActivitySearchBar
+import com.example.tonight.ui.components.BackButtonRow
+import com.example.tonight.ui.components.ScreenTitle
 import kotlinx.coroutines.flow.first
 
 private const val LOAD_MORE_THRESHOLD = 4
@@ -87,6 +88,7 @@ fun CategoryScreen(
                 fixedCategoryId = state.categoryId,
             )
 
+            if (state.changingSearch && state.isLoading) SearchProgress()
             if (state.items.isEmpty()) {
                 Box(
                     modifier = Modifier.fillMaxSize().padding(horizontal = 24.dp),

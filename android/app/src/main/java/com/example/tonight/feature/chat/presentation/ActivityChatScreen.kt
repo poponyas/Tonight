@@ -136,7 +136,9 @@ fun ActivityChatScreen(
                             val own = message.authorId == currentUserId
                             val time = message.createdAt.atZone(zone)
                             val nextDay = state.messages.getOrNull(index + 1)?.createdAt?.atZone(zone)?.toLocalDate()
-                            if (!own) LaunchedEffect(message.authorId) { onLoadAuthor(message.authorId) }
+                            if (!own && state.status == ChatStatus.Connected) {
+                                LaunchedEffect(message.authorId) { onLoadAuthor(message.authorId) }
+                            }
                             Column(Modifier.fillMaxWidth()) {
                                 if (time.toLocalDate() != nextDay && (nextDay != null || !state.hasOlder)) {
                                     Text(

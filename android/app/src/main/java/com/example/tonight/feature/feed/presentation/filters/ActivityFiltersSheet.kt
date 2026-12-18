@@ -90,7 +90,7 @@ fun ActivityFiltersSheet(
     val interests by interestsViewModel.uiState.collectAsStateWithLifecycle()
 
     LaunchedEffect(groupId) {
-        interestsViewModel.load(groupId)
+        interestsViewModel.processCommand(FilterInterestsCommand.Load(groupId))
     }
 
     ModalBottomSheet(
@@ -157,7 +157,7 @@ fun ActivityFiltersSheet(
                     CircularProgressIndicator(modifier = Modifier.size(24.dp))
                 group != null && interests.hasError -> {
                     Text(stringResource(R.string.activity_filters_interest_error), modifier = Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center)
-                    TextButton(onClick = { interestsViewModel.load(group) }, modifier = Modifier.align(Alignment.CenterHorizontally)) {
+                    TextButton(onClick = { interestsViewModel.processCommand(FilterInterestsCommand.Load(group)) }, modifier = Modifier.align(Alignment.CenterHorizontally)) {
                         Text(stringResource(R.string.feed_retry))
                     }
                 }
