@@ -14,15 +14,21 @@ type Sender struct {
 }
 
 func NewSender(config Config) (*Sender, error) {
-	client, err := mail.NewClient(
-		config.Host,
+	if err := config.validate(); err != nil {
+		return nil, err
+	}
+	options := []mail.Option{
 		mail.WithPort(config.Port),
 		mail.WithUsername(config.Username),
 		mail.WithPassword(config.Password),
 		mail.WithSMTPAuth(mail.SMTPAuthPlain),
-		mail.WithSSL(),
-		mail.WithTimeout(10*time.Second),
-	)
+		mail.WithTLSPolicy(mail.TLSMandatory),
+		mail.WithTimeout(10 * time.Second),
+	}
+	if config.TLSMode == "" || config.TLSMode == "ssl" {
+		options = append(options, mail.WithSSL())
+	}
+	client, err := mail.NewClient(config.Host, options...)
 	if err != nil {
 		return nil, fmt.Errorf("create SMTP client: %w", err)
 	}

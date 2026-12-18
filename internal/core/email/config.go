@@ -9,6 +9,7 @@ import (
 type Config struct {
 	Host     string `envconfig:"HOST" required:"true"`
 	Port     int    `envconfig:"PORT" default:"465"`
+	TLSMode  string `envconfig:"TLS_MODE" default:"ssl"`
 	Username string `envconfig:"USER" required:"true"`
 	Password string `envconfig:"PASSWORD" required:"true"`
 	From     string `envconfig:"FROM" required:"true"`
@@ -21,11 +22,23 @@ func NewConfig() (Config, error) {
 		return Config{}, fmt.Errorf("load SMTP config: %w", err)
 	}
 
-	if cfg.Port < 1 || cfg.Port > 65535 {
-		return Config{}, fmt.Errorf("SMTP port must be between 1 and 65535")
+	if err := cfg.validate(); err != nil {
+		return Config{}, err
 	}
 
 	return cfg, nil
+}
+
+func (c Config) validate() error {
+	if c.Port < 1 || c.Port > 65535 {
+		return fmt.Errorf("SMTP port must be between 1 and 65535")
+	}
+	switch c.TLSMode {
+	case "", "ssl", "starttls":
+	default:
+		return fmt.Errorf("SMTP_TLS_MODE must be ssl or starttls")
+	}
+	return nil
 }
 
 func NewConfigMust() Config {
