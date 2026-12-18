@@ -5,7 +5,7 @@ import com.example.tonight.feature.auth.domain.model.AuthSession
 import java.time.OffsetDateTime
 import java.util.UUID
 
-internal fun StoredSession.toSession(): AuthSession {
+fun StoredSession.toSession(): AuthSession {
     require(accessToken.isNotBlank() && refreshToken.isNotBlank())
     return AuthSession(
         userId = UUID.fromString(userId),
@@ -16,7 +16,7 @@ internal fun StoredSession.toSession(): AuthSession {
     )
 }
 
-internal fun AuthSession.toStoredSession(): StoredSession = StoredSession(
+fun AuthSession.toStoredSession(): StoredSession = StoredSession(
     userId = userId.toString(),
     accessToken = accessToken,
     accessTokenExpiresAt = accessTokenExpiresAt.toString(),

@@ -3,7 +3,7 @@ package com.example.tonight.feature.auth.data.local
 import com.google.crypto.tink.Aead
 import com.google.crypto.tink.integration.android.AndroidKeystore
 
-internal object SessionCrypto {
+object SessionCrypto {
 
     private const val KEY_ALIAS = "tonight.datastore.session"
 

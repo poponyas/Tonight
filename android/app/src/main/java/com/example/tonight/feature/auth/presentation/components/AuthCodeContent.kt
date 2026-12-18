@@ -1,5 +1,8 @@
 package com.example.tonight.feature.auth.presentation.components
 
+import com.example.tonight.ui.components.BackButtonRow
+import com.example.tonight.ui.components.PrimaryButton
+import com.example.tonight.ui.components.TextAction
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -47,7 +50,7 @@ import androidx.compose.ui.unit.dp
 import com.example.tonight.R
 
 @Composable
-internal fun AuthCodeContent(
+fun AuthCodeContent(
     title: String,
     description: String,
     code: String,
@@ -132,7 +135,7 @@ internal fun AuthCodeContent(
                         textAlign = TextAlign.Center
                     )
                 } else if (showResend) {
-                    AuthTextAction(
+                    TextAction(
                         text = stringResource(R.string.auth_code_resend),
                         onClick = onResend,
                         enabled = canResend,
@@ -155,7 +158,7 @@ internal fun AuthCodeContent(
                     )
                 }
 
-                AuthPrimaryButton(
+                PrimaryButton(
                     text = confirmLabel,
                     onClick = confirm,
                     enabled = canConfirm
@@ -174,7 +177,7 @@ internal fun AuthCodeContent(
             }
         }
 
-        AuthBackButton(
+        BackButtonRow(
             onBack = onBack,
             modifier = Modifier
                 .align(Alignment.TopCenter)

@@ -32,59 +32,60 @@ class SessionManager(
     private val activeAccount = MutableStateFlow<ActiveAccount?>(null)
     val account = activeAccount.asStateFlow()
 
-    suspend fun currentAccessToken(): String? = sessionForRequest()?.accessToken
+    suspend fun currentAccessToken(): String? =
+        (sessionForRequest() as? Success)?.value?.accessToken
 
-    internal suspend fun <T> requestWithAccessToken(
+    suspend fun <T> requestWithAccessToken(
         unauthorized: T,
+        onFailure: (Error) -> T,
         request: suspend (String) -> T,
     ): T {
-        val session = sessionForRequest() ?: return unauthorized
+        val session = when (val initial = sessionForRequest()) {
+            is Success -> initial.value
+            is Error -> return onFailure(initial)
+        }
         val result = request(session.accessToken)
         if (result != unauthorized) return result
 
-        val updated = mutex.withLock {
-            val current = credentials ?: return@withLock null
-            if (current.userId != session.userId) return@withLock null
-            if (current === session) renewForRequest(current) else current
-        } ?: return result
-
-        return request(updated.accessToken)
+        val updated = serialized {
+            val current = credentials
+            when {
+                current == null || current.userId != session.userId -> Error.Unauthorized
+                current === session -> renewForRequest(current)
+                else -> Success(current)
+            }
+        }
+        return when (updated) {
+            is Success -> request(updated.value.accessToken)
+            is Error -> onFailure(updated)
+        }
     }
 
     suspend fun hasAdminAccess(userId: UUID): Boolean {
         val result = requestWithAccessToken<SessionResult<CurrentSession>>(
             unauthorized = Error.Unauthorized,
+            onFailure = { it },
             request = repository::currentSession,
         )
         return result is Success && result.value.userId == userId && result.value.isAdmin
     }
 
-    private suspend fun sessionForRequest(): AuthSession? = mutex.withLock {
-        val session = credentials ?: return@withLock null
+    private suspend fun sessionForRequest(): SessionResult<AuthSession> = serialized {
+        val session = credentials ?: return@serialized Error.Unauthorized
         if (session.accessTokenExpiresAt.isAfter(Instant.now().plusSeconds(5))) {
-            session
+            Success(session)
         } else {
             renewForRequest(session)
         }
     }
 
-    private suspend fun renewForRequest(session: AuthSession): AuthSession? {
-        return try {
-            // Other requests share the rotation. Cancellation must not lose the new refresh token.
-            withContext(NonCancellable) {
-                when (val renewed = rotate(session)) {
-                    is Success -> renewed.value
-                    Error.Unauthorized -> {
-                        discard()
-                        null
-                    }
-                    is Error -> null
-                }
-            }
-        } catch (_: IOException) {
-            null
+    // Rotation must finish even when the requesting screen is closed.
+    private suspend fun renewForRequest(session: AuthSession): SessionResult<AuthSession> =
+        withContext(NonCancellable) {
+            val result = rotate(session)
+            if (result == Error.Unauthorized) discard()
+            result
         }
-    }
 
     suspend fun establish(
         session: AuthSession
@@ -190,9 +191,9 @@ class SessionManager(
     }
 
     private suspend fun discard(): SessionResult<Unit> = withContext(NonCancellable) {
-        store.clear()
         credentials = null
         activeAccount.value = null
+        store.clear()
         Success(Unit)
     }
 

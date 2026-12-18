@@ -23,7 +23,7 @@ import com.example.tonight.feature.auth.presentation.components.AuthCodeContent
 import com.example.tonight.feature.auth.presentation.components.AuthPasswordField
 
 @Composable
-internal fun RecoveryCodeScreen(
+fun RecoveryCodeScreen(
     email: String,
     onBack: () -> Unit,
     onSuccess: () -> Unit,
@@ -116,12 +116,12 @@ private fun passwordErrorText(error: RecoveryFieldError?): String? = when (error
 }
 
 @Composable
-internal fun RecoveryRequestError(error: ResetResult?, sendingCode: Boolean = false) {
+fun RecoveryRequestError(error: ResetResult?, sendingCode: Boolean = false) {
     val message = when (error) {
-        ResetResult.Connection -> R.string.auth_registration_connection_error
-        ResetResult.Server -> if (sendingCode) R.string.auth_registration_send_error else R.string.auth_recovery_server_error
-        ResetResult.InvalidEmail -> if (sendingCode) null else R.string.auth_recovery_email_invalid
-        ResetResult.InvalidRequest, ResetResult.InvalidCode, ResetResult.InvalidPassword -> R.string.auth_code_request_error
+        ResetResult.Error.Connection -> R.string.auth_registration_connection_error
+        ResetResult.Error.Server -> if (sendingCode) R.string.auth_registration_send_error else R.string.auth_recovery_server_error
+        ResetResult.Error.InvalidEmail -> if (sendingCode) null else R.string.auth_recovery_email_invalid
+        ResetResult.Error.InvalidRequest, ResetResult.Error.InvalidCode, ResetResult.Error.InvalidPassword -> R.string.auth_code_request_error
         ResetResult.Success, null -> null
     }
     if (message != null) {

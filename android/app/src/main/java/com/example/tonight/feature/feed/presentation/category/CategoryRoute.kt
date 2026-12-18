@@ -1,6 +1,6 @@
 package com.example.tonight.feature.feed.presentation.category
 
-import com.example.tonight.feature.auth.domain.model.Interest
+import com.example.tonight.feature.catalog.domain.model.Interest
 import com.example.tonight.feature.feed.domain.model.ActivityCatalogQuery
 import com.example.tonight.feature.feed.presentation.filters.ActivityDate
 import com.example.tonight.feature.feed.presentation.filters.ActivityFilters
@@ -9,7 +9,7 @@ import kotlinx.serialization.Serializable
 import java.time.OffsetDateTime
 
 @Serializable
-internal data class CategoryRoute(
+data class CategoryRoute(
     val categoryId: Long,
     val categoryName: String,
     val cityName: String,

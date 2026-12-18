@@ -1,5 +1,6 @@
 package com.example.tonight.feature.feed.domain.usecase
 
+import com.example.tonight.feature.feed.domain.result.toActivityResultError
 import com.example.tonight.feature.auth.domain.session.SessionManager
 import com.example.tonight.feature.feed.domain.model.ActivityCatalogQuery
 import com.example.tonight.feature.feed.domain.model.ActivityPage
@@ -18,7 +19,7 @@ class GetActivitiesUseCase @Inject constructor(
         limit: Int,
         offset: Int,
     ): ActivityResult<ActivityPage> {
-        return sessionManager.requestWithAccessToken(ActivityResult.Error.Unauthorized) { accessToken ->
+        return sessionManager.requestWithAccessToken(ActivityResult.Error.Unauthorized, { it.toActivityResultError() }) { accessToken ->
             activitiesRepository.getActivities(accessToken, query, categoryId, limit, offset)
         }
     }

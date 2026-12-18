@@ -1,6 +1,5 @@
 package com.example.tonight.feature.profile.presentation.edit_interests
 
-import com.example.tonight.ui.components.ScreenTitle
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -18,21 +17,23 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.tonight.R
-import com.example.tonight.feature.auth.presentation.components.AuthBackButton
-import com.example.tonight.feature.auth.presentation.components.AuthPrimaryButton
-import com.example.tonight.feature.auth.presentation.registration.interests.InterestCatalog
-import com.example.tonight.feature.auth.presentation.registration.interests.InterestChip
-import com.example.tonight.feature.auth.presentation.registration.interests.InterestSelectionCommand
-import com.example.tonight.feature.auth.presentation.registration.interests.InterestSelectionViewModel
-import com.example.tonight.feature.auth.presentation.registration.interests.InterestsState
+import com.example.tonight.feature.catalog.presentation.interests.InterestCatalog
+import com.example.tonight.feature.catalog.presentation.interests.InterestChip
+import com.example.tonight.feature.catalog.presentation.interests.InterestSelectionCommand
+import com.example.tonight.feature.catalog.presentation.interests.InterestSelectionViewModel
+import com.example.tonight.feature.catalog.presentation.interests.InterestsState
 import com.example.tonight.feature.profile.domain.result.ProfileResult
+import com.example.tonight.ui.components.BackButtonRow
+import com.example.tonight.ui.components.PrimaryButton
+import com.example.tonight.ui.components.ScreenTitle
 
 @Composable
-internal fun EditProfileInterestsScreen(
+fun EditProfileInterestsScreen(
     state: EditProfileInterestsUiState,
     onToggle: (Long) -> Unit,
     onSave: () -> Unit,
@@ -49,7 +50,7 @@ internal fun EditProfileInterestsScreen(
     Scaffold(
         modifier = Modifier.fillMaxSize().safeDrawingPadding(),
         topBar = {
-            AuthBackButton(
+            BackButtonRow(
                 onBack = onBack,
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
             )
@@ -67,11 +68,13 @@ internal fun EditProfileInterestsScreen(
                     }
                     Text(
                         text = stringResource(message),
+                        modifier = Modifier.fillMaxWidth(),
+                        textAlign = TextAlign.Center,
                         color = MaterialTheme.colorScheme.error,
                         style = MaterialTheme.typography.bodyMedium,
                     )
                 }
-                AuthPrimaryButton(
+                PrimaryButton(
                     text = stringResource(
                         if (state.isSaving) R.string.edit_profile_saving else R.string.edit_profile_save,
                     ),

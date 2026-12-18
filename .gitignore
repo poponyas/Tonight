@@ -1,15 +1,49 @@
-**/.idea/
+# Local environment and credentials
 .env
 .env.*
 !.env.example
 !.env.template
 !.env.production.example
-.agents/
 .aws/
+*.jks
+*.keystore
+*.p12
+*.pfx
+*.key
+*.pem
+keystore.properties
+key.properties
+
+# IDE and local tooling
+**/.idea/
+.vscode/*
+!.vscode/settings.json
+.agents/
 .codex*/
 .cache/
-out/logs/
+.DS_Store
+Thumbs.db
+*.iml
+
+# Android, Gradle and Kotlin artifacts
+.gradle/
+.kotlin/
+local.properties
+/android/**/build/
+/android/captures/
+.externalNativeBuild/
+.cxx/
+*.apk
+*.aab
+*.apks
+
+# Go and C++ build artifacts and local output
+/out/
 /services/chat/build/
 /services/chat/generated/
-docs/
-.vscode/
+/services/chat/CMakeUserPresets.json
+
+# Logs and JVM diagnostics
+*.log
+hs_err_pid*
+replay_pid*

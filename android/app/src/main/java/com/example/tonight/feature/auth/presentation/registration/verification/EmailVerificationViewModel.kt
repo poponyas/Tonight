@@ -21,7 +21,7 @@ import java.time.Instant
 import javax.inject.Inject
 import kotlin.time.Duration.Companion.milliseconds
 
-internal const val REGISTRATION_CODE_LENGTH = 6
+const val REGISTRATION_CODE_LENGTH = 6
 private const val RESEND_DELAY_MILLIS = 60_000L
 private const val CODE_LIFETIME_SECONDS = 600L
 

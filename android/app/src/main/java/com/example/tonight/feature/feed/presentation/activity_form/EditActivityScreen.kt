@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -18,12 +19,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.tonight.R
 import com.example.tonight.feature.feed.domain.result.ActivityResult
+import com.example.tonight.ui.components.DiscardChangesDialog
 
 @Composable
-internal fun EditActivityScreen(
+fun EditActivityScreen(
     state: EditActivityUiState,
     onDraftChange: ((ActivityFormDraft) -> ActivityFormDraft) -> Unit,
     onSelectCity: () -> Unit,
@@ -46,7 +49,7 @@ internal fun EditActivityScreen(
                         Text(stringResource(
                             if (notFound) R.string.activity_details_not_found
                             else R.string.activity_details_load_error,
-                        ))
+                        ), textAlign = TextAlign.Center, style = MaterialTheme.typography.titleMedium)
                         if (!notFound) {
                             TextButton(onClick = onRetryActivity) { Text(stringResource(R.string.feed_retry)) }
                         }
@@ -79,13 +82,6 @@ internal fun EditActivityScreen(
     )
 
     if (showDiscardDialog) {
-        com.example.tonight.ui.components.ConfirmationDialog(
-            title = stringResource(R.string.activity_edit_discard_title),
-            message = stringResource(R.string.activity_edit_discard_message),
-            confirmText = stringResource(R.string.activity_edit_discard),
-            dismissText = stringResource(R.string.activity_edit_continue),
-            onConfirm = onBack,
-            onDismiss = { showDiscardDialog = false },
-        )
+        DiscardChangesDialog(onConfirm = onBack, onDismiss = { showDiscardDialog = false })
     }
 }

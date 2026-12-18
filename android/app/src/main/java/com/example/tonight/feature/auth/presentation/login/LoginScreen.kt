@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -14,6 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -23,9 +25,9 @@ import com.example.tonight.feature.auth.presentation.components.AuthCard
 import com.example.tonight.feature.auth.presentation.components.AuthEmailField
 import com.example.tonight.feature.auth.presentation.components.AuthLayout
 import com.example.tonight.feature.auth.presentation.components.AuthPasswordField
-import com.example.tonight.feature.auth.presentation.components.AuthPrimaryButton
-import com.example.tonight.feature.auth.presentation.components.AuthTextAction
 import com.example.tonight.feature.auth.presentation.session.messageRes
+import com.example.tonight.ui.components.PrimaryButton
+import com.example.tonight.ui.components.TextAction
 
 @Composable
 fun LoginScreen(
@@ -83,6 +85,7 @@ private fun LoginContent(
                 value = state.email,
                 onValueChange = { onCommand(LoginUiCommand.InputEmail(it)) },
                 errorMessage = emailError,
+                imeAction = ImeAction.Next,
             )
 
             Spacer(Modifier.height(14.dp))
@@ -90,10 +93,11 @@ private fun LoginContent(
             AuthPasswordField(
                 value = state.password,
                 onValueChange = { onCommand(LoginUiCommand.InputPassword(it)) },
-                errorMessage = passwordError
+                errorMessage = passwordError,
+                keyboardActions = KeyboardActions(onDone = { onLogin() }),
             )
 
-            AuthTextAction(
+            TextAction(
                 text = stringResource(R.string.auth_forgot_password),
                 onClick = onForgotPassword,
                 modifier = Modifier.align(Alignment.End),
@@ -111,7 +115,7 @@ private fun LoginContent(
             }
             Spacer(Modifier.height(8.dp))
 
-            AuthPrimaryButton(
+            PrimaryButton(
                 text = stringResource(if (state.isSubmitting) R.string.auth_login_wait else R.string.auth_login_action),
                 onClick = onLogin,
                 enabled = !state.isSubmitting,
@@ -126,7 +130,7 @@ private fun LoginContent(
                 modifier = Modifier.align(Alignment.CenterVertically),
                 style = MaterialTheme.typography.bodyMedium
             )
-            AuthTextAction(
+            TextAction(
                 text = stringResource(R.string.auth_sign_up_action),
                 onClick = onSignUp,
                 enabled = !state.isSubmitting,

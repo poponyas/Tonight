@@ -27,11 +27,12 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.tonight.R
-import com.example.tonight.feature.auth.presentation.components.AuthBackButton
 import com.example.tonight.feature.auth.presentation.components.AuthNameField
-import com.example.tonight.feature.auth.presentation.components.AuthPrimaryButton
-import com.example.tonight.feature.auth.presentation.registration.RegistrationStepHeader
+import com.example.tonight.feature.profile.domain.model.MAX_PROFILE_NAME_LENGTH
+import com.example.tonight.ui.components.BackButtonRow
 import com.example.tonight.ui.components.CitySelectionRow
+import com.example.tonight.ui.components.PrimaryButton
+import com.example.tonight.ui.components.StepHeader
 
 @Composable
 fun RegistrationProfileScreen(
@@ -84,7 +85,7 @@ private fun RegistrationProfileContent(
                 modifier = Modifier
                     .fillMaxSize()
             ) {
-                AuthBackButton(
+                BackButtonRow(
                     onBack = onBack,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -102,7 +103,7 @@ private fun RegistrationProfileContent(
                 ) {
                     Spacer(Modifier.height(16.dp))
 
-                    RegistrationStepHeader(
+                    StepHeader(
                         title = stringResource(
                             R.string.auth_registration_profile_title
                         ),
@@ -126,7 +127,7 @@ private fun RegistrationProfileContent(
                         errorMessage = if (state.isNameTooLong) {
                             stringResource(
                                 R.string.auth_registration_profile_name_too_long,
-                                MAX_REGISTRATION_NAME_LENGTH
+                                MAX_PROFILE_NAME_LENGTH
                             )
                         } else null
                     )
@@ -142,7 +143,7 @@ private fun RegistrationProfileContent(
                     )
                 }
 
-                AuthPrimaryButton(
+                PrimaryButton(
                     text = stringResource(
                         R.string.auth_registration_profile_continue
                     ),

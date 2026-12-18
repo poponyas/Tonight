@@ -3,12 +3,12 @@ package com.example.tonight.feature.feed.presentation.feed
 import android.os.SystemClock
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.example.tonight.feature.auth.domain.model.Category
-import com.example.tonight.feature.auth.domain.model.City
-import com.example.tonight.feature.auth.domain.model.zoneId
-import com.example.tonight.feature.auth.domain.result.CatalogResult
-import com.example.tonight.feature.auth.domain.usecase.GetCitiesUseCase
-import com.example.tonight.feature.auth.domain.usecase.GetCategoriesUseCase
+import com.example.tonight.feature.catalog.domain.model.Category
+import com.example.tonight.feature.catalog.domain.model.City
+import com.example.tonight.feature.catalog.domain.model.zoneId
+import com.example.tonight.feature.catalog.domain.result.CatalogResult
+import com.example.tonight.feature.catalog.domain.usecase.GetCategoriesUseCase
+import com.example.tonight.feature.catalog.domain.usecase.GetCitiesUseCase
 import com.example.tonight.feature.feed.domain.model.ActivityCatalogQuery
 import com.example.tonight.feature.feed.domain.model.ActivityListItem
 import com.example.tonight.feature.feed.domain.result.ActivityResult
@@ -20,6 +20,8 @@ import com.example.tonight.feature.feed.presentation.filters.SEARCH_DELAY_MS
 import com.example.tonight.feature.profile.domain.result.ProfileResult
 import com.example.tonight.feature.profile.domain.usecase.GetProfileUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
+import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
@@ -27,8 +29,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import javax.inject.Inject
-import kotlin.time.Duration.Companion.milliseconds
 
 private const val SECTION_LIMIT = 5
 private const val RECOMMENDATIONS_MAX_AGE_MS = 60_000L
@@ -44,7 +44,7 @@ class FeedViewModel @Inject constructor(
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(FeedUiState())
-    internal val uiState = _uiState.asStateFlow()
+    val uiState = _uiState.asStateFlow()
 
     private var recommendationsJob: Job? = null
     private var recommendationsLoadedAt: Long? = null
@@ -77,7 +77,7 @@ class FeedViewModel @Inject constructor(
     }
 
     fun loadRecommendations() {
-        if (_uiState.value.searchText.isNotBlank() || recommendationsJob?.isActive == true) return
+        if (!_uiState.value.showRecommendations || recommendationsJob?.isActive == true) return
         _uiState.update { it.copy(recommendations = FeedSectionContent.Loading) }
         recommendationsJob = viewModelScope.launch {
             val result = getRecommendationsUseCase()
@@ -110,9 +110,10 @@ class FeedViewModel @Inject constructor(
         if (text.isBlank()) refreshRecommendationsIfStale()
     }
 
-    internal fun applyFilters(filters: ActivityFilters) {
+    fun applyFilters(filters: ActivityFilters) {
         val state = _uiState.value
         _uiState.value = state.copy(filters = filters)
+        if (_uiState.value.showRecommendations) refreshRecommendationsIfStale()
         load(state.city)
     }
 
@@ -149,7 +150,7 @@ class FeedViewModel @Inject constructor(
         catalogJob = viewModelScope.launch {
             if (debounce) delay(SEARCH_DELAY_MS.milliseconds)
             val city = selectedCity?.let { getCitiesUseCase.withTimeZone(it) } ?: when (val result = getProfileUseCase()) {
-                is ProfileResult.Success -> getCitiesUseCase.withTimeZone(result.profile.city)
+                is ProfileResult.Success -> getCitiesUseCase.withTimeZone(result.data.city)
                 is ProfileResult.Error -> {
                     ensureActive()
                     _uiState.update { it.copy(isLoading = false, hasCatalogError = true) }
@@ -212,7 +213,7 @@ class FeedViewModel @Inject constructor(
     }
 }
 
-internal data class FeedUiState(
+data class FeedUiState(
     val recommendations: FeedSectionContent = FeedSectionContent.Loading,
     val city: City? = null,
     val isLoading: Boolean = true,
@@ -223,13 +224,14 @@ internal data class FeedUiState(
     val query: ActivityCatalogQuery? = null,
     val filterCategories: List<Category> = emptyList(),
 ) {
+    val showRecommendations: Boolean get() = searchText.isBlank() && filters == ActivityFilters()
     val hasLoadError: Boolean get() = hasCatalogError ||
         (sections.isNotEmpty() && sections.all { it.content == FeedSectionContent.Error })
 }
 
-internal data class FeedSection(val category: Category, val content: FeedSectionContent)
+data class FeedSection(val category: Category, val content: FeedSectionContent)
 
-internal sealed interface FeedSectionContent {
+sealed interface FeedSectionContent {
     data object Loading : FeedSectionContent
     data object Error : FeedSectionContent
     data class Loaded(val activities: List<ActivityListItem>, val refreshFailed: Boolean = false) : FeedSectionContent

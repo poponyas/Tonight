@@ -18,7 +18,7 @@ import javax.inject.Inject
 private const val PAGE_SIZE = 20
 
 @HiltViewModel
-internal class MyActivitiesViewModel @Inject constructor(
+class MyActivitiesViewModel @Inject constructor(
     private val getMyActivitiesUseCase: GetMyActivitiesUseCase,
     catalogUpdates: ActivityCatalogUpdates,
 ) : ViewModel() {
@@ -103,7 +103,7 @@ internal class MyActivitiesViewModel @Inject constructor(
     }
 }
 
-internal data class MyActivitiesUiState(
+data class MyActivitiesUiState(
     val scope: MyActivitiesScope = MyActivitiesScope.Confirmed,
     val items: List<MyActivity> = emptyList(),
     val nextOffset: Int? = 0,
@@ -112,7 +112,7 @@ internal data class MyActivitiesUiState(
     val error: MyActivitiesLoadError? = null,
 )
 
-internal enum class MyActivitiesLoadError {
+enum class MyActivitiesLoadError {
     Initial,
     More,
     Refresh,

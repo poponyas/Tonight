@@ -30,7 +30,15 @@ private val Manrope = FontFamily(
     )
 )
 
+private val defaults = Typography()
+
 val Typography = Typography(
+    displayLarge = defaults.displayLarge.copy(fontFamily = Manrope, fontWeight = FontWeight.Medium),
+    displayMedium = defaults.displayMedium.copy(fontFamily = Manrope, fontWeight = FontWeight.Medium),
+    headlineLarge = defaults.headlineLarge.copy(fontFamily = Manrope, fontWeight = FontWeight.Medium),
+    headlineMedium = defaults.headlineMedium.copy(fontFamily = Manrope, fontWeight = FontWeight.Medium),
+    titleMedium = defaults.titleMedium.copy(fontFamily = Manrope, fontWeight = FontWeight.Medium),
+    labelSmall = defaults.labelSmall.copy(fontFamily = Manrope, fontWeight = FontWeight.Medium),
     displaySmall = TextStyle(
         fontFamily = Manrope,
         fontWeight = FontWeight.ExtraBold,
@@ -74,8 +82,8 @@ val Typography = Typography(
     ),
     titleSmall = TextStyle(
         fontFamily = Manrope,
-        fontSize = 10.sp,
-        lineHeight = 16.sp,
+        fontSize = 14.sp,
+        lineHeight = 20.sp,
         fontWeight = FontWeight.Medium
     ),
     titleLarge = TextStyle(

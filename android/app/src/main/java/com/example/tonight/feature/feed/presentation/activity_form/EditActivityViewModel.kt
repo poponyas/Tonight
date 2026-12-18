@@ -4,10 +4,10 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
-import com.example.tonight.feature.auth.domain.model.Interest
-import com.example.tonight.feature.auth.domain.result.CatalogResult
-import com.example.tonight.feature.auth.domain.usecase.GetCitiesUseCase
-import com.example.tonight.feature.auth.domain.usecase.GetInterestsUseCase
+import com.example.tonight.feature.catalog.domain.model.Interest
+import com.example.tonight.feature.catalog.domain.result.CatalogResult
+import com.example.tonight.feature.catalog.domain.usecase.GetCitiesUseCase
+import com.example.tonight.feature.catalog.domain.usecase.GetInterestsUseCase
 import com.example.tonight.feature.feed.domain.model.ActivityPatch
 import com.example.tonight.feature.feed.domain.result.ActivityResult
 import com.example.tonight.feature.feed.domain.usecase.GetActivityDetailsUseCase
@@ -24,7 +24,7 @@ import java.time.Instant
 import javax.inject.Inject
 
 @HiltViewModel
-internal class EditActivityViewModel @Inject constructor(
+class EditActivityViewModel @Inject constructor(
     private val getActivityDetailsUseCase: GetActivityDetailsUseCase,
     private val getInterestsUseCase: GetInterestsUseCase,
     private val updateActivityUseCase: UpdateActivityUseCase,
@@ -152,7 +152,7 @@ internal class EditActivityViewModel @Inject constructor(
     }
 }
 
-internal sealed interface EditActivityUiState {
+sealed interface EditActivityUiState {
     data object Loading : EditActivityUiState
     data class LoadError(val error: ActivityResult.Error) : EditActivityUiState
     data class Content(

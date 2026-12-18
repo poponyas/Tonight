@@ -18,7 +18,7 @@ import androidx.compose.ui.text.TextStyle
 import coil3.compose.AsyncImage
 
 @Composable
-internal fun ProfileAvatar(
+fun ProfileAvatar(
     displayName: String,
     imageSource: String?,
     initialStyle: TextStyle,

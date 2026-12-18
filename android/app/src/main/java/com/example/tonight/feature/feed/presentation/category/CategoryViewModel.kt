@@ -1,8 +1,8 @@
 package com.example.tonight.feature.feed.presentation.category
 
 import androidx.lifecycle.SavedStateHandle
-import com.example.tonight.feature.auth.domain.model.City
-import com.example.tonight.feature.auth.domain.model.zoneId
+import com.example.tonight.feature.catalog.domain.model.City
+import com.example.tonight.feature.catalog.domain.model.zoneId
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
@@ -25,7 +25,7 @@ import javax.inject.Inject
 private const val PAGE_SIZE = 20
 
 @HiltViewModel
-internal class CategoryViewModel @Inject constructor(
+class CategoryViewModel @Inject constructor(
     private val getActivitiesUseCase: GetActivitiesUseCase,
     catalogUpdates: ActivityCatalogUpdates,
     savedStateHandle: SavedStateHandle,
@@ -147,7 +147,7 @@ internal class CategoryViewModel @Inject constructor(
     }
 }
 
-internal data class CategoryUiState(
+data class CategoryUiState(
     val categoryName: String,
     val cityName: String,
     val categoryId: Long,

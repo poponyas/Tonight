@@ -35,10 +35,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.example.tonight.R
-import com.example.tonight.feature.auth.domain.model.Category
+import com.example.tonight.feature.catalog.domain.model.Category
 
 @Composable
-internal fun ActivitySearchBar(
+fun ActivitySearchBar(
     searchText: String,
     filters: ActivityFilters,
     onSearchChanged: (String) -> Unit,
@@ -87,8 +87,8 @@ internal fun ActivitySearchBar(
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
         ) {
             Icon(Icons.Outlined.Tune, stringResource(R.string.activity_filters_title),
-                tint = if (filters != ActivityFilters()) androidx.compose.material3.MaterialTheme.colorScheme.primary
-                else androidx.compose.material3.MaterialTheme.colorScheme.onSurface)
+                tint = if (filters != ActivityFilters()) MaterialTheme.colorScheme.primary
+                else MaterialTheme.colorScheme.onSurface)
         }
     }
 

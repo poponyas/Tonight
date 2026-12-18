@@ -5,7 +5,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.tonight.R
-import com.example.tonight.feature.auth.domain.model.City
+import com.example.tonight.feature.catalog.domain.model.City
 import com.example.tonight.feature.feed.domain.result.ActivityResult
 import com.example.tonight.feature.statistics.domain.model.ActivityStatistics
 import com.example.tonight.feature.statistics.domain.model.StatisticsPeriod
@@ -21,14 +21,14 @@ import java.time.YearMonth
 import java.time.ZoneOffset
 import javax.inject.Inject
 
-internal enum class StatisticsSection(@get:StringRes val label: Int) {
+enum class StatisticsSection(@get:StringRes val label: Int) {
     Personal(R.string.statistics_personal),
     Categories(R.string.statistics_categories),
     Summary(R.string.statistics_admin_summary),
     Waitlist(R.string.statistics_admin_waitlist),
 }
 
-internal data class ActivityStatisticsUiState(
+data class ActivityStatisticsUiState(
     val admin: Boolean,
     val sections: List<StatisticsSection>,
     val section: StatisticsSection,
@@ -40,7 +40,7 @@ internal data class ActivityStatisticsUiState(
 )
 
 @HiltViewModel
-internal class ActivityStatisticsViewModel @Inject constructor(
+class ActivityStatisticsViewModel @Inject constructor(
     private val savedState: SavedStateHandle,
     private val getStatistics: GetActivityStatisticsUseCase,
 ) : ViewModel() {

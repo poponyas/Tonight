@@ -16,7 +16,7 @@ import com.example.tonight.feature.auth.presentation.registration.RegistrationSc
 import com.example.tonight.feature.auth.presentation.registration.RegistrationViewModel
 import com.example.tonight.feature.auth.presentation.registration.interests.InterestSelectionScreen
 import com.example.tonight.feature.auth.presentation.registration.interests.RegistrationCompletionViewModel
-import com.example.tonight.feature.auth.presentation.registration.profile.CitySelectionScreen
+import com.example.tonight.feature.catalog.presentation.city.CitySelectionScreen
 import com.example.tonight.feature.auth.presentation.registration.profile.RegistrationProfileCommand
 import com.example.tonight.feature.auth.presentation.registration.profile.RegistrationProfileScreen
 import com.example.tonight.feature.auth.presentation.registration.profile.RegistrationProfileViewModel

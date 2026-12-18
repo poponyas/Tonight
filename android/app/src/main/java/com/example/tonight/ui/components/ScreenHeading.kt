@@ -15,7 +15,7 @@ import androidx.compose.ui.text.style.TextAlign
 import com.example.tonight.R
 
 @Composable
-internal fun ScreenBackButton(
+fun ScreenBackButton(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
@@ -26,7 +26,7 @@ internal fun ScreenBackButton(
 }
 
 @Composable
-internal fun ScreenTitle(
+fun ScreenTitle(
     text: String,
     modifier: Modifier = Modifier,
     textAlign: TextAlign? = null,

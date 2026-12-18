@@ -17,7 +17,7 @@ import java.time.OffsetDateTime
 import java.time.ZoneId
 
 @Composable
-internal fun ActivityDateTimePicker(
+fun ActivityDateTimePicker(
     @StringRes title: Int,
     initial: OffsetDateTime,
     zone: ZoneId,

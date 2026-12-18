@@ -7,13 +7,10 @@ import com.example.tonight.feature.auth.data.local.LocalOnboardingProgressStore
 import com.example.tonight.feature.auth.data.local.StoredSession
 import com.example.tonight.feature.auth.data.local.createSessionDataStore
 import com.example.tonight.feature.auth.data.remote.AuthApi
-import com.example.tonight.feature.auth.data.remote.CatalogApi
 import com.example.tonight.feature.auth.data.repository.PasswordResetRepositoryImpl
-import com.example.tonight.feature.auth.domain.repository.PasswordResetRepository
-import com.example.tonight.feature.auth.data.repository.CatalogRepositoryImpl
 import com.example.tonight.feature.auth.data.repository.RegistrationRepositoryImpl
 import com.example.tonight.feature.auth.data.repository.SessionRepositoryImpl
-import com.example.tonight.feature.auth.domain.repository.CatalogRepository
+import com.example.tonight.feature.auth.domain.repository.PasswordResetRepository
 import com.example.tonight.feature.auth.domain.repository.RegistrationRepository
 import com.example.tonight.feature.auth.domain.repository.SessionRepository
 import com.example.tonight.feature.auth.domain.session.AuthSessionStore
@@ -25,8 +22,8 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
-import retrofit2.Retrofit
 import javax.inject.Singleton
+import retrofit2.Retrofit
 
 @Module
 @InstallIn(SingletonComponent::class)
@@ -56,11 +53,6 @@ abstract class AuthModule {
         implementation: LocalOnboardingProgressStore
     ): OnboardingProgressStore
 
-    @Binds
-    abstract fun bindCatalogRepository(
-        implementation: CatalogRepositoryImpl,
-    ): CatalogRepository
-
     companion object {
         @Provides
         @Singleton
@@ -72,17 +64,12 @@ abstract class AuthModule {
 
         @Provides
         @Singleton
-        fun provideCatalogApi(retrofit: Retrofit): CatalogApi =
-            retrofit.create(CatalogApi::class.java)
-
-        @Provides
-        @Singleton
         fun provideAuthApi(retrofit: Retrofit): AuthApi =
             retrofit.create(AuthApi::class.java)
 
         @Provides
         @Singleton
-        internal fun provideSessionDataStore(
+        fun provideSessionDataStore(
             @ApplicationContext context: Context
         ): DataStore<StoredSession?> =
             createSessionDataStore(context)

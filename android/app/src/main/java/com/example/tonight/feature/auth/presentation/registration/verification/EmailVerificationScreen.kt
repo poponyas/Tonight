@@ -11,7 +11,7 @@ import com.example.tonight.R
 import com.example.tonight.feature.auth.domain.model.RegistrationAttempt
 import com.example.tonight.feature.auth.domain.result.RegistrationCodeResult.Error
 import com.example.tonight.feature.auth.presentation.components.AuthCodeContent
-import com.example.tonight.feature.auth.presentation.components.AuthTextAction
+import com.example.tonight.ui.components.TextAction
 
 @Composable
 fun EmailVerificationScreen(
@@ -48,7 +48,7 @@ fun EmailVerificationScreen(
         onBack = onBack,
         modifier = modifier,
         footer = if (state.restartRequired) {
-            { AuthTextAction(text = stringResource(R.string.auth_code_restart), onClick = onBack) }
+            { TextAction(text = stringResource(R.string.auth_code_restart), onClick = onBack) }
         } else null,
         showResend = !state.restartRequired,
         canResend = state.canResend,

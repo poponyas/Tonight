@@ -1,7 +1,8 @@
 package com.example.tonight.feature.feed.presentation.activity_form
 
-import com.example.tonight.feature.auth.domain.model.Category
-import com.example.tonight.feature.auth.domain.model.City
+import com.example.tonight.feature.catalog.domain.model.Category
+import com.example.tonight.feature.catalog.domain.model.City
+import com.example.tonight.feature.feed.domain.model.ActivityPatch
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -47,14 +48,14 @@ class ActivityFormDraftTest {
 
     @Test
     fun matchesServerLimitsIncludingUnicodeAndInt32() {
-        val valid = draft.copy(title = "👋".repeat(150), capacity = Int.MAX_VALUE.toString())
+        val valid = draft.copy(title = "👋".repeat(150), capacity = "100")
         assertEquals(emptySet<ActivityFormField>(), valid.validationErrors(now))
         assertEquals(
             setOf(ActivityFormField.Title, ActivityFormField.Location, ActivityFormField.Capacity, ActivityFormField.Description),
             valid.copy(
                 title = "👋".repeat(151),
                 locationText = "A".repeat(301),
-                capacity = "2147483648",
+                capacity = "101",
                 description = "A".repeat(2001),
             ).validationErrors(now),
         )
@@ -69,5 +70,37 @@ class ActivityFormDraftTest {
             draft.copy(endsAt = start.withOffsetSameInstant(ZoneOffset.UTC)).validationErrors(now),
         )
         assertEquals(emptySet<ActivityFormField>(), draft.copy(endsAt = start.plusMinutes(1)).validationErrors(now))
+    }
+
+    @Test
+    fun editingTheStartPreservesTheExistingEnd() {
+        val original = draft.copy(endsAt = start.plusHours(2))
+        val movedStart = start.plusMinutes(30)
+        val edited = original.copy(startsAt = movedStart)
+        assertEquals(ActivityPatch(startsAt = movedStart), edited.changesFrom(original))
+        assertEquals(
+            setOf(ActivityFormField.EndsAt),
+            original.copy(startsAt = start.plusHours(3)).validationErrors(now),
+        )
+        assertEquals(
+            ActivityPatch(endsAt = ActivityPatch.NullableChange(null)),
+            original.copy(endsAt = null).changesFrom(original),
+        )
+    }
+
+    @Test
+    fun omitsEquivalentValuesAndClearsOnlyAnExistingDescription() {
+        val original = draft.copy(description = "Meet in the park", interestIds = setOf(1L, 2L))
+        val edited = original.copy(
+            title = original.title.trim(),
+            capacity = "01",
+            startsAt = start.withOffsetSameInstant(ZoneOffset.UTC),
+            interestIds = setOf(2L, 1L),
+        )
+        assertEquals(ActivityPatch(), edited.changesFrom(original))
+        assertEquals(
+            ActivityPatch(description = ActivityPatch.NullableChange(null)),
+            edited.copy(description = "  ").changesFrom(original),
+        )
     }
 }

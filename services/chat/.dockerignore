@@ -2,5 +2,10 @@ build/
 generated/
 .git/
 .vscode/
+.idea/
 .env
+.env.*
+CMakeUserPresets.json
 .DS_Store
+Thumbs.db
+*.log

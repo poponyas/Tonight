@@ -1,8 +1,8 @@
 package com.example.tonight.feature.chat.di
 
-import com.example.tonight.feature.chat.data.ActivityChatApi
-import com.example.tonight.feature.chat.data.ActivityChatRepositoryImpl
-import com.example.tonight.feature.chat.domain.ActivityChatRepository
+import com.example.tonight.feature.chat.data.remote.ActivityChatApi
+import com.example.tonight.feature.chat.data.repository.ActivityChatRepositoryImpl
+import com.example.tonight.feature.chat.domain.repository.ActivityChatRepository
 import dagger.Binds
 import dagger.Module
 import dagger.Provides
@@ -12,7 +12,7 @@ import retrofit2.Retrofit
 
 @Module
 @InstallIn(SingletonComponent::class)
-internal abstract class ActivityChatModule {
+abstract class ActivityChatModule {
     @Binds
     abstract fun bindRepository(implementation: ActivityChatRepositoryImpl): ActivityChatRepository
 

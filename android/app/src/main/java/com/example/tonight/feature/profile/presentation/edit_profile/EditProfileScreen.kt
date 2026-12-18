@@ -8,26 +8,18 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -45,15 +37,14 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.example.tonight.R
-import com.example.tonight.feature.auth.presentation.components.AuthBackButton
-import com.example.tonight.feature.auth.presentation.components.AuthPrimaryButton
+import com.example.tonight.feature.profile.domain.model.MAX_PROFILE_NAME_LENGTH
+import com.example.tonight.feature.profile.domain.model.isProfileNameTooLong
 import com.example.tonight.feature.profile.domain.result.ProfileResult
-import com.example.tonight.ui.components.ConfirmationDialog
-import com.example.tonight.feature.profile.domain.result.UploadAvatarResult
-import com.example.tonight.feature.profile.presentation.components.ProfileAvatar
+import com.example.tonight.ui.components.BackButtonRow
 import com.example.tonight.ui.components.CitySelectionRow
+import com.example.tonight.ui.components.ConfirmationDialog
+import com.example.tonight.ui.components.PrimaryButton
 import com.example.tonight.ui.theme.TonightTheme
 
 @Composable
@@ -77,7 +68,7 @@ fun EditProfileScreen(
     saveError: ProfileResult.Error? = null,
     photoUri: Uri? = null,
     avatarUrl: String? = null,
-    avatarError: UploadAvatarResult.Error? = null,
+    avatarError: ProfileResult.Error? = null,
     avatarRefreshFailed: Boolean = false,
     onToggleAvatarRemoval: (() -> Unit)? = null,
     removeAvatarOnSave: Boolean = false,
@@ -89,6 +80,7 @@ fun EditProfileScreen(
     if (confirmDelete) {
         ConfirmationDialog(
             title = stringResource(R.string.profile_delete_title),
+            destructive = true,
             message = stringResource(R.string.profile_delete_confirmation),
             confirmText = stringResource(R.string.profile_delete_action),
             dismissText = stringResource(R.string.profile_delete_cancel),
@@ -113,7 +105,7 @@ fun EditProfileScreen(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                AuthBackButton(
+                BackButtonRow(
                     onBack = {
                         focusManager.clearFocus()
                         onBackClick()
@@ -151,17 +143,19 @@ fun EditProfileScreen(
                 if (accountError != null) {
                     Text(
                         text = accountError,
+                        modifier = Modifier.fillMaxWidth(),
+                        textAlign = TextAlign.Center,
                         color = MaterialTheme.colorScheme.error,
                         style = MaterialTheme.typography.bodyMedium,
                     )
                 }
                 val message = when {
                     avatarError != null -> when (avatarError) {
-                        UploadAvatarResult.Error.TooLarge -> R.string.edit_profile_avatar_too_large
-                        UploadAvatarResult.Error.UnsupportedFormat -> null
-                        UploadAvatarResult.Error.InvalidFile, UploadAvatarResult.Error.UnreadableFile ->
+                        ProfileResult.Error.TooLarge -> R.string.edit_profile_avatar_too_large
+                        ProfileResult.Error.UnsupportedFormat -> null
+                        ProfileResult.Error.InvalidFile, ProfileResult.Error.UnreadableFile ->
                             R.string.edit_profile_avatar_unreadable
-                        UploadAvatarResult.Error.Connection -> R.string.edit_profile_save_connection
+                        ProfileResult.Error.Connection -> R.string.edit_profile_save_connection
                         else -> R.string.edit_profile_avatar_upload_error
                     }
                     avatarRefreshFailed -> R.string.edit_profile_avatar_refresh_error
@@ -173,11 +167,13 @@ fun EditProfileScreen(
                 if (message != null) {
                     Text(
                         text = stringResource(message),
+                        modifier = Modifier.fillMaxWidth(),
+                        textAlign = TextAlign.Center,
                         color = MaterialTheme.colorScheme.error,
                         style = MaterialTheme.typography.bodyMedium,
                     )
                 }
-                AuthPrimaryButton(
+                PrimaryButton(
                     text = stringResource(
                         if (isSaving) R.string.edit_profile_saving else R.string.edit_profile_save,
                     ),
@@ -225,7 +221,7 @@ fun EditProfileScreen(
                 val avatarMessage = when {
                     avatarDeleteError == ProfileResult.Error.Connection -> R.string.edit_profile_save_connection
                     avatarDeleteError != null -> R.string.edit_profile_avatar_delete_error
-                    avatarError == UploadAvatarResult.Error.UnsupportedFormat -> R.string.edit_profile_avatar_format
+                    avatarError == ProfileResult.Error.UnsupportedFormat -> R.string.edit_profile_avatar_format
                     else -> null
                 }
                 if (avatarMessage != null) {
@@ -241,6 +237,11 @@ fun EditProfileScreen(
             EditProfileField(
                 label = stringResource(R.string.auth_registration_profile_name_label),
                 placeholder = stringResource(R.string.auth_registration_profile_name_placeholder),
+                error = when {
+                    name.isBlank() -> stringResource(R.string.edit_profile_name_required)
+                    name.isProfileNameTooLong() -> stringResource(R.string.auth_registration_profile_name_too_long, MAX_PROFILE_NAME_LENGTH)
+                    else -> null
+                },
                 value = name,
                 onValueChange = onNameChange,
                 enabled = !isSaving,
@@ -266,83 +267,6 @@ fun EditProfileScreen(
         }
     }
 }
-
-@Composable
-private fun EditProfileField(
-    label: String,
-    placeholder: String,
-    value: String,
-    onValueChange: (String) -> Unit,
-    enabled: Boolean,
-    singleLine: Boolean = false,
-    minLines: Int = 1,
-) {
-    val colors = MaterialTheme.colorScheme
-    val typography = MaterialTheme.typography
-
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(text = label, style = typography.labelMedium)
-        OutlinedTextField(
-            value = value,
-            onValueChange = onValueChange,
-            enabled = enabled,
-            modifier = Modifier.fillMaxWidth(),
-            placeholder = { Text(text = placeholder, style = typography.bodyMedium) },
-            textStyle = typography.bodyMedium,
-            singleLine = singleLine,
-            minLines = minLines,
-            shape = RoundedCornerShape(12.dp),
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedContainerColor = colors.surfaceVariant,
-                unfocusedContainerColor = colors.surfaceVariant,
-                focusedBorderColor = colors.secondary,
-                unfocusedBorderColor = colors.outline,
-                cursorColor = colors.secondary,
-            ),
-        )
-    }
-}
-
-
-@Composable
-private fun AvatarEdit(
-    displayName: String,
-    onEditClick: () -> Unit,
-    imageSource: String?,
-    enabled: Boolean,
-    modifier: Modifier = Modifier,
-) {
-    val colors = MaterialTheme.colorScheme
-
-    Box(modifier = modifier.size(160.dp)) {
-        ProfileAvatar(
-            displayName = displayName,
-            imageSource = imageSource,
-            initialStyle = MaterialTheme.typography.headlineSmall.copy(fontSize = 50.sp, lineHeight = 50.sp),
-            modifier = Modifier.fillMaxSize(),
-        )
-
-        FilledIconButton(
-            onClick = onEditClick,
-            enabled = enabled,
-            modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .size(48.dp),
-            colors = IconButtonDefaults.filledIconButtonColors(
-                containerColor = colors.primary,
-                contentColor = colors.onPrimary,
-            ),
-        ) {
-            Icon(
-                imageVector = Icons.Default.Edit,
-                contentDescription = stringResource(R.string.edit_profile_avatar),
-                modifier = Modifier.size(20.dp),
-            )
-        }
-    }
-}
-
-
 
 @Preview(showSystemUi = true, showBackground = true)
 @Composable

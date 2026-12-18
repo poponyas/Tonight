@@ -2,18 +2,18 @@ package com.example.tonight.feature.profile.presentation.profile
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.example.tonight.feature.auth.domain.model.Interest
+import com.example.tonight.feature.catalog.domain.model.Interest
 import com.example.tonight.feature.profile.domain.model.Profile
 import com.example.tonight.feature.profile.domain.result.ProfileResult
 import com.example.tonight.feature.profile.domain.usecase.DeleteAccountUseCase
 import com.example.tonight.feature.profile.domain.usecase.GetProfileUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import javax.inject.Inject
 
 @HiltViewModel
 class ProfileViewModel @Inject constructor(
@@ -34,7 +34,7 @@ class ProfileViewModel @Inject constructor(
         _deleting.value = true
         _deleteError.value = null
         viewModelScope.launch {
-            _deleteError.value = deleteAccountUseCase()
+            _deleteError.value = deleteAccountUseCase() as? ProfileResult.Error
             _deleting.value = false
         }
     }
@@ -70,7 +70,7 @@ class ProfileViewModel @Inject constructor(
             if (result is ProfileResult.Success) {
                 _uiState.update { state ->
                     if (state is ProfileUiState.Success && state.profile.avatarUrl == failedUrl) {
-                        state.copy(profile = state.profile.copy(avatarUrl = result.profile.avatarUrl))
+                        state.copy(profile = state.profile.copy(avatarUrl = result.data.avatarUrl))
                     } else {
                         state
                     }
@@ -85,7 +85,7 @@ class ProfileViewModel @Inject constructor(
             _uiState.value = ProfileUiState.Loading
 
             _uiState.value = when (val result = getProfileUseCase()) {
-                is ProfileResult.Success -> ProfileUiState.Success(result.profile)
+                is ProfileResult.Success -> ProfileUiState.Success(result.data)
                 is ProfileResult.Error -> ProfileUiState.Error
             }
         }

@@ -61,7 +61,7 @@ import kotlinx.coroutines.flow.first
 private const val LOAD_MORE_THRESHOLD = 4
 
 @Composable
-internal fun MyActivitiesScreen(
+fun MyActivitiesScreen(
     state: MyActivitiesUiState,
     onScopeSelected: (MyActivitiesScope) -> Unit,
     onActivityClick: (Long) -> Unit,

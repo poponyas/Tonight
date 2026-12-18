@@ -5,21 +5,21 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
-import com.example.tonight.feature.auth.domain.model.City
+import com.example.tonight.feature.catalog.domain.model.City
 import com.example.tonight.feature.profile.domain.model.Profile
+import com.example.tonight.feature.profile.domain.model.isProfileNameTooLong
 import com.example.tonight.feature.profile.domain.result.ProfileResult
-import com.example.tonight.feature.profile.domain.result.UploadAvatarResult
 import com.example.tonight.feature.profile.domain.usecase.DeleteAvatarUseCase
 import com.example.tonight.feature.profile.domain.usecase.GetProfileUseCase
 import com.example.tonight.feature.profile.domain.usecase.UpdateProfileUseCase
 import com.example.tonight.feature.profile.domain.usecase.UploadAvatarUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import javax.inject.Inject
 
 @HiltViewModel
 class EditProfileViewModel @Inject constructor(
@@ -40,12 +40,14 @@ class EditProfileViewModel @Inject constructor(
     )
     val uiState: StateFlow<EditProfileUiState> = _uiState.asStateFlow()
 
-    internal fun canSave(state: EditProfileUiState): Boolean =
-        state.isSaveEnabled && (state.name.trim() != (state.persistedProfile?.displayName ?: args.name) ||
+    fun canSave(state: EditProfileUiState): Boolean = state.isSaveEnabled && (hasUnsavedChanges(state) || state.avatarNeedsRefresh)
+
+    fun hasUnsavedChanges(state: EditProfileUiState): Boolean =
+        (state.name.trim() != (state.persistedProfile?.displayName ?: args.name) ||
             state.city.id != (state.persistedProfile?.city?.id ?: args.cityId) ||
             state.bio.takeIf { it.isNotBlank() } !=
                 (if (state.persistedProfile == null) args.bio.ifBlank { null } else state.persistedProfile.bio) ||
-            state.selectedPhotoUri != null || state.removeAvatarOnSave || state.avatarNeedsRefresh)
+            (state.selectedPhotoUri != null && state.selectedPhotoUri != uploadedPhotoUri) || state.removeAvatarOnSave)
 
     fun processCommand(command: EditProfileCommand) {
         if (_uiState.value.isSaving || _uiState.value.savedProfile != null) return
@@ -121,7 +123,7 @@ class EditProfileViewModel @Inject constructor(
                         return@launch
                     }
                     is ProfileResult.Success -> {
-                        val profile = result.profile
+                        val profile = result.data
                         if (!avatarChanged) {
                             _uiState.update { it.copy(isSaving = false, savedProfile = profile) }
                             return@launch
@@ -147,9 +149,9 @@ class EditProfileViewModel @Inject constructor(
                     return@launch
                 }
 
-                val error = deleteAvatarUseCase()
+                val removal = deleteAvatarUseCase()
                 _uiState.update {
-                    if (error == null) {
+                    if (removal !is ProfileResult.Error) {
                         it.copy(
                             isSaving = false,
                             removeAvatarOnSave = false,
@@ -157,7 +159,7 @@ class EditProfileViewModel @Inject constructor(
                             avatarNeedsRefresh = false,
                         )
                     } else {
-                        it.copy(isSaving = false, avatarDeleteError = error)
+                        it.copy(isSaving = false, avatarDeleteError = removal)
                     }
                 }
                 return@launch
@@ -165,11 +167,11 @@ class EditProfileViewModel @Inject constructor(
 
             if (photoUri != null && photoUri != uploadedPhotoUri) {
                 when (val result = uploadAvatarUseCase(photoUri.toString())) {
-                    is UploadAvatarResult.Failure -> {
-                        _uiState.update { it.copy(isSaving = false, avatarError = result.reason) }
+                    is ProfileResult.Error -> {
+                        _uiState.update { it.copy(isSaving = false, avatarError = result) }
                         return@launch
                     }
-                    UploadAvatarResult.Success -> {
+                    is ProfileResult.Success -> {
                         uploadedPhotoUri = photoUri
                         _uiState.update { it.copy(avatarNeedsRefresh = true) }
                     }
@@ -178,7 +180,7 @@ class EditProfileViewModel @Inject constructor(
 
             when (val result = getProfileUseCase()) {
                 is ProfileResult.Success -> _uiState.update {
-                    it.copy(isSaving = false, savedProfile = result.profile, avatarNeedsRefresh = false)
+                    it.copy(isSaving = false, savedProfile = result.data, avatarNeedsRefresh = false)
                 }
                 is ProfileResult.Error -> _uiState.update {
                     it.copy(isSaving = false, saveError = result, avatarRefreshFailed = true)
@@ -206,12 +208,12 @@ data class EditProfileUiState(
     val saveError: ProfileResult.Error? = null,
     val savedProfile: Profile? = null,
     val persistedProfile: Profile? = null,
-    val avatarError: UploadAvatarResult.Error? = null,
+    val avatarError: ProfileResult.Error? = null,
     val removeAvatarOnSave: Boolean = false,
     val avatarDeleteError: ProfileResult.Error? = null,
     val avatarNeedsRefresh: Boolean = false,
     val avatarRefreshFailed: Boolean = false,
 ) {
     val isSaveEnabled: Boolean
-        get() = name.isNotBlank() && !isSaving && savedProfile == null
+        get() = name.isNotBlank() && !name.isProfileNameTooLong() && !isSaving && savedProfile == null
 }

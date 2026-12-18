@@ -24,7 +24,7 @@ import androidx.compose.ui.unit.dp
 import com.example.tonight.R
 
 @Composable
-internal fun CitySelectionRow(
+fun CitySelectionRow(
     cityName: String?,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,

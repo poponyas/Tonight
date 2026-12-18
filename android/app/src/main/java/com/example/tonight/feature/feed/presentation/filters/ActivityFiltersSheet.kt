@@ -1,46 +1,33 @@
 package com.example.tonight.feature.feed.presentation.filters
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material3.Icon
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.ui.text.input.KeyboardType
-import com.example.tonight.ui.theme.FieldBackground
-import com.example.tonight.ui.theme.BorderColor
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.material3.Surface
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.sp
-import com.example.tonight.ui.theme.ScreenBackground
-import com.example.tonight.ui.theme.PrimaryText
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -49,21 +36,33 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.tonight.R
-import com.example.tonight.feature.auth.domain.model.Category
+import com.example.tonight.feature.catalog.domain.model.Category
+import com.example.tonight.ui.components.SystemDatePicker
+import com.example.tonight.ui.theme.BorderColor
+import com.example.tonight.ui.theme.FieldBackground
+import com.example.tonight.ui.theme.PrimaryText
+import com.example.tonight.ui.theme.ScreenBackground
+import com.example.tonight.ui.theme.SelectedOrange
 import java.time.LocalDate
+import java.time.format.DateTimeFormatter
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-internal fun ActivityFiltersSheet(
+fun ActivityFiltersSheet(
     applied: ActivityFilters,
     categories: List<Category>,
     fixedCategoryId: Long?,
@@ -73,14 +72,20 @@ internal fun ActivityFiltersSheet(
 ) {
     var draft by remember { mutableStateOf(applied) }
     var groupId by remember { mutableStateOf(fixedCategoryId ?: applied.interestCategoryId ?: applied.interest?.categoryId) }
-    val initialDate = (applied.date as? ActivityDate.Exact)?.day
-    var customDate by remember { mutableStateOf(initialDate != null) }
-    var day by remember { mutableStateOf(initialDate?.dayOfMonth?.toString().orEmpty()) }
-    var month by remember { mutableStateOf(initialDate?.monthValue?.toString().orEmpty()) }
-    var year by remember { mutableStateOf((initialDate?.year ?: LocalDate.now().year).toString()) }
-    val parsedDate = remember(day, month, year) {
-        runCatching { LocalDate.of(year.toInt(), month.toInt(), day.toInt()) }
-            .getOrNull()?.takeIf { year.length == 4 && it.year > 0 }
+    val exactDay = (draft.date as? ActivityDate.Exact)?.day
+    var pickingDate by rememberSaveable { mutableStateOf(false) }
+    if (pickingDate) {
+        SystemDatePicker(
+            title = R.string.activity_filters_date,
+            initial = exactDay ?: LocalDate.now(),
+            min = null,
+            max = null,
+            onDismiss = { pickingDate = false },
+            onSelected = {
+                draft = draft.copy(date = ActivityDate.Exact(it))
+                pickingDate = false
+            },
+        )
     }
     val interests by interestsViewModel.uiState.collectAsStateWithLifecycle()
 
@@ -108,10 +113,6 @@ internal fun ActivityFiltersSheet(
                 TextButton(onClick = {
                     draft = ActivityFilters()
                     groupId = fixedCategoryId
-                    customDate = false
-                    day = ""
-                    month = ""
-                    year = LocalDate.now().year.toString()
                 }) {
                     Text(stringResource(R.string.activity_filters_reset))
                 }
@@ -119,26 +120,18 @@ internal fun ActivityFiltersSheet(
 
             Text(stringResource(R.string.activity_filters_date), style = MaterialTheme.typography.titleLarge)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                DateChip(stringResource(R.string.activity_date_all), !customDate && draft.date == ActivityDate.All) {
-                    customDate = false; draft = draft.copy(date = ActivityDate.All)
+                DateChip(stringResource(R.string.activity_date_all), draft.date == ActivityDate.All) {
+                    draft = draft.copy(date = ActivityDate.All)
                 }
-                DateChip(stringResource(R.string.activity_date_today), !customDate && draft.date == ActivityDate.Today) {
-                    customDate = false; draft = draft.copy(date = ActivityDate.Today)
+                DateChip(stringResource(R.string.activity_date_today), draft.date == ActivityDate.Today) {
+                    draft = draft.copy(date = ActivityDate.Today)
                 }
-                DateChip(stringResource(R.string.activity_date_weekend), !customDate && draft.date == ActivityDate.Weekend) {
-                    customDate = false; draft = draft.copy(date = ActivityDate.Weekend)
+                DateChip(stringResource(R.string.activity_date_weekend), draft.date == ActivityDate.Weekend) {
+                    draft = draft.copy(date = ActivityDate.Weekend)
                 }
-                DateChip(stringResource(R.string.activity_date_specific), customDate) { customDate = true }
-            }
-            if (customDate) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    DateInput(day, { day = it }, stringResource(R.string.activity_date_day), 2, Modifier.weight(1f))
-                    DateInput(month, { month = it }, stringResource(R.string.activity_date_month), 2, Modifier.weight(1f))
-                    DateInput(year, { year = it }, stringResource(R.string.activity_date_year), 4, Modifier.weight(1.3f))
-                }
-                if ((day.isNotEmpty() || month.isNotEmpty()) && parsedDate == null) {
-                    Text(stringResource(R.string.activity_date_invalid), color = MaterialTheme.colorScheme.error,
-                        style = MaterialTheme.typography.bodySmall)
+                val formatter = remember { DateTimeFormatter.ofPattern("dd.MM.yyyy") }
+                DateChip(exactDay?.format(formatter) ?: stringResource(R.string.activity_date_specific), exactDay != null) {
+                    pickingDate = true
                 }
             }
 
@@ -163,8 +156,8 @@ internal fun ActivityFiltersSheet(
                 group != null && (interests.categoryId != group || interests.isLoading) ->
                     CircularProgressIndicator(modifier = Modifier.size(24.dp))
                 group != null && interests.hasError -> {
-                    Text(stringResource(R.string.activity_filters_interest_error))
-                    TextButton(onClick = { interestsViewModel.load(group) }) {
+                    Text(stringResource(R.string.activity_filters_interest_error), modifier = Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center)
+                    TextButton(onClick = { interestsViewModel.load(group) }, modifier = Modifier.align(Alignment.CenterHorizontally)) {
                         Text(stringResource(R.string.feed_retry))
                     }
                 }
@@ -195,7 +188,7 @@ internal fun ActivityFiltersSheet(
                     Row(
                         modifier = Modifier.fillMaxWidth()
                             .selectable(selected, role = Role.RadioButton, onClick = { draft = draft.copy(sort = sort) })
-                            .height(48.dp),
+                            .heightIn(min = 48.dp),
                         horizontalArrangement = Arrangement.spacedBy(4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -208,13 +201,9 @@ internal fun ActivityFiltersSheet(
             }
 
             Button(
-                onClick = { onApply(draft.copy(
-                    date = if (customDate) ActivityDate.Exact(requireNotNull(parsedDate)) else draft.date,
-                    interestCategoryId = groupId,
-                )) },
-                enabled = !customDate || parsedDate != null,
-                modifier = Modifier.fillMaxWidth().height(56.dp),
-                shape = RoundedCornerShape(14.dp),
+                onClick = { onApply(draft.copy(interestCategoryId = groupId)) },
+                modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp),
+                shape = RoundedCornerShape(12.dp),
                 colors = ButtonDefaults.buttonColors(contentColor = PrimaryText),
             ) {
                 Text(stringResource(R.string.activity_filters_apply), style = MaterialTheme.typography.labelLarge)
@@ -235,7 +224,7 @@ private fun FilterMenu(
         OutlinedButton(
             onClick = { expanded = !expanded },
             enabled = enabled,
-            modifier = Modifier.fillMaxWidth().height(52.dp),
+            modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp),
             shape = RoundedCornerShape(12.dp),
             colors = ButtonDefaults.outlinedButtonColors(containerColor = FieldBackground, contentColor = MaterialTheme.colorScheme.onSurface),
             border = BorderStroke(1.dp, BorderColor),
@@ -264,7 +253,7 @@ private fun DateChip(label: String, selected: Boolean, onClick: () -> Unit) {
         modifier = Modifier.clip(RoundedCornerShape(12.dp))
             .selectable(selected = selected, role = Role.RadioButton, onClick = onClick),
         shape = RoundedCornerShape(12.dp),
-        color = if (selected) Color(0xFFFFD1BD) else FieldBackground,
+        color = if (selected) SelectedOrange else FieldBackground,
         contentColor = PrimaryText,
     ) {
         Text(
@@ -277,21 +266,4 @@ private fun DateChip(label: String, selected: Boolean, onClick: () -> Unit) {
             maxLines = 1,
         )
     }
-}
-
-@Composable
-private fun DateInput(value: String, onChange: (String) -> Unit, label: String, limit: Int, modifier: Modifier) {
-    OutlinedTextField(
-        value = value,
-        onValueChange = { onChange(it.filter(Char::isDigit).take(limit)) },
-        modifier = modifier,
-        label = { Text(label) },
-        singleLine = true,
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-        shape = RoundedCornerShape(12.dp),
-        colors = OutlinedTextFieldDefaults.colors(
-            focusedContainerColor = FieldBackground,
-            unfocusedContainerColor = FieldBackground,
-        ),
-    )
 }

@@ -1,15 +1,14 @@
 package com.example.tonight.feature.feed.presentation.feed
 
-import com.example.tonight.ui.components.ScreenTitle
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
@@ -17,6 +16,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.outlined.BarChart
@@ -25,10 +25,9 @@ import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -36,19 +35,20 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.tonight.R
-import com.example.tonight.feature.auth.domain.model.Category
+import com.example.tonight.feature.catalog.domain.model.Category
 import com.example.tonight.feature.feed.presentation.ActivityListEmpty
 import com.example.tonight.feature.feed.presentation.filters.ActivityFilters
 import com.example.tonight.feature.feed.presentation.filters.ActivitySearchBar
+import com.example.tonight.ui.components.ScreenTitle
+import com.example.tonight.ui.theme.SoftOrange
 
 @Composable
-internal fun FeedScreen(
+fun FeedScreen(
     uiState: FeedUiState,
     onRetry: () -> Unit,
     onRetrySection: (Long) -> Unit,
@@ -112,7 +112,7 @@ internal fun FeedScreen(
                     contentPadding = PaddingValues(vertical = 12.dp),
                     verticalArrangement = Arrangement.spacedBy(20.dp),
                 ) {
-                    if (uiState.searchText.isBlank()) {
+                    if (uiState.showRecommendations) {
                         item { RecommendationSection(uiState.recommendations, onRetryRecommendations, onActivityClick) }
                     }
                     when {
@@ -249,8 +249,8 @@ private fun RecommendationSection(
                         ActivityCard(
                             activity = activity,
                             onClick = { onActivityClick(activity.id) },
-                            modifier = Modifier.width(216.dp).aspectRatio(1f),
-                            containerColor = Color(0xFFFFEFE5),
+                            modifier = Modifier.width(216.dp).heightIn(min = 216.dp),
+                            containerColor = SoftOrange,
                         )
                     }
                 }

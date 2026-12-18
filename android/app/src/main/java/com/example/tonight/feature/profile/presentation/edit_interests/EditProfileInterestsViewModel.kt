@@ -2,19 +2,18 @@ package com.example.tonight.feature.profile.presentation.edit_interests
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.example.tonight.feature.auth.domain.model.Interest
+import com.example.tonight.feature.catalog.domain.model.Interest
 import com.example.tonight.feature.profile.domain.result.ProfileResult
-import com.example.tonight.feature.profile.domain.result.UpdateProfileInterestsResult
 import com.example.tonight.feature.profile.domain.usecase.UpdateProfileInterestsUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import javax.inject.Inject
 
 @HiltViewModel
-internal class EditProfileInterestsViewModel @Inject constructor(
+class EditProfileInterestsViewModel @Inject constructor(
     private val updateProfileInterests: UpdateProfileInterestsUseCase,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow<EditProfileInterestsUiState?>(null)
@@ -50,15 +49,15 @@ internal class EditProfileInterestsViewModel @Inject constructor(
             val result = updateProfileInterests(draft.selectedIds.toList())
             _uiState.update {
                 when (result) {
-                    is UpdateProfileInterestsResult.Success -> draft.copy(savedInterests = result.interests, error = null)
-                    is UpdateProfileInterestsResult.Failure -> draft.copy(error = result.reason)
+                    is ProfileResult.Success -> draft.copy(savedInterests = result.data, error = null)
+                    is ProfileResult.Error -> draft.copy(error = result)
                 }
             }
         }
     }
 }
 
-internal data class EditProfileInterestsUiState(
+data class EditProfileInterestsUiState(
     val originalInterests: List<Interest>,
     val selectedIds: Set<Long>,
     val isSaving: Boolean = false,
