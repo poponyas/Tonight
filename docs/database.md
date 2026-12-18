@@ -106,13 +106,10 @@ stateDiagram-v2
 | Файл | Назначение |
 | --- | --- |
 | [001_auth_reference_data.sql](../database/seeds/001_auth_reference_data.sql) | Справочные данные |
-| [generate_test_data.sql](../database/seeds/generate_test_data.sql) | Общий параметризованный генератор связанных записей |
-| [seed_demo.sql](../database/seeds/seed_demo.sql) | Демонстрационный режим для всех городов и активных категорий |
-| [seed_load.sql](../database/seeds/seed_load.sql) | Нагрузочный режим для всех городов и активных категорий |
-| [validate_test_data.sql](../database/seeds/validate_test_data.sql) | Проверка целостности и распределения тестовых данных |
+| [seed_demo.sql](../database/seeds/seed_demo.sql) | Случайное наполнение связанных таблиц для трети городов и всех активных категорий |
 | [cities.csv](../database/seeds/cities.csv) | Исходный справочник городов |
 | [validate_cities_csv.sql](../database/seeds/validate_cities_csv.sql) | Валидация импортируемого справочника |
 
-Порядок миграции и настройки ролей приведён в [локальном запуске](getting-started.md). Команды и параметры наполнения описаны в [инструкции генератора](../database/seeds/README.md). Работа с производительностью и планами выполнения описана в [отдельном исследовании](performance.md).
+Порядок миграции, настройки ролей и наполнения приведён в [локальном запуске](getting-started.md). Работа с производительностью и планами выполнения описана в [отдельном исследовании](performance.md).
 
 [К документации](README.md)
