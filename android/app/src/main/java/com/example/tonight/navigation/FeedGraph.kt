@@ -15,12 +15,15 @@ import androidx.navigation.compose.composable
 import com.example.tonight.feature.auth.domain.session.ActiveAccount
 import com.example.tonight.feature.auth.presentation.session.AuthSessionViewModel
 import com.example.tonight.feature.catalog.presentation.city.CitySelectionScreen
+import com.example.tonight.feature.feed.presentation.category.CategoryCommand
 import com.example.tonight.feature.feed.presentation.category.CategoryRoute
 import com.example.tonight.feature.feed.presentation.category.CategoryScreen
 import com.example.tonight.feature.feed.presentation.category.CategoryViewModel
+import com.example.tonight.feature.feed.presentation.feed.FeedCommand
 import com.example.tonight.feature.feed.presentation.feed.FeedScreen
 import com.example.tonight.feature.feed.presentation.feed.FeedViewModel
 import com.example.tonight.feature.feed.presentation.filters.ActivityDate
+import com.example.tonight.feature.feed.presentation.my_activities.MyActivitiesCommand
 import com.example.tonight.feature.feed.presentation.my_activities.MyActivitiesScreen
 import com.example.tonight.feature.feed.presentation.my_activities.MyActivitiesViewModel
 
@@ -43,14 +46,14 @@ fun NavGraphBuilder.feedGraph(
             val feedViewModel = hiltViewModel<FeedViewModel>()
             val feedState = feedViewModel.uiState.collectAsStateWithLifecycle().value
             LifecycleResumeEffect(feedViewModel) {
-                feedViewModel.refreshRecommendationsIfStale()
+                feedViewModel.processCommand(FeedCommand.RefreshRecommendationsIfStale)
                 onPauseOrDispose { }
             }
             FeedScreen(
                 uiState = feedState,
-                onRetry = feedViewModel::retry,
-                onRetrySection = feedViewModel::retrySection,
-                onRetryRecommendations = feedViewModel::loadRecommendations,
+                onRetry = { feedViewModel.processCommand(FeedCommand.Retry) },
+                onRetrySection = { feedViewModel.processCommand(FeedCommand.RetrySection(it)) },
+                onRetryRecommendations = { feedViewModel.processCommand(FeedCommand.LoadRecommendations) },
                 onOpenAdminStatistics = if (canOpenAdmin.value) {
                     {
                         navController.navigate(ActivityStatisticsRoute(admin = true)) { launchSingleTop = true }
@@ -61,8 +64,8 @@ fun NavGraphBuilder.feedGraph(
                 onCreateActivity = {
                     navController.navigate(CreateActivityRoute) { launchSingleTop = true }
                 },
-                onSearchChanged = feedViewModel::changeSearch,
-                onApplyFilters = feedViewModel::applyFilters,
+                onSearchChanged = { feedViewModel.processCommand(FeedCommand.ChangeSearch(it)) },
+                onApplyFilters = { feedViewModel.processCommand(FeedCommand.ApplyFilters(it)) },
                 onSelectCity = {
                     navController.navigate(FeedCityRoute) { launchSingleTop = true }
                 },
@@ -115,7 +118,7 @@ fun NavGraphBuilder.feedGraph(
                 },
                 onCitySelected = { city ->
                     if (navController.currentBackStackEntry == entry) {
-                        viewModel.selectCity(city)
+                        viewModel.processCommand(FeedCommand.SelectCity(city))
                         navController.popBackStack()
                     }
                 },
@@ -134,11 +137,11 @@ fun NavGraphBuilder.feedGraph(
                         navController.popBackStack()
                     }
                 },
-                onRetry = viewModel::retry,
-                onLoadMore = viewModel::loadMore,
-                onSearchChanged = viewModel::changeSearch,
-                onApplyFilters = viewModel::applyFilters,
-                onResetSearchAndFilters = viewModel::resetSearchAndFilters,
+                onRetry = { viewModel.processCommand(CategoryCommand.Retry) },
+                onLoadMore = { viewModel.processCommand(CategoryCommand.LoadMore) },
+                onSearchChanged = { viewModel.processCommand(CategoryCommand.ChangeSearch(it)) },
+                onApplyFilters = { viewModel.processCommand(CategoryCommand.ApplyFilters(it)) },
+                onResetSearchAndFilters = { viewModel.processCommand(CategoryCommand.ResetSearchAndFilters) },
                 onActivityClick = { activityId ->
                     navController.navigate(ActivityDetailsRoute(activityId)) {
                         launchSingleTop = true
@@ -154,14 +157,14 @@ fun NavGraphBuilder.feedGraph(
             val state = viewModel.uiState.collectAsStateWithLifecycle().value
             MyActivitiesScreen(
                 state = state,
-                onScopeSelected = viewModel::selectScope,
+                onScopeSelected = { viewModel.processCommand(MyActivitiesCommand.SelectScope(it)) },
                 onActivityClick = { activityId ->
                     navController.navigate(ActivityDetailsRoute(activityId)) {
                         launchSingleTop = true
                     }
                 },
-                onLoadMore = viewModel::loadMore,
-                onRetry = viewModel::retry,
+                onLoadMore = { viewModel.processCommand(MyActivitiesCommand.LoadMore) },
+                onRetry = { viewModel.processCommand(MyActivitiesCommand.Retry) },
                 onOpenFeed = { navController.popBackStack<Feed>(inclusive = false, saveState = true) },
                 onOpenStatistics = {
                     navController.navigate(ActivityStatisticsRoute()) { launchSingleTop = true }

@@ -3,9 +3,11 @@ package com.example.tonight.feature.feed.presentation.feed
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -16,7 +18,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.outlined.BarChart
@@ -42,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import com.example.tonight.R
 import com.example.tonight.feature.catalog.domain.model.Category
 import com.example.tonight.feature.feed.presentation.ActivityListEmpty
+import com.example.tonight.feature.feed.presentation.components.SearchProgress
 import com.example.tonight.feature.feed.presentation.filters.ActivityFilters
 import com.example.tonight.feature.feed.presentation.filters.ActivitySearchBar
 import com.example.tonight.ui.components.ScreenTitle
@@ -102,30 +107,32 @@ fun FeedScreen(
                 )
             }
 
-            val visibleSections = uiState.sections.filter { section ->
+            val showingPrevious = uiState.previousSections.isNotEmpty()
+            if (showingPrevious) SearchProgress()
+            val visibleSections = uiState.previousSections.ifEmpty { uiState.sections }.filter { section ->
                 val loaded = section.content as? FeedSectionContent.Loaded
                 loaded == null || loaded.activities.isNotEmpty() || loaded.refreshFailed
             }
             key(uiState.query) {
-                LazyColumn(
-                    modifier = Modifier.weight(1f).fillMaxWidth(),
-                    contentPadding = PaddingValues(vertical = 12.dp),
-                    verticalArrangement = Arrangement.spacedBy(20.dp),
-                ) {
-                    if (uiState.showRecommendations) {
-                        item { RecommendationSection(uiState.recommendations, onRetryRecommendations, onActivityClick) }
-                    }
-                    when {
-                        uiState.isLoading -> item {
-                            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-                        }
-                        uiState.hasLoadError -> item {
-                            ActivityListEmpty(Icons.Outlined.Refresh, stringResource(R.string.feed_load_error)) {
-                                TextButton(onClick = onRetry) { Text(stringResource(R.string.feed_retry)) }
+                if ((!uiState.isLoading || showingPrevious) && (uiState.hasLoadError || visibleSections.isEmpty())) {
+                    BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth()
+                                .verticalScroll(rememberScrollState())
+                                .heightIn(min = maxHeight)
+                                .padding(vertical = 12.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            if (uiState.showRecommendations) {
+                                RecommendationSection(uiState.recommendations, onRetryRecommendations, onActivityClick)
                             }
-                        }
-                        visibleSections.isEmpty() -> item {
+                            Spacer(Modifier.weight(1f))
                             when {
+                                uiState.hasLoadError -> ActivityListEmpty(
+                                    Icons.Outlined.Refresh, stringResource(R.string.feed_load_error),
+                                ) {
+                                    TextButton(onClick = onRetry) { Text(stringResource(R.string.feed_retry)) }
+                                }
                                 uiState.searchText.isNotBlank() -> ActivityListEmpty(
                                     Icons.Outlined.Search, stringResource(R.string.feed_search_empty, uiState.searchText.trim()),
                                 ) {
@@ -144,14 +151,31 @@ fun FeedScreen(
                                     TextButton(onClick = onSelectCity) { Text(stringResource(R.string.feed_choose_another_city)) }
                                 }
                             }
+                            Spacer(Modifier.weight(1f))
                         }
-                        else -> items(visibleSections, key = { it.category.id }) { section ->
-                            FeedCategorySection(
-                                section = section,
-                                onRetry = { onRetrySection(section.category.id) },
-                                onActivityClick = onActivityClick,
-                                onOpenCategory = { onOpenCategory(section.category) },
-                            )
+                    }
+                } else {
+                    LazyColumn(
+                        modifier = Modifier.weight(1f).fillMaxWidth(),
+                        contentPadding = PaddingValues(vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(20.dp),
+                    ) {
+                        if (uiState.showRecommendations) {
+                            item { RecommendationSection(uiState.recommendations, onRetryRecommendations, onActivityClick) }
+                        }
+                        when {
+                            uiState.isLoading && !showingPrevious -> item {
+                                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+                            }
+                            else -> items(visibleSections, key = { it.category.id }) { section ->
+                                FeedCategorySection(
+                                    section = section,
+                                    showingPrevious = showingPrevious,
+                                    onRetry = { onRetrySection(section.category.id) },
+                                    onActivityClick = onActivityClick,
+                                    onOpenCategory = { onOpenCategory(section.category) },
+                                )
+                            }
                         }
                     }
                 }
@@ -164,6 +188,7 @@ fun FeedScreen(
 @Composable
 private fun FeedCategorySection(
     section: FeedSection,
+    showingPrevious: Boolean,
     onRetry: () -> Unit,
     onActivityClick: (Long) -> Unit,
     onOpenCategory: () -> Unit,
@@ -179,7 +204,7 @@ private fun FeedCategorySection(
                 modifier = Modifier.weight(1f),
                 style = MaterialTheme.typography.titleLarge,
             )
-            if (section.content is FeedSectionContent.Loaded) {
+            if (!showingPrevious && section.content is FeedSectionContent.Loaded) {
                 TextButton(onClick = onOpenCategory) {
                     Text(stringResource(R.string.feed_category_all))
                 }
@@ -194,7 +219,7 @@ private fun FeedCategorySection(
                 modifier = Modifier.padding(horizontal = 16.dp),
             )
             is FeedSectionContent.Loaded -> {
-                if (content.refreshFailed) {
+                if (content.refreshFailed && !showingPrevious) {
                     FeedLoadError(onRetry, Modifier.padding(horizontal = 16.dp), R.string.feed_refresh_error)
                 }
                 if (content.activities.isNotEmpty()) {
@@ -236,10 +261,12 @@ private fun RecommendationSection(
     onRetry: () -> Unit,
     onActivityClick: (Long) -> Unit,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(vertical = 12.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
         Text(stringResource(R.string.feed_recommendations), modifier = Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.titleLarge)
         when (content) {
-            FeedSectionContent.Loading -> CircularProgressIndicator(modifier = Modifier.padding(horizontal = 16.dp))
+            FeedSectionContent.Loading -> Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator()
+            }
             FeedSectionContent.Error -> FeedLoadError(onRetry, Modifier.padding(horizontal = 16.dp), R.string.feed_recommendations_error)
             is FeedSectionContent.Loaded -> if (content.activities.isEmpty()) {
                 Text(stringResource(R.string.feed_recommendations_empty), modifier = Modifier.padding(horizontal = 16.dp))

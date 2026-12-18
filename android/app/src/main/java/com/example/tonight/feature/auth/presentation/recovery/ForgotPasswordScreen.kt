@@ -23,10 +23,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.tonight.R
-import com.example.tonight.ui.components.BackButtonRow
 import com.example.tonight.feature.auth.presentation.components.AuthCard
 import com.example.tonight.feature.auth.presentation.components.AuthEmailField
 import com.example.tonight.feature.auth.presentation.components.AuthLayout
+import com.example.tonight.ui.components.BackButtonRow
 import com.example.tonight.ui.components.PrimaryButton
 
 @Composable
@@ -46,8 +46,8 @@ fun ForgotPasswordScreen(
 
     ForgotPasswordContent(
         state = state,
-        onEmailChanged = viewModel::onEmailChanged,
-        onSubmit = viewModel::requestCode,
+        onEmailChanged = { viewModel.processCommand(PasswordRecoveryCommand.OnEmailChanged(it)) },
+        onSubmit = { viewModel.processCommand(PasswordRecoveryCommand.RequestCode) },
         onBack = back,
         modifier = modifier
     )

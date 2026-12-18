@@ -32,6 +32,7 @@ import androidx.navigation.compose.rememberNavController
 import com.example.tonight.feature.auth.presentation.navigation.AuthGraph
 import com.example.tonight.feature.auth.presentation.navigation.authGraph
 import com.example.tonight.feature.auth.presentation.onboarding.OnboardingScreen
+import com.example.tonight.feature.auth.presentation.session.AuthSessionCommand
 import com.example.tonight.feature.auth.presentation.session.AuthSessionViewModel
 import com.example.tonight.feature.auth.presentation.session.RestoreSessionScreen
 import com.example.tonight.feature.auth.presentation.session.messageRes
@@ -51,8 +52,8 @@ fun TonightNavigation(authSessionViewModel: AuthSessionViewModel = hiltViewModel
     if (session.isRestoring || session.restoreError != null) {
         RestoreSessionScreen(
             session,
-            onRetry = authSessionViewModel::restore,
-            onClearSession = authSessionViewModel::clearLocalSession,
+            onRetry = { authSessionViewModel.processCommand(AuthSessionCommand.Restore) },
+            onClearSession = { authSessionViewModel.processCommand(AuthSessionCommand.ClearLocalSession) },
         )
         return
     }
@@ -111,7 +112,7 @@ fun TonightNavigation(authSessionViewModel: AuthSessionViewModel = hiltViewModel
             composable<Onboarding> {
                 if (accountState.value?.onboardingComplete == false) {
                     Box(Modifier.fillMaxSize()) {
-                        OnboardingScreen(onFinish = authSessionViewModel::finishOnboarding)
+                        OnboardingScreen(onFinish = { authSessionViewModel.processCommand(AuthSessionCommand.FinishOnboarding) })
                         sessionState.value.actionError?.let { error ->
                             Surface(modifier = Modifier.align(Alignment.TopCenter).safeDrawingPadding()) {
                                 Text(

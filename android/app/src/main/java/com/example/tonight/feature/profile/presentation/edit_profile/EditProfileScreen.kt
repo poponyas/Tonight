@@ -75,9 +75,10 @@ fun EditProfileScreen(
     avatarDeleteError: ProfileResult.Error? = null,
 ) {
     val focusManager = LocalFocusManager.current
+    val locked = isSaving || isAccountActionWorking
     var menuExpanded by rememberSaveable { mutableStateOf(false) }
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
-    if (confirmDelete) {
+    if (confirmDelete && !locked) {
         ConfirmationDialog(
             title = stringResource(R.string.profile_delete_title),
             destructive = true,
@@ -106,17 +107,17 @@ fun EditProfileScreen(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 BackButtonRow(
-                    onBack = {
+                    enabled = !locked,                    onBack = {
                         focusManager.clearFocus()
                         onBackClick()
                     },
                     modifier = Modifier.weight(1f),
                 )
                 Box {
-                    IconButton(onClick = { menuExpanded = true }, enabled = !isSaving && !isAccountActionWorking) {
+                    IconButton(onClick = { menuExpanded = true }, enabled = !locked) {
                         Icon(Icons.Default.MoreVert, contentDescription = stringResource(R.string.profile_account_menu))
                     }
-                    DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
+                    DropdownMenu(expanded = menuExpanded && !locked, onDismissRequest = { menuExpanded = false }) {
                         DropdownMenuItem(
                             text = { Text(stringResource(R.string.auth_logout_action)) },
                             onClick = {
@@ -177,7 +178,7 @@ fun EditProfileScreen(
                     text = stringResource(
                         if (isSaving) R.string.edit_profile_saving else R.string.edit_profile_save,
                     ),
-                    enabled = isSaveEnabled,
+                    enabled = !locked && isSaveEnabled,
                     onClick = {
                         focusManager.clearFocus()
                         onSave()
@@ -206,10 +207,10 @@ fun EditProfileScreen(
                         onEditAvatar()
                     },
                     imageSource = photoUri?.toString() ?: avatarUrl,
-                    enabled = !isSaving,
+                    enabled = !locked,
                 )
                 if (onToggleAvatarRemoval != null) {
-                    TextButton(onClick = onToggleAvatarRemoval, enabled = !isSaving) {
+                    TextButton(onClick = onToggleAvatarRemoval, enabled = !locked) {
                         Text(
                             text = stringResource(
                                 if (removeAvatarOnSave) R.string.edit_profile_avatar_undo_removal
@@ -244,12 +245,12 @@ fun EditProfileScreen(
                 },
                 value = name,
                 onValueChange = onNameChange,
-                enabled = !isSaving,
+                enabled = !locked,
                 singleLine = true,
             )
 
             CitySelectionRow(
-                cityName = cityName,
+                enabled = !locked,                cityName = cityName,
                 onClick = {
                     focusManager.clearFocus()
                     onSelectCity()
@@ -261,7 +262,7 @@ fun EditProfileScreen(
                 placeholder = stringResource(R.string.profile_about_empty),
                 value = bio,
                 onValueChange = onBioChange,
-                enabled = !isSaving,
+                enabled = !locked,
                 minLines = 3,
             )
         }

@@ -63,8 +63,8 @@ fun ProfileScreen(
             state = uiState.value,
             onEditProfile = onEditProfile,
             onEditInterests = onEditInterests,
-            onAvatarError = viewModel::refreshAvatarLink,
-            onRetry = viewModel::loadProfile,
+            onAvatarError = { viewModel.processCommand(ProfileCommand.RefreshAvatarLink(it)) },
+            onRetry = { viewModel.processCommand(ProfileCommand.LoadProfile) },
             modifier = Modifier.weight(1f),
         )
 

@@ -34,7 +34,16 @@ class MyActivitiesViewModel @Inject constructor(
         }
     }
 
-    fun selectScope(scope: MyActivitiesScope) {
+    fun processCommand(command: MyActivitiesCommand) {
+        when (command) {
+            is MyActivitiesCommand.SelectScope -> selectScope(command.scope)
+            MyActivitiesCommand.Refresh -> refresh()
+            MyActivitiesCommand.LoadMore -> loadMore()
+            MyActivitiesCommand.Retry -> retry()
+        }
+    }
+
+    private fun selectScope(scope: MyActivitiesScope) {
         if (_uiState.value.scope == scope) return
 
         pageJob?.cancel()
@@ -42,16 +51,16 @@ class MyActivitiesViewModel @Inject constructor(
         load()
     }
 
-    fun refresh() {
+    private fun refresh() {
         if (!_uiState.value.isLoading) load(refresh = true)
     }
 
-    fun loadMore() {
+    private fun loadMore() {
         val state = _uiState.value
         if (state.items.isNotEmpty() && state.error == null) load()
     }
 
-    fun retry() {
+    private fun retry() {
         val error = _uiState.value.error ?: return
         load(refresh = error == MyActivitiesLoadError.Refresh)
     }
@@ -116,4 +125,11 @@ enum class MyActivitiesLoadError {
     Initial,
     More,
     Refresh,
+}
+
+sealed interface MyActivitiesCommand {
+    data class SelectScope(val scope: MyActivitiesScope) : MyActivitiesCommand
+    data object Refresh : MyActivitiesCommand
+    data object LoadMore : MyActivitiesCommand
+    data object Retry : MyActivitiesCommand
 }

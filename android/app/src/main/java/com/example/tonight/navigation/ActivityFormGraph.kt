@@ -13,7 +13,9 @@ import androidx.navigation.compose.composable
 import com.example.tonight.R
 import com.example.tonight.feature.catalog.presentation.city.CitySelectionScreen
 import com.example.tonight.feature.feed.presentation.activity_form.ActivityFormScreen
+import com.example.tonight.feature.feed.presentation.activity_form.CreateActivityCommand
 import com.example.tonight.feature.feed.presentation.activity_form.CreateActivityViewModel
+import com.example.tonight.feature.feed.presentation.activity_form.EditActivityCommand
 import com.example.tonight.feature.feed.presentation.activity_form.EditActivityScreen
 import com.example.tonight.feature.feed.presentation.activity_form.EditActivityUiState
 import com.example.tonight.feature.feed.presentation.activity_form.EditActivityViewModel
@@ -54,16 +56,16 @@ fun NavGraphBuilder.activityFormGraph(
             title = R.string.activity_create_title,
             submitLabel = R.string.activity_create,
             state = state,
-            onDraftChange = viewModel::updateDraft,
+            onDraftChange = { viewModel.processCommand(CreateActivityCommand.UpdateDraft(it)) },
             onSelectCity = {
                 if (!viewModel.uiState.value.isLocked && navController.currentBackStackEntry == entry) {
                     navController.navigate(CreateActivityCityRoute) { launchSingleTop = true }
                 }
             },
-            onRetryCity = viewModel::loadProfileCity,
-            onRetryCategories = viewModel::loadCategories,
-            onRetryInterests = viewModel::retryInterests,
-            onSubmit = viewModel::submit,
+            onRetryCity = { viewModel.processCommand(CreateActivityCommand.LoadProfileCity) },
+            onRetryCategories = { viewModel.processCommand(CreateActivityCommand.LoadCategories) },
+            onRetryInterests = { viewModel.processCommand(CreateActivityCommand.RetryInterests) },
+            onSubmit = { viewModel.processCommand(CreateActivityCommand.Submit) },
             onBack = requestBack,
         )
     }
@@ -79,7 +81,7 @@ fun NavGraphBuilder.activityFormGraph(
             },
             onCitySelected = { city ->
                 if (navController.currentBackStackEntry == entry) {
-                    viewModel.updateDraft { it.copy(city = city) }
+                    viewModel.processCommand(CreateActivityCommand.UpdateDraft { it.copy(city = city) })
                     navController.popBackStack()
                 }
             },
@@ -98,15 +100,15 @@ fun NavGraphBuilder.activityFormGraph(
         }
         EditActivityScreen(
             state = state,
-            onDraftChange = viewModel::updateDraft,
+            onDraftChange = { viewModel.processCommand(EditActivityCommand.UpdateDraft(it)) },
             onSelectCity = {
                 if (navController.currentBackStackEntry == entry) {
                     navController.navigate(EditActivityCityRoute) { launchSingleTop = true }
                 }
             },
-            onRetryActivity = viewModel::retryActivity,
-            onRetryInterests = viewModel::retryInterests,
-            onSubmit = viewModel::submit,
+            onRetryActivity = { viewModel.processCommand(EditActivityCommand.RetryActivity) },
+            onRetryInterests = { viewModel.processCommand(EditActivityCommand.RetryInterests) },
+            onSubmit = { viewModel.processCommand(EditActivityCommand.Submit) },
             onBack = {
                 if (navController.currentBackStackEntry == entry) navController.popBackStack()
             },
@@ -124,9 +126,9 @@ fun NavGraphBuilder.activityFormGraph(
             },
             onCitySelected = { city ->
                 if (navController.currentBackStackEntry == entry) {
-                    viewModel.updateDraft { draft ->
+                    viewModel.processCommand(EditActivityCommand.UpdateDraft { draft ->
                         if (draft.city?.id == city.id) draft else draft.copy(city = city)
-                    }
+                    })
                     navController.popBackStack()
                 }
             },

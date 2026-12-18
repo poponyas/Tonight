@@ -29,7 +29,16 @@ class AuthSessionViewModel @Inject constructor(
         restore()
     }
 
-    fun restore() {
+    fun processCommand(command: AuthSessionCommand) {
+        when (command) {
+            AuthSessionCommand.Restore -> restore()
+            AuthSessionCommand.ClearLocalSession -> clearLocalSession()
+            AuthSessionCommand.Logout -> logout()
+            AuthSessionCommand.FinishOnboarding -> finishOnboarding()
+        }
+    }
+
+    private fun restore() {
         if (operation?.isActive == true) return
         _uiState.value = AuthSessionUiState()
         operation = viewModelScope.launch {
@@ -45,7 +54,7 @@ class AuthSessionViewModel @Inject constructor(
 
     suspend fun hasAdminAccess(userId: UUID): Boolean = manageSession.hasAdminAccess(userId)
 
-    fun clearLocalSession() {
+    private fun clearLocalSession() {
         if (operation?.isActive == true) return
         operation = viewModelScope.launch {
             val result = manageSession.clearLocalSession()
@@ -53,11 +62,11 @@ class AuthSessionViewModel @Inject constructor(
         }
     }
 
-    fun logout() = runSessionAction {
+    private fun logout() = runSessionAction {
         manageSession.logout()
     }
 
-    fun finishOnboarding() = runSessionAction {
+    private fun finishOnboarding() = runSessionAction {
         manageSession.finishOnboarding()
     }
 
@@ -94,4 +103,11 @@ fun SessionResult.Error.messageRes(): Int = when (this) {
     Error.Connection -> R.string.auth_registration_connection_error
     Error.Storage -> R.string.auth_session_storage_error
     Error.InvalidRequest, Error.InvalidResponse, Error.Server -> R.string.auth_session_request_error
+}
+
+sealed interface AuthSessionCommand {
+    data object Restore : AuthSessionCommand
+    data object ClearLocalSession : AuthSessionCommand
+    data object Logout : AuthSessionCommand
+    data object FinishOnboarding : AuthSessionCommand
 }

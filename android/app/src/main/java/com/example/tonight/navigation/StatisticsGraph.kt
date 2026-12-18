@@ -7,6 +7,7 @@ import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.composable
 import com.example.tonight.feature.catalog.presentation.city.CitySelectionScreen
+import com.example.tonight.feature.statistics.presentation.ActivityStatisticsCommand
 import com.example.tonight.feature.statistics.presentation.ActivityStatisticsScreen
 import com.example.tonight.feature.statistics.presentation.ActivityStatisticsViewModel
 
@@ -19,16 +20,16 @@ fun NavGraphBuilder.statisticsGraph(
         ActivityStatisticsScreen(
             state = state,
             onBack = { if (navController.currentBackStackEntry == entry) navController.popBackStack() },
-            onSection = viewModel::selectSection,
-            onMonth = viewModel::changeMonth,
-            onPeriod = viewModel::changePeriod,
+            onSection = { viewModel.processCommand(ActivityStatisticsCommand.SelectSection(it)) },
+            onMonth = { viewModel.processCommand(ActivityStatisticsCommand.ChangeMonth(it)) },
+            onPeriod = { viewModel.processCommand(ActivityStatisticsCommand.ChangePeriod(it)) },
             onSelectCity = {
                 if (navController.currentBackStackEntry == entry) {
                     navController.navigate(StatisticsCityRoute) { launchSingleTop = true }
                 }
             },
-            onClearCity = { viewModel.selectCity(null) },
-            onRetry = viewModel::retry,
+            onClearCity = { viewModel.processCommand(ActivityStatisticsCommand.SelectCity(null)) },
+            onRetry = { viewModel.processCommand(ActivityStatisticsCommand.Retry) },
         )
     }
 
@@ -41,7 +42,7 @@ fun NavGraphBuilder.statisticsGraph(
             onBack = { if (navController.currentBackStackEntry == entry) navController.popBackStack() },
             onCitySelected = { city ->
                 if (navController.currentBackStackEntry == entry) {
-                    viewModel.selectCity(city)
+                    viewModel.processCommand(ActivityStatisticsCommand.SelectCity(city))
                     navController.popBackStack()
                 }
             },

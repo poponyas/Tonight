@@ -20,7 +20,13 @@ class RegistrationCompletionViewModel @Inject constructor(
     private val _uiState = MutableStateFlow(RegistrationCompletionUiState())
     val uiState = _uiState.asStateFlow()
 
-    fun submit(token: String, profile: RegistrationProfileUiState, interestIds: Set<Long>) {
+    fun processCommand(command: RegistrationCompletionCommand) {
+        when (command) {
+            is RegistrationCompletionCommand.Submit -> submit(command.token, command.profile, command.interestIds)
+        }
+    }
+
+    private fun submit(token: String, profile: RegistrationProfileUiState, interestIds: Set<Long>) {
         if (!_uiState.value.canSubmit || interestIds.isEmpty()) return
         val city = profile.selectedCity
         if (city == null || !profile.canContinue) {
@@ -51,4 +57,8 @@ data class RegistrationCompletionUiState(
 
             else -> true
         }
+}
+
+sealed interface RegistrationCompletionCommand {
+    data class Submit(val token: String, val profile: RegistrationProfileUiState, val interestIds: Set<Long>) : RegistrationCompletionCommand
 }

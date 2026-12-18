@@ -213,4 +213,5 @@
     <string name="edit_profile_name_required">Введите имя</string>
     <string name="profile_delete_connection">Проверьте интернет и состояние аккаунта перед повтором.</string>
     <string name="activity_chat_latest">К последним сообщениям</string>
+    <string name="search_previous">Обновляем поиск. Пока показаны предыдущие результаты.</string>
 </resources>

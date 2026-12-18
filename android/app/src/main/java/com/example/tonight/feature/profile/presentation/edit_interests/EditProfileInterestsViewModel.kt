@@ -6,11 +6,11 @@ import com.example.tonight.feature.catalog.domain.model.Interest
 import com.example.tonight.feature.profile.domain.result.ProfileResult
 import com.example.tonight.feature.profile.domain.usecase.UpdateProfileInterestsUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
-import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import javax.inject.Inject
 
 @HiltViewModel
 class EditProfileInterestsViewModel @Inject constructor(
@@ -28,7 +28,14 @@ class EditProfileInterestsViewModel @Inject constructor(
         )
     }
 
-    fun toggle(interestId: Long) {
+    fun processCommand(command: EditProfileInterestsCommand) {
+        when (command) {
+            is EditProfileInterestsCommand.Toggle -> toggle(command.interestId)
+            EditProfileInterestsCommand.Save -> save()
+        }
+    }
+
+    private fun toggle(interestId: Long) {
         val state = _uiState.value ?: return
         if (!state.canSave) return
 
@@ -40,7 +47,7 @@ class EditProfileInterestsViewModel @Inject constructor(
         _uiState.value = state.copy(selectedIds = selected, error = null)
     }
 
-    fun save() {
+    private fun save() {
         val draft = _uiState.value ?: return
         if (!draft.canSave) return
 
@@ -66,4 +73,9 @@ data class EditProfileInterestsUiState(
 ) {
     val canSave: Boolean
         get() = !isSaving && savedInterests == null
+}
+
+sealed interface EditProfileInterestsCommand {
+    data class Toggle(val interestId: Long) : EditProfileInterestsCommand
+    data object Save : EditProfileInterestsCommand
 }

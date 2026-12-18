@@ -33,20 +33,20 @@ fun RecoveryCodeScreen(
     val focusManager = LocalFocusManager.current
     val back = {
         if (!viewModel.uiState.value.isBusy) {
-            viewModel.leaveResetForm()
+            viewModel.processCommand(PasswordRecoveryCommand.LeaveResetForm)
             onBack()
         }
     }
 
     BackHandler(onBack = back)
     LaunchedEffect(viewModel, email) {
-        viewModel.showResetForm(email)
+        viewModel.processCommand(PasswordRecoveryCommand.ShowResetForm(email))
         viewModel.passwordSaved.collect { onSuccess() }
     }
 
     val save = {
         focusManager.clearFocus()
-        viewModel.savePassword(email)
+        viewModel.processCommand(PasswordRecoveryCommand.SavePassword(email))
     }
     val codeError = when (state.codeError) {
         RecoveryFieldError.Required -> stringResource(R.string.auth_recovery_code_required)
@@ -63,9 +63,9 @@ fun RecoveryCodeScreen(
         isCodeInvalid = codeError != null,
         revealCodeError = true,
         canConfirm = !state.isBusy,
-        onCodeChanged = viewModel::onCodeChanged,
+        onCodeChanged = { viewModel.processCommand(PasswordRecoveryCommand.OnCodeChanged(it)) },
         onConfirm = save,
-        onResend = { viewModel.resendCode(email) },
+        onResend = { viewModel.processCommand(PasswordRecoveryCommand.ResendCode(email)) },
         onBack = back,
         codeLength = RECOVERY_CODE_LENGTH,
         canResend = !state.isBusy,
@@ -87,7 +87,7 @@ fun RecoveryCodeScreen(
             }
             AuthPasswordField(
                 value = state.password,
-                onValueChange = viewModel::onPasswordChanged,
+                onValueChange = { viewModel.processCommand(PasswordRecoveryCommand.OnPasswordChanged(it)) },
                 label = stringResource(R.string.auth_new_password_title),
                 errorMessage = passwordErrorText(state.passwordError),
                 imeAction = ImeAction.Next,
@@ -95,7 +95,7 @@ fun RecoveryCodeScreen(
             Spacer(Modifier.height(14.dp))
             AuthPasswordField(
                 value = state.confirmation,
-                onValueChange = viewModel::onConfirmationChanged,
+                onValueChange = { viewModel.processCommand(PasswordRecoveryCommand.OnConfirmationChanged(it)) },
                 label = stringResource(R.string.auth_new_password_confirm_label),
                 errorMessage = passwordErrorText(state.confirmationError),
                 keyboardActions = KeyboardActions(onDone = { save() }),

@@ -59,9 +59,9 @@ import com.example.tonight.ui.components.ScreenTitle
 import com.example.tonight.ui.theme.DarkGreen
 import com.example.tonight.ui.theme.ScreenBackground
 import com.example.tonight.ui.theme.SoftGreen
+import kotlinx.coroutines.delay
 import java.time.Instant
 import java.util.UUID
-import kotlinx.coroutines.delay
 
 @Composable
 fun ActivityDetailsScreen(
@@ -81,6 +81,7 @@ fun ActivityDetailsScreen(
     onRequestCancellation: () -> Unit,
     onConfirmCancellation: () -> Unit,
     onDismissCancellation: () -> Unit,
+    onExpireCancellation: () -> Unit,
 ) {
     val content = state as? ActivityDetailsUiState.Content
     val status = content?.let { activityDetailsStatus(it, currentUserId) }
@@ -152,7 +153,9 @@ fun ActivityDetailsScreen(
                             LaunchedEffect(dialog) { onDismissParticipationDialog() }
                         }
                     }
-                    if (state.showCancellationDialog) {
+                    if (state.showCancellationDialog && detailsStatus != ActivityDetailsStatus.Organizer) {
+                        LaunchedEffect(Unit) { onExpireCancellation() }
+                    } else if (state.showCancellationDialog) {
                         ActivityCancellationDialog(
                             title = state.details.title,
                             onConfirm = onConfirmCancellation,
@@ -277,14 +280,21 @@ private fun ActivityDetailsContent(
                 }
             }
         }
+        state.cancellationError?.let {
+            Text(
+                text = stringResource(activityCancellationErrorMessage(it)),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                color = MaterialTheme.colorScheme.error,
+                textAlign = TextAlign.Center,
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        }
         if (status !in listOf(ActivityDetailsStatus.Cancelled, ActivityDetailsStatus.InProgress, ActivityDetailsStatus.Finished)) {
             Column(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                state.cancellationError?.let {
-                    Text(stringResource(activityCancellationErrorMessage(it)), modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp), color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyMedium)
-                }
+
                 ParticipationActions(state, status, currentUserId != null, onParticipationClick)
                 if (state.hasRefreshError) {
                     TextButton(onClick = onRefresh, enabled = !state.isBusy, modifier = Modifier.align(Alignment.CenterHorizontally)) { Text(stringResource(R.string.feed_retry)) }

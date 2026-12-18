@@ -13,14 +13,14 @@ import com.example.tonight.feature.feed.presentation.ActivityCatalogUpdates
 import com.example.tonight.feature.profile.domain.result.ProfileResult
 import com.example.tonight.feature.profile.domain.usecase.GetProfileUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
-import java.time.Instant
-import javax.inject.Inject
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.time.Instant
+import javax.inject.Inject
 
 @HiltViewModel
 class CreateActivityViewModel @Inject constructor(
@@ -47,7 +47,17 @@ class CreateActivityViewModel @Inject constructor(
         loadCategories()
     }
 
-    fun updateDraft(change: (ActivityFormDraft) -> ActivityFormDraft) {
+    fun processCommand(command: CreateActivityCommand) {
+        when (command) {
+            is CreateActivityCommand.UpdateDraft -> updateDraft(command.change)
+            CreateActivityCommand.LoadProfileCity -> loadProfileCity()
+            CreateActivityCommand.LoadCategories -> loadCategories()
+            CreateActivityCommand.RetryInterests -> retryInterests()
+            CreateActivityCommand.Submit -> submit()
+        }
+    }
+
+    private fun updateDraft(change: (ActivityFormDraft) -> ActivityFormDraft) {
         val state = _uiState.value
         if (state.isLocked) return
 
@@ -63,7 +73,7 @@ class CreateActivityViewModel @Inject constructor(
         if (categoryChanged) loadInterests(draft.category?.id)
     }
 
-    fun loadProfileCity() {
+    private fun loadProfileCity() {
         val state = _uiState.value
         if (state.isLocked || state.draft.city != null || cityJob?.isActive == true) return
 
@@ -89,7 +99,7 @@ class CreateActivityViewModel @Inject constructor(
         }
     }
 
-    fun loadCategories() {
+    private fun loadCategories() {
         if (_uiState.value.isLocked || categoriesJob?.isActive == true) return
 
         _uiState.update { it.copy(categories = ActivityFormOptions.Loading) }
@@ -104,7 +114,7 @@ class CreateActivityViewModel @Inject constructor(
         }
     }
 
-    fun retryInterests() {
+    private fun retryInterests() {
         val state = _uiState.value
         if (!state.isLocked && state.interests == ActivityFormOptions.Error) {
             loadInterests(state.draft.category?.id)
@@ -132,7 +142,7 @@ class CreateActivityViewModel @Inject constructor(
         }
     }
 
-    fun submit() {
+    private fun submit() {
         val state = _uiState.value
         if (state.isLocked) return
 
@@ -153,4 +163,12 @@ class CreateActivityViewModel @Inject constructor(
             }
         }
     }
+}
+
+sealed interface CreateActivityCommand {
+    data class UpdateDraft(val change: (ActivityFormDraft) -> ActivityFormDraft) : CreateActivityCommand
+    data object LoadProfileCity : CreateActivityCommand
+    data object LoadCategories : CreateActivityCommand
+    data object RetryInterests : CreateActivityCommand
+    data object Submit : CreateActivityCommand
 }

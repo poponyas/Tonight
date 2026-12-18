@@ -42,10 +42,11 @@ fun PrimaryButton(
 @Composable
 fun BackButtonRow(
     onBack: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
 ) {
     Box(modifier) {
-        ScreenBackButton(onBack = onBack)
+        ScreenBackButton(onBack = onBack, enabled = enabled)
     }
 }
 

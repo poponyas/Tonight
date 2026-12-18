@@ -22,7 +22,13 @@ class FilterInterestsViewModel @Inject constructor(
 
     private var loadJob: Job? = null
 
-    fun load(categoryId: Long?) {
+    fun processCommand(command: FilterInterestsCommand) {
+        when (command) {
+            is FilterInterestsCommand.Load -> load(command.categoryId)
+        }
+    }
+
+    private fun load(categoryId: Long?) {
         loadJob?.cancel()
         _uiState.value = FilterInterestsUiState(categoryId = categoryId, isLoading = categoryId != null)
         if (categoryId == null) return
@@ -47,3 +53,7 @@ data class FilterInterestsUiState(
     val isLoading: Boolean = false,
     val hasError: Boolean = false,
 )
+
+sealed interface FilterInterestsCommand {
+    data class Load(val categoryId: Long?) : FilterInterestsCommand
+}

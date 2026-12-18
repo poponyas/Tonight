@@ -15,12 +15,13 @@ import com.example.tonight.feature.auth.domain.model.RegistrationAttempt
 import com.example.tonight.feature.auth.presentation.registration.RegistrationScreen
 import com.example.tonight.feature.auth.presentation.registration.RegistrationViewModel
 import com.example.tonight.feature.auth.presentation.registration.interests.InterestSelectionScreen
+import com.example.tonight.feature.auth.presentation.registration.interests.RegistrationCompletionCommand
 import com.example.tonight.feature.auth.presentation.registration.interests.RegistrationCompletionViewModel
-import com.example.tonight.feature.catalog.presentation.city.CitySelectionScreen
 import com.example.tonight.feature.auth.presentation.registration.profile.RegistrationProfileCommand
 import com.example.tonight.feature.auth.presentation.registration.profile.RegistrationProfileScreen
 import com.example.tonight.feature.auth.presentation.registration.profile.RegistrationProfileViewModel
 import com.example.tonight.feature.auth.presentation.registration.verification.EmailVerificationScreen
+import com.example.tonight.feature.catalog.presentation.city.CitySelectionScreen
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -120,11 +121,11 @@ fun NavGraphBuilder.registrationGraph(
                 InterestSelectionScreen(
                     onBack = onBack,
                     onFinish = { ids ->
-                        viewModel.submit(
+                        viewModel.processCommand(RegistrationCompletionCommand.Submit(
                             attempt.token,
                             profile.uiState.value,
                             ids
-                        )
+                        ))
                     },
                     completion = completion,
                     onRestartRegistration = restart,

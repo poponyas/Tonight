@@ -6,9 +6,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.tonight.R
 import com.example.tonight.feature.catalog.domain.model.City
-import com.example.tonight.feature.feed.domain.result.ActivityResult
 import com.example.tonight.feature.statistics.domain.model.ActivityStatistics
 import com.example.tonight.feature.statistics.domain.model.StatisticsPeriod
+import com.example.tonight.feature.statistics.domain.result.StatisticsResult
 import com.example.tonight.feature.statistics.domain.usecase.GetActivityStatisticsUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
@@ -36,7 +36,7 @@ data class ActivityStatisticsUiState(
     val period: StatisticsPeriod,
     val cityId: Long?,
     val cityName: String?,
-    val result: ActivityResult<ActivityStatistics>? = null,
+    val result: StatisticsResult<ActivityStatistics>? = null,
 )
 
 @HiltViewModel
@@ -72,34 +72,44 @@ class ActivityStatisticsViewModel @Inject constructor(
         reload(state.value)
     }
 
-    fun selectSection(section: StatisticsSection) {
+    fun processCommand(command: ActivityStatisticsCommand) {
+        when (command) {
+            is ActivityStatisticsCommand.SelectSection -> selectSection(command.section)
+            is ActivityStatisticsCommand.ChangeMonth -> changeMonth(command.offset)
+            is ActivityStatisticsCommand.ChangePeriod -> changePeriod(command.period)
+            is ActivityStatisticsCommand.SelectCity -> selectCity(command.city)
+            ActivityStatisticsCommand.Retry -> retry()
+        }
+    }
+
+    private fun selectSection(section: StatisticsSection) {
         if (section !in sections || section == state.value.section) return
         savedState["section"] = section.name
         reload(state.value.copy(section = section))
     }
 
-    fun changeMonth(offset: Long) {
+    private fun changeMonth(offset: Long) {
         val month = state.value.month.plusMonths(offset)
         if (month.year !in 1..9999) return
         savedState["month"] = month.toString()
         reload(state.value.copy(month = month))
     }
 
-    fun changePeriod(period: StatisticsPeriod) {
+    private fun changePeriod(period: StatisticsPeriod) {
         if (period.from > period.through || period == state.value.period) return
         savedState["from"] = period.from.toString()
         savedState["through"] = period.through.toString()
         reload(state.value.copy(period = period))
     }
 
-    fun selectCity(city: City?) {
+    private fun selectCity(city: City?) {
         if (city?.id == state.value.cityId) return
         savedState["cityId"] = city?.id
         savedState["cityName"] = city?.name
         reload(state.value.copy(cityId = city?.id, cityName = city?.name))
     }
 
-    fun retry() = reload(state.value)
+    private fun retry() = reload(state.value)
 
     private fun reload(filters: ActivityStatisticsUiState) {
         request?.cancel()
@@ -115,4 +125,12 @@ class ActivityStatisticsViewModel @Inject constructor(
             state.value = filters.copy(result = result)
         }
     }
+}
+
+sealed interface ActivityStatisticsCommand {
+    data class SelectSection(val section: StatisticsSection) : ActivityStatisticsCommand
+    data class ChangeMonth(val offset: Long) : ActivityStatisticsCommand
+    data class ChangePeriod(val period: StatisticsPeriod) : ActivityStatisticsCommand
+    data class SelectCity(val city: City?) : ActivityStatisticsCommand
+    data object Retry : ActivityStatisticsCommand
 }

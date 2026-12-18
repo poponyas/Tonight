@@ -41,12 +41,12 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.tonight.R
-import com.example.tonight.feature.feed.domain.result.ActivityResult
 import com.example.tonight.feature.statistics.domain.model.AppStatistics
 import com.example.tonight.feature.statistics.domain.model.CategoryStatistics
 import com.example.tonight.feature.statistics.domain.model.PersonalStatistics
 import com.example.tonight.feature.statistics.domain.model.StatisticsPeriod
 import com.example.tonight.feature.statistics.domain.model.WaitlistStatistics
+import com.example.tonight.feature.statistics.domain.result.StatisticsResult
 import com.example.tonight.ui.components.ScreenBackButton
 import com.example.tonight.ui.components.ScreenTitle
 import com.example.tonight.ui.components.SystemDatePicker
@@ -155,16 +155,18 @@ fun ActivityStatisticsScreen(
             Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                 when (val result = state.result) {
                     null -> CircularProgressIndicator()
-                    is ActivityResult.Error -> StatisticsMessage(
+                    is StatisticsResult.Error -> StatisticsMessage(
                         message = when (result) {
-                            ActivityResult.Error.Connection -> R.string.statistics_connection_error
-                            ActivityResult.Error.Unauthorized -> R.string.statistics_unauthorized
-                            ActivityResult.Error.ActivityForbidden -> R.string.statistics_forbidden
+                            StatisticsResult.Error.InvalidPeriod -> R.string.statistics_period_error
+                            StatisticsResult.Error.InvalidCity -> R.string.statistics_city_error
+                            StatisticsResult.Error.Connection -> R.string.statistics_connection_error
+                            StatisticsResult.Error.Unauthorized -> R.string.statistics_unauthorized
+                            StatisticsResult.Error.Forbidden -> R.string.statistics_forbidden
                             else -> R.string.statistics_load_error
                         },
                         onRetry = onRetry,
                     )
-                    is ActivityResult.Success -> when (val report = result.data) {
+                    is StatisticsResult.Success -> when (val report = result.data) {
                         is PersonalStatistics -> PersonalStatisticsContent(report, count)
                         is AppStatistics -> AppStatisticsContent(report, count)
                         is WaitlistStatistics -> WaitlistStatisticsContent(report, dateFormatter, count, percent, decimal)

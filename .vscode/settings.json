@@ -1,3 +1,3 @@
 {
-    "cmake.sourceDirectory": "/Users/chetyreleon/Tonight/services/chat"
+    "cmake.sourceDirectory": "${workspaceFolder}/services/chat"
 }
