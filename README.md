@@ -6,7 +6,9 @@
 
 **Встречи по интересам в твоём городе.** Tonight — Android-приложение, в котором можно найти компанию для прогулки, игры или другого занятия. Выбери встречу из ленты или создай свою, запишись и договорись с участниками в чате.
 
-[Релизы](https://github.com/poponyas/Tonight/releases) · [Локальный запуск](docs/getting-started.md) · [Документация](docs/README.md)
+**[Скачать APK](https://github.com/poponyas/Tonight/releases/download/v1.0.0/Tonight.apk)** · Android 8.0+ · [Релизы](https://github.com/poponyas/Tonight/releases)
+
+ [Локальный запуск](docs/getting-started.md) · [Документация](docs/README.md)
 
 ## Что можно делать
 
