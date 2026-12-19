@@ -8,7 +8,7 @@
 
 **[Скачать APK](https://github.com/poponyas/Tonight/releases/download/v1.0.0/Tonight.apk)** · Android 8.0+ · [Релизы](https://github.com/poponyas/Tonight/releases)
 
- [Локальный запуск](docs/getting-started.md) · [Документация](docs/README.md)
+[Локальный запуск](docs/getting-started.md) · [Документация](docs/README.md)
 
 ## Что можно делать
 
@@ -16,6 +16,20 @@
 - Создавать встречи, указывать место, время и количество участников.
 - Записываться на встречу или вставать в очередь, если мест нет.
 - Смотреть свои встречи и общаться с участниками в чате.
+
+## Скриншоты
+
+<p align="center">
+  <a href="assets/github/screenshots/feed.png"><img src="assets/github/screenshots/feed.png" width="210" alt="Лента встреч с поиском и рекомендациями"></a>
+  <a href="assets/github/screenshots/meeting.png"><img src="assets/github/screenshots/meeting.png" width="210" alt="Карточка встречи и запись"></a>
+  <a href="assets/github/screenshots/my-meetings.png"><img src="assets/github/screenshots/my-meetings.png" width="210" alt="Раздел «Мои встречи»"></a>
+</p>
+
+<p align="center">
+  <a href="assets/github/screenshots/chat.png"><img src="assets/github/screenshots/chat.png" width="210" alt="Чат участников встречи"></a>
+  <a href="assets/github/screenshots/profile.png"><img src="assets/github/screenshots/profile.png" width="210" alt="Профиль и интересы"></a>
+  <a href="assets/github/screenshots/sign-in.png"><img src="assets/github/screenshots/sign-in.png" width="210" alt="Экран входа"></a>
+</p>
 
 ## Как устроен проект
 
